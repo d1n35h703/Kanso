@@ -167,3 +167,48 @@ fn test_website_crud_lifecycle_and_tombstones() {
     let tags = list_tags(db.connection()).expect("Failed to list tags");
     assert!(tags.len() >= 2);
 }
+
+#[test]
+fn test_website_persistence_across_restarts() {
+    let temp_file = NamedTempFile::new().expect("Failed to create temp db");
+    let db_path = temp_file.path().to_path_buf();
+
+    let site_id;
+    // Session 1: Create category and website
+    {
+        let mut db = DbManager::new(&db_path).expect("Failed to init DbManager session 1");
+        let custom_cat = create_category(db.connection_mut(), "Linux Kernel", Some("terminal"))
+            .expect("Failed to create category");
+
+        let input = CreateWebsiteInput {
+            url: "https://kernel.org".to_string(),
+            title: "The Linux Kernel Archives".to_string(),
+            description: Some("Official Linux kernel repository".to_string()),
+            category_id: Some(custom_cat.id.clone()),
+            is_favorite: Some(true),
+            notes: Some("Essential source for upstream Linux".to_string()),
+            tags: Some(vec!["linux".to_string(), "kernel".to_string(), "os".to_string()]),
+        };
+
+        let site = create_website(db.connection_mut(), input).expect("Failed to create website");
+        site_id = site.id;
+        assert_eq!(site.normalized_url, "https://kernel.org/");
+    } // db dropped / connection closed
+
+    // Session 2: Reopen same database file, verify all records persist
+    {
+        let db = DbManager::new(&db_path).expect("Failed to reopen DbManager session 2");
+        let loaded_site = get_website(db.connection(), &site_id)
+            .expect("Query failed")
+            .expect("Website must persist across restart");
+
+        assert_eq!(loaded_site.title, "The Linux Kernel Archives");
+        assert_eq!(loaded_site.category_name, Some("Linux Kernel".to_string()));
+        assert!(loaded_site.is_favorite);
+        assert_eq!(loaded_site.tags, vec!["kernel", "linux", "os"]);
+        assert_eq!(
+            loaded_site.notes,
+            Some("Essential source for upstream Linux".to_string())
+        );
+    }
+}

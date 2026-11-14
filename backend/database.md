@@ -24,11 +24,11 @@ behind Rust repositories/services.
 ### Websites Catalog & Reusable Patterns (`V2__websites_catalog.sql` - Phase 3 CONFIRMED)
 
 - **Tables:**
-  - `website_categories`: Hierarchical classification with `id TEXT PRIMARY KEY`, `name TEXT NOT NULL UNIQUE`, `slug TEXT NOT NULL UNIQUE`, `icon TEXT`, `is_preset INTEGER NOT NULL DEFAULT 0`, `created_at TEXT`.
-  - `tags`: Global dictionary of tags with `id TEXT PRIMARY KEY`, `name TEXT NOT NULL UNIQUE COLLATE NOCASE`, `created_at TEXT`.
-  - `websites`: Catalog records with `id TEXT PRIMARY KEY`, `url TEXT NOT NULL`, `normalized_url TEXT NOT NULL UNIQUE`, `title TEXT NOT NULL`, `description TEXT`, `favicon_url TEXT`, `category_id TEXT REFERENCES website_categories(id)`, `is_favorite INTEGER NOT NULL DEFAULT 0`, `personal_notes TEXT`, `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`.
+  - `website_categories`: Hierarchical classification with `id TEXT PRIMARY KEY`, `name TEXT NOT NULL UNIQUE`, `icon TEXT`, `is_custom INTEGER NOT NULL DEFAULT 1`, `created_at TEXT NOT NULL DEFAULT (datetime('now', 'utc'))`.
+  - `tags`: Global dictionary of tags with `id TEXT PRIMARY KEY`, `name TEXT NOT NULL UNIQUE COLLATE NOCASE`, `created_at TEXT NOT NULL DEFAULT (datetime('now', 'utc'))`.
+  - `websites`: Catalog records with `id TEXT PRIMARY KEY`, `raw_url TEXT NOT NULL`, `normalized_url TEXT NOT NULL UNIQUE`, `title TEXT NOT NULL`, `description TEXT`, `favicon_url TEXT`, `category_id TEXT REFERENCES website_categories(id) ON DELETE SET NULL`, `is_favorite INTEGER NOT NULL DEFAULT 0`, `is_archived INTEGER NOT NULL DEFAULT 0`, `notes TEXT`, `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`.
   - `website_tags`: Relational junction with composite key `(website_id, tag_id)` with `ON DELETE CASCADE`.
-  - `deletion_tombstones`: Sync-ready deletion log with `id TEXT PRIMARY KEY`, `entity_type TEXT NOT NULL`, `entity_id TEXT NOT NULL`, `deleted_at TEXT NOT NULL`.
+  - `deletion_tombstones`: Sync-ready deletion log with `id TEXT PRIMARY KEY`, `entity_id TEXT NOT NULL`, `entity_type TEXT NOT NULL`, `deleted_at TEXT NOT NULL DEFAULT (datetime('now', 'utc'))`.
 - **Indexes:**
   - `idx_websites_normalized_url` (B-tree unique index for duplicate detection)
   - `idx_websites_category_id` (foreign key lookup)

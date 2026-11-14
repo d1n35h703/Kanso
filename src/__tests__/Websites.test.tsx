@@ -168,4 +168,79 @@ describe("Personal Desktop Hub - Phase 3 Websites Vertical Slice", () => {
       expect(invoke).toHaveBeenCalledWith("delete_website", { id: "web-1" });
     });
   });
+
+  it("opens Edit modal, edits fields, and persists via update_website", async () => {
+    (invoke as unknown as ReturnType<typeof vi.fn>).mockImplementation((cmd: string) => {
+      if (cmd === "list_websites") return Promise.resolve(mockWebsites);
+      if (cmd === "list_website_categories") return Promise.resolve(mockCategories);
+      if (cmd === "update_website") {
+        return Promise.resolve({
+          ...mockWebsites[0],
+          title: "Arch Linux - Rolling Distribution",
+        });
+      }
+      return Promise.resolve({});
+    });
+
+    render(<WebsitesPage isTauriEnv={true} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Arch Linux Official")).toBeInTheDocument();
+    });
+
+    const editButtons = screen.getAllByTitle("Edit website");
+    fireEvent.click(editButtons[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText("Edit Website Bookmark")).toBeInTheDocument();
+    });
+
+    const titleInput = screen.getByDisplayValue("Arch Linux Official");
+    fireEvent.change(titleInput, { target: { value: "Arch Linux - Rolling Distribution" } });
+
+    const saveButton = screen.getByRole("button", { name: "Update Website" });
+    fireEvent.click(saveButton);
+
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith("update_website", expect.objectContaining({
+        input: expect.objectContaining({
+          id: "web-1",
+          title: "Arch Linux - Rolling Distribution",
+        }),
+      }));
+    });
+  });
+
+  it("displays an error message when adding a duplicate URL", async () => {
+    (invoke as unknown as ReturnType<typeof vi.fn>).mockImplementation((cmd: string) => {
+      if (cmd === "list_websites") return Promise.resolve(mockWebsites);
+      if (cmd === "list_website_categories") return Promise.resolve(mockCategories);
+      if (cmd === "create_website") {
+        return Promise.reject(new Error("URL already exists in your website catalog: https://archlinux.org/"));
+      }
+      return Promise.resolve({});
+    });
+
+    render(<WebsitesPage isTauriEnv={true} />);
+
+    const addButton = screen.getByRole("button", { name: /Add Website/i });
+    fireEvent.click(addButton);
+
+    await waitFor(() => {
+      expect(screen.getByText("Add New Website Bookmark")).toBeInTheDocument();
+    });
+
+    const urlInput = screen.getByPlaceholderText("https://example.com");
+    const titleInput = screen.getByPlaceholderText("Website Name / Article Title");
+
+    fireEvent.change(urlInput, { target: { value: "https://archlinux.org" } });
+    fireEvent.change(titleInput, { target: { value: "Arch Duplicate" } });
+
+    const submitBtn = screen.getByRole("button", { name: "Save Website" });
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/URL already exists in your website catalog/i)).toBeInTheDocument();
+    });
+  });
 });
