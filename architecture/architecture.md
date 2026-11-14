@@ -31,6 +31,12 @@ privileged operations, DB writes, filesystem/native APIs and validated
 domain commands. SQLite is complete local working store. Tauri
 capabilities are least privilege.
 
+### Phase 1 Implemented Desktop Boundary (CONFIRMED)
+- **Frontend Core:** React 19 + TypeScript 5.7 + Vite 6 + Tailwind CSS v4.
+- **Tauri IPC:** Restricted command handlers registered via `tauri::generate_handler!`. Arbitrary shell commands are disabled in window capabilities.
+- **Data Persistence:** Dedicated `DbManager` encapsulating `rusqlite::Connection` in `std::sync::Mutex` inside managed `AppState`. Embedded `refinery` migrations execute during application startup before window display.
+- **Permissions:** Scoped capability configuration under `src-tauri/capabilities/default.json` (`core:default`, `opener:default`). Zero secrets in frontend environment.
+
 Cloud handles webhook durability, allowlist, queue/retry, permitted
 extraction, AI orchestration, approvals and sync. Exact cloud
 runtime/database/queue remain OPEN pending free-tier research.

@@ -6,6 +6,17 @@ Package Tauri for Linux. Document Arch dependencies, installation,
 desktop entry, icon, upgrade and rollback. Verify WebKitGTK/system
 requirements.
 
+### Arch Linux Host Prerequisites & Commands (CONFIRMED)
+- **Runtime Dependencies:** `webkit2gtk-4.1`, `gtk3`, `glibc`.
+- **Build Toolchains:** `rust` / `cargo` (1.99+), `nodejs` (26+), `pnpm` (12+), `gcc`, `pkg-config`.
+- **Development Workflow:**
+  - `pnpm install` — installs frontend dependencies and generates pinned lockfile.
+  - `pnpm run typecheck` — TypeScript strict type checking.
+  - `pnpm run test` — Vitest unit and component test suite.
+  - `cargo test --manifest-path src-tauri/Cargo.toml` — Rust backend and SQLite migration integration test suite.
+  - `pnpm tauri dev` — Launches application in development mode with hot-reload.
+  - `pnpm tauri build` — Produces release binary and Linux packages.
+
 ## Cloud provider selection --- OPEN
 
 Compare permanent free quota, India card/billing requirements, storage

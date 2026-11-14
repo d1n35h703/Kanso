@@ -6,6 +6,20 @@ SQLite is complete local library/offline store. Use migrations, foreign
 keys, transactions, indexes and integrity checks. SQL access stays
 behind Rust repositories/services.
 
+### Implemented Baseline (Phase 1 CONFIRMED)
+
+- **Engine:** SQLite 3 via `rusqlite` with embedded `refinery` migrations.
+- **Connection Pragmas:**
+  - `PRAGMA journal_mode = WAL;` (Write-Ahead Logging for high concurrency and resilience)
+  - `PRAGMA foreign_keys = ON;` (Referential integrity enforcement)
+  - `PRAGMA busy_timeout = 5000;` (5-second lock retry window)
+  - `PRAGMA synchronous = NORMAL;` (Safe WAL synchronization)
+- **Baseline Tables (`V1__initial_baseline.sql`):**
+  - `app_metadata`: Key-value store for application metadata and schema version tracking (`schema_version`, `app_name`).
+  - `app_sessions`: Audit table recording each application launch timestamp, environment, and startup state.
+  - `app_events`: Verification and event logging table for domain actions with UUID and UTC timestamps.
+  - `refinery_schema_history`: Managed migration version table recording applied versions and checksums.
+
 ## Proposed tables
 
 Library: `library_items`, `media_metadata`, `media_progress`,
