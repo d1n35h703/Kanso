@@ -21,6 +21,21 @@ behind Rust repositories/services.
   - `app_events`: Verification and event logging table for domain actions with UUID and UTC timestamps.
   - `refinery_schema_history`: Managed migration version table recording applied versions and checksums.
 
+### Websites Catalog & Reusable Patterns (`V2__websites_catalog.sql` - Phase 3 CONFIRMED)
+
+- **Tables:**
+  - `website_categories`: Hierarchical classification with `id TEXT PRIMARY KEY`, `name TEXT NOT NULL UNIQUE`, `slug TEXT NOT NULL UNIQUE`, `icon TEXT`, `is_preset INTEGER NOT NULL DEFAULT 0`, `created_at TEXT`.
+  - `tags`: Global dictionary of tags with `id TEXT PRIMARY KEY`, `name TEXT NOT NULL UNIQUE COLLATE NOCASE`, `created_at TEXT`.
+  - `websites`: Catalog records with `id TEXT PRIMARY KEY`, `url TEXT NOT NULL`, `normalized_url TEXT NOT NULL UNIQUE`, `title TEXT NOT NULL`, `description TEXT`, `favicon_url TEXT`, `category_id TEXT REFERENCES website_categories(id)`, `is_favorite INTEGER NOT NULL DEFAULT 0`, `personal_notes TEXT`, `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`.
+  - `website_tags`: Relational junction with composite key `(website_id, tag_id)` with `ON DELETE CASCADE`.
+  - `deletion_tombstones`: Sync-ready deletion log with `id TEXT PRIMARY KEY`, `entity_type TEXT NOT NULL`, `entity_id TEXT NOT NULL`, `deleted_at TEXT NOT NULL`.
+- **Indexes:**
+  - `idx_websites_normalized_url` (B-tree unique index for duplicate detection)
+  - `idx_websites_category_id` (foreign key lookup)
+  - `idx_websites_is_favorite` (filtered view performance)
+  - `idx_websites_created_at`, `idx_websites_updated_at` (timeline sorting)
+  - `idx_tombstones_entity` (sync cursor filtering)
+
 ## Proposed tables
 
 Library: `library_items`, `media_metadata`, `media_progress`,

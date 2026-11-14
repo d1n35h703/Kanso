@@ -1,6 +1,23 @@
-# API Contracts --- Initial Proposal
+## Desktop Tauri IPC Commands (Phase 3 CONFIRMED)
 
-This is an initial contract outline, not final OpenAPI.
+The frontend communicates with Rust exclusively via typed Tauri IPC commands. Arbitrary shell execution and raw SQL are forbidden.
+
+### Websites & Catalog Commands
+- `list_websites(filter?: WebsiteFilterInput) -> Result<Vec<WebsiteRecord>, String>`
+  - Filters by `category_id`, `is_favorite`, `search_query` (case-insensitive substring match against title, description, notes, and tags).
+- `get_website(id: String) -> Result<Option<WebsiteRecord>, String>`
+- `create_website(input: CreateWebsiteInput) -> Result<WebsiteRecord, String>`
+  - Performs syntactic URL validation, URL normalization, duplicate URL check, tags auto-resolution, and atomic DB insertion.
+- `update_website(id: String, input: UpdateWebsiteInput) -> Result<WebsiteRecord, String>`
+- `delete_website(id: String) -> Result<bool, String>`
+  - Atomically removes website record, associated tag joins, and persists a `deletion_tombstones` entry.
+- `list_website_categories() -> Result<Vec<WebsiteCategoryRecord>, String>`
+- `create_website_category(name: String, icon?: Option<String>) -> Result<WebsiteCategoryRecord, String>`
+- `list_website_tags() -> Result<Vec<TagRecord>, String>`
+- `open_website_url(url: String) -> Result<bool, String>`
+  - Validates scheme is strictly `http` or `https` via `url::Url` parse before delegating to `tauri-plugin-opener`. Blocks `file://`, `javascript:`, or shell injection.
+- `extract_website_preview(url: String) -> Result<WebsitePreviewOutput, String>`
+  - Invokes `WebsiteMetadataProvider` trait (defaulting to offline `HeuristicMetadataProvider`) to provide instant title/favicon hints without external scraper dependencies.
 
 ## Conventions
 

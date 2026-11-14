@@ -19,6 +19,10 @@ Mono for technical metadata.
 - **Typography:** `@fontsource/geist-sans` and `@fontsource/geist-mono` bundled for 100% offline typography.
 - **Glassmorphism:** Restrained `backdrop-blur-md` on Sidebar, TopBar, and CommandPalette; solid surfaces on dense data cards.
 - **Implemented Primitives:** `Button`, `Card`, `Badge`, `StatusPill`, `CommandPalette` (`cmdk`), `Sidebar`, `TopBar`, and `AppShell`.
+- **Phase 3 Catalog Components:**
+  - `WebsiteCard`: Grid card featuring favicon, domain pill, title, personal notes, tags, favorite toggle button, edit action, and safe external link trigger.
+  - `Catalog Toolbar`: Integrated search input with debounce, category tab selection, favorites filter toggle, and 'Add Item' action button.
+  - `Catalog Dialogs`: Add/Edit Website dialog with live URL preview extraction, custom category creation modal, and destructive Delete Confirmation dialog.
 
 ## Components
 

@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AppShell } from "./components/layout/AppShell";
 import { Dashboard } from "./pages/Dashboard";
 import { ModuleShell } from "./pages/ModuleShell";
+import { WebsitesPage } from "./pages/WebsitesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import {
   Gamepad2,
@@ -11,7 +12,6 @@ import {
   Tv,
   Sparkles,
   BookOpen,
-  Globe,
   FolderGit2,
   Bot,
   Inbox,
@@ -206,20 +206,7 @@ export default function App() {
           />
           <Route
             path="/websites"
-            element={
-              <ModuleShell
-                title="Websites & Bookmarks"
-                description="Save URLs, article metadata, categories, tags, and open links in the system default browser."
-                phaseScheduled="Target: Phase 3 Vertical Slice"
-                icon={Globe}
-                features={[
-                  "First complete vertical slice: CRUD, SQLite tables, and unit tests",
-                  "Safe system browser launch via narrow Tauri command",
-                  "URL metadata extraction with manual fallback",
-                  "Categorization, tags, and quick search",
-                ]}
-              />
-            }
+            element={<WebsitesPage isTauriEnv={isTauriEnv} />}
           />
           <Route
             path="/projects"

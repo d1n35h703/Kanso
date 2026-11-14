@@ -30,6 +30,16 @@ ai_message, ai_task, ai_proposal, repository_connection,
 repository_scan, repository_finding, sync_outbox, sync_cursor,
 sync_conflict, deletion_tombstone, audit_event.
 
+## Catalog Architecture Pattern (Phase 3 CONFIRMED)
+
+Rather than forcing heterogeneous media into one bloated polymorphic table, the catalog pattern uses **Domain-Specific Entity Tables** with shared architectural conventions:
+1. **Identity & Lifecycle:** Every entity uses a client-generated UUID v4 as its primary key (`id TEXT PRIMARY KEY`). Lifecycle timestamps are tracked in UTC ISO-8601 (`created_at`, `updated_at`).
+2. **Category & Classification:** Domain-specific category tables (e.g. `website_categories`) allowing predefined system presets and user-created custom categories.
+3. **Normalized Tagging:** Global `tags` dictionary with domain join tables (`website_tags`) ensuring tags are normalized, deduplicated, and efficiently indexed.
+4. **Soft Deletions & Sync Tombstones:** Deletion creates a `deletion_tombstones` record capturing `entity_id`, `entity_type`, and `deleted_at`. Hard removal from domain tables is transactionally paired with the tombstone to support local-first synchronization and conflict resolution.
+5. **URL Normalization & Deduplication:** URLs undergo syntactic validation and strict canonicalization (lowercase scheme/host, trailing slash stripping on root paths, query parameter preservation). Uniqueness constraints prevent accidental duplicate cataloging.
+6. **Provider-Agnostic Enrichment:** Extensible metadata enrichment interface (`WebsiteMetadataProvider`) prioritizing offline/local heuristics with zero cloud cost and graceful manual fallback.
+
 ## Retention
 
 Cloud retention until explicit owner deletion. Deletion propagates

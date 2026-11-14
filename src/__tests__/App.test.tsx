@@ -53,6 +53,14 @@ describe("Personal Desktop Hub - Phase 2 Design System & App Shell", () => {
           },
         ]);
       }
+      if (cmd === "list_websites") {
+        return Promise.resolve([]);
+      }
+      if (cmd === "list_website_categories") {
+        return Promise.resolve([
+          { id: "cat_tools", name: "Developer Tools", icon: "wrench", is_custom: false, created_at: "" },
+        ]);
+      }
       return Promise.resolve({});
     });
   });
@@ -91,7 +99,7 @@ describe("Personal Desktop Hub - Phase 2 Design System & App Shell", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { level: 1, name: "Websites & Bookmarks" })).toBeInTheDocument();
-      expect(screen.getByText("Target: Phase 3 Vertical Slice")).toBeInTheDocument();
+      expect(screen.getByText("Phase 3 Vertical Slice")).toBeInTheDocument();
     });
   });
 

@@ -1,4 +1,5 @@
 pub mod migrations;
+pub mod websites;
 
 use crate::error::AppError;
 use chrono::Utc;
@@ -163,6 +164,39 @@ impl DbManager {
             events.push(item?);
         }
         Ok(events)
+    }
+
+    // Websites Catalog Delegation
+    pub fn create_website(&mut self, input: websites::CreateWebsiteInput) -> Result<websites::Website, AppError> {
+        websites::create_website(&mut self.conn, input)
+    }
+
+    pub fn update_website(&mut self, input: websites::UpdateWebsiteInput) -> Result<websites::Website, AppError> {
+        websites::update_website(&mut self.conn, input)
+    }
+
+    pub fn delete_website(&mut self, id: &str) -> Result<bool, AppError> {
+        websites::delete_website(&mut self.conn, id)
+    }
+
+    pub fn get_website(&self, id: &str) -> Result<Option<websites::Website>, AppError> {
+        websites::get_website(&self.conn, id)
+    }
+
+    pub fn list_websites(&self, filter: websites::WebsiteFilter) -> Result<Vec<websites::Website>, AppError> {
+        websites::list_websites(&self.conn, filter)
+    }
+
+    pub fn list_categories(&self) -> Result<Vec<websites::WebsiteCategory>, AppError> {
+        websites::list_categories(&self.conn)
+    }
+
+    pub fn create_category(&mut self, name: &str, icon: Option<&str>) -> Result<websites::WebsiteCategory, AppError> {
+        websites::create_category(&mut self.conn, name, icon)
+    }
+
+    pub fn list_tags(&self) -> Result<Vec<websites::Tag>, AppError> {
+        websites::list_tags(&self.conn)
     }
 }
 

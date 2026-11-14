@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod db;
 pub mod error;
+pub mod metadata;
 pub mod state;
 
 use db::DbManager;
@@ -43,6 +44,16 @@ pub fn run() {
             commands::database::get_database_status,
             commands::database::record_session_event,
             commands::database::list_session_events,
+            commands::websites::list_websites,
+            commands::websites::get_website,
+            commands::websites::create_website,
+            commands::websites::update_website,
+            commands::websites::delete_website,
+            commands::websites::list_website_categories,
+            commands::websites::create_website_category,
+            commands::websites::list_website_tags,
+            commands::websites::open_website_url,
+            commands::websites::extract_website_preview,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

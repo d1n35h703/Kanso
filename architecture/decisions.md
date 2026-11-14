@@ -26,6 +26,20 @@
 -   Built-in AI actions require confirmation.
 -   Dark cinematic design, amber accents, selective glass, Geist
     typography.
+-   Domain-specific catalog schema pattern with shared lifecycle conventions, normalized tags, and deletion tombstones (ADR 003).
+
+## Architecture Decisions Record
+
+### ADR 001: Local Data Directory Resolution (Phase 1)
+- **Decision:** Resolve data root via Tauri `app.path().app_data_dir()`, respecting `$XDG_DATA_HOME` (`~/.local/data/` or `~/.local/share/`) with automatic migration fallback to preserve existing user databases.
+
+### ADR 002: Cinematic UI & Base Component Primitives (Phase 2)
+- **Decision:** Use Tailwind v4 with scoped CSS color variables, Geist Sans/Mono offline typography, shadcn/Base UI accessible patterns, and cmdk Command Palette.
+
+### ADR 003: Domain-Specific Catalog Tables vs Monolithic Entity (Phase 3)
+- **Status:** CONFIRMED.
+- **Context:** Catalog items include Games, Movies, Series, Anime, Books, and Websites. Each has fundamentally differing relational needs (e.g. Games have platforms/achievements, Books have ISBN/pages, Series have seasons/episodes, Websites have URLs/favicons).
+- **Decision:** Avoid single polymorphic table anti-patterns. Use distinct domain tables (`websites`, etc.) paired with shared tagging, categories, and `deletion_tombstones`. Enforce URL validation/normalization at the Rust boundary and guarantee zero shell execution by strictly routing external browser launches via `tauri-plugin-opener` with validated HTTP/HTTPS protocols.
 
 ## Proposed technical decisions
 
