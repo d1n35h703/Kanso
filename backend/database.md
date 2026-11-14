@@ -9,6 +9,7 @@ behind Rust repositories/services.
 ### Implemented Baseline (Phase 1 CONFIRMED)
 
 - **Engine:** SQLite 3 via `rusqlite` with embedded `refinery` migrations.
+- **XDG Path Resolution:** Standardized via Tauri's `app.path().app_data_dir()`, respecting `$XDG_DATA_HOME/com.personaldesktophub.app/` (falling back to `$HOME/.local/share/com.personaldesktophub.app/`). The Rust resolver includes an automatic cross-location preservation fallback to migrate any existing database without data loss.
 - **Connection Pragmas:**
   - `PRAGMA journal_mode = WAL;` (Write-Ahead Logging for high concurrency and resilience)
   - `PRAGMA foreign_keys = ON;` (Referential integrity enforcement)

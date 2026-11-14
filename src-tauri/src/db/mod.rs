@@ -4,8 +4,53 @@ use crate::error::AppError;
 use chrono::Utc;
 use rusqlite::Connection;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use uuid::Uuid;
+
+/// Resolves the database file path within the app data directory, automatically
+/// migrating any existing database from alternative XDG locations if necessary.
+pub fn resolve_database_path<P: AsRef<Path>>(app_data_dir: P) -> PathBuf {
+    let dir = app_data_dir.as_ref();
+    let target_db = dir.join("personal-desktop-hub.db");
+
+    if target_db.exists() {
+        return target_db;
+    }
+
+    // If target doesn't exist, check alternative XDG data locations to preserve existing user data
+    if let Some(home) = std::env::var_os("HOME") {
+        let home_path = PathBuf::from(home);
+        let alternatives = [
+            home_path.join(".local/data/com.personaldesktophub.app/personal-desktop-hub.db"),
+            home_path.join(".local/share/com.personaldesktophub.app/personal-desktop-hub.db"),
+        ];
+
+        for alt in &alternatives {
+            if alt.exists() && alt != &target_db {
+                println!(
+                    "[Database Resolver] Preserving existing database from alternative XDG location: {:?}",
+                    alt
+                );
+                if let Err(e) = std::fs::create_dir_all(dir) {
+                    eprintln!("[Database Resolver] Failed to create target dir: {}", e);
+                    return alt.clone();
+                }
+                if let Err(e) = std::fs::copy(alt, &target_db) {
+                    eprintln!("[Database Resolver] Failed to copy existing database: {}", e);
+                    return alt.clone();
+                } else {
+                    println!(
+                        "[Database Resolver] Successfully migrated database to active XDG location: {:?}",
+                        target_db
+                    );
+                    return target_db;
+                }
+            }
+        }
+    }
+
+    target_db
+}
 
 pub struct DbManager {
     conn: Connection,

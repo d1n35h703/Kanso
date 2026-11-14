@@ -64,3 +64,14 @@ fn test_event_recording_and_persistence() {
         assert_eq!(sessions, 2, "Session count must increment on subsequent startup");
     }
 }
+
+#[test]
+fn test_resolve_database_path() {
+    let temp_dir = tempfile::tempdir().expect("Failed to create temporary directory");
+    let resolved = personal_desktop_hub_lib::db::resolve_database_path(temp_dir.path());
+    assert_eq!(
+        resolved,
+        temp_dir.path().join("personal-desktop-hub.db"),
+        "Resolved database path must match expected file in target data directory"
+    );
+}
