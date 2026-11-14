@@ -1,4 +1,23 @@
 @import "tailwindcss";
+@import "@fontsource/geist-sans";
+@import "@fontsource/geist-mono";
+
+@theme {
+  --color-hub-bg: #101214;
+  --color-hub-surface: #191d20;
+  --color-hub-elevated: #252a2e;
+  --color-hub-border: #2d3338;
+  --color-hub-border-subtle: #202428;
+  --color-hub-accent: #d98b48;
+  --color-hub-accent-hover: #e49856;
+  --color-hub-highlight: #f0b77d;
+  --color-hub-text-primary: #f3f0ea;
+  --color-hub-text-secondary: #a3a6a8;
+  --color-hub-text-muted: #747a7d;
+
+  --font-sans: 'Geist Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono', monospace;
+}
 
 :root {
   color-scheme: dark;
@@ -9,11 +28,34 @@ body {
   display: flex;
   min-width: 320px;
   min-height: 100vh;
-  background-color: #101214;
-  color: #f3f0ea;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background-color: var(--color-hub-bg);
+  color: var(--color-hub-text-primary);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  user-select: none;
 }
 
 #root {
   width: 100%;
+  height: 100vh;
+  display: flex;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #252a2e;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #373e44;
 }
