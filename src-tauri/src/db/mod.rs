@@ -2,6 +2,7 @@ pub mod anime;
 pub mod books;
 pub mod collections;
 pub mod games;
+pub mod ideas;
 pub mod migrations;
 pub mod movies;
 pub mod projects;

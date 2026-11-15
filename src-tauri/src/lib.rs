@@ -142,6 +142,17 @@ pub fn run() {
             commands::ai::check_ollama_status_cmd,
             commands::ai::generate_project_proposals_cmd,
             commands::ai::test_ai_inference_cmd,
+            commands::ideas::create_idea_cmd,
+            commands::ideas::get_idea_cmd,
+            commands::ideas::list_ideas_cmd,
+            commands::ideas::update_idea_cmd,
+            commands::ideas::delete_idea_cmd,
+            commands::ideas::analyze_idea_overlap_cmd,
+            commands::ideas::get_latest_idea_analysis_cmd,
+            commands::ideas::list_idea_analyses_cmd,
+            commands::ideas::review_idea_analysis_cmd,
+            commands::ideas::compare_projects_cmd,
+            commands::ideas::compare_project_against_all_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
