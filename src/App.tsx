@@ -11,8 +11,8 @@ import { MoviesPage } from "./pages/MoviesPage";
 import { SeriesPage } from "./pages/SeriesPage";
 import { AnimePage } from "./pages/AnimePage";
 import { BooksPage } from "./pages/BooksPage";
+import { ProjectsPage } from "./pages/ProjectsPage";
 import {
-  FolderGit2,
   Bot,
   Inbox,
 } from "lucide-react";
@@ -145,20 +145,7 @@ export default function App() {
           />
           <Route
             path="/projects"
-            element={
-              <ModuleShell
-                title="Projects & Ideas Intelligence"
-                description="Track active and future projects, milestones, tasks, and conversational idea refinement."
-                phaseScheduled="Scheduled for Phase 5"
-                icon={FolderGit2}
-                features={[
-                  "Current, completed, and future projects with milestones and tasks",
-                  "Quick idea intake and structured conversational refinement",
-                  "Read-only repository scanning for local and GitHub projects",
-                  "AI overlap analysis: reuse, extend, merge, or standalone recommendations",
-                ]}
-              />
-            }
+            element={<ProjectsPage isTauriEnv={isTauriEnv} />}
           />
           <Route
             path="/ai"
