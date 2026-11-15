@@ -10,6 +10,8 @@ import {
   GitBranch,
   Trash2,
   AlertCircle,
+  RefreshCw,
+  X,
 } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Badge } from "../components/ui/Badge";
@@ -71,6 +73,12 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
   const [reviewDrawerOpen, setReviewDrawerOpen] = useState<boolean>(false);
   const [reviewIdea, setReviewIdea] = useState<IdeaRecord | null>(null);
   const [reviewAnalysis, setReviewAnalysis] = useState<IdeaAnalysisRecord | null>(null);
+
+  // Repository Registration & Scanning state
+  const [registerRepoOpen, setRegisterRepoOpen] = useState<boolean>(false);
+  const [newRepoName, setNewRepoName] = useState<string>("");
+  const [newRepoPath, setNewRepoPath] = useState<string>("");
+  const [scanningRepoId, setScanningRepoId] = useState<string | null>(null);
 
   // Load all primary data
   const loadData = useCallback(async () => {
@@ -189,6 +197,56 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
       loadData();
     } catch (err: unknown) {
       console.error("Failed to delete idea:", err);
+    }
+  }
+
+  async function handleRegisterRepo(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newRepoName.trim() || !newRepoPath.trim()) return;
+    try {
+      await invoke<RepositoryRecord>("register_repository_cmd", {
+        input: {
+          name: newRepoName.trim(),
+          repo_type: "local",
+          local_path: newRepoPath.trim(),
+        },
+      });
+      setRegisterRepoOpen(false);
+      setNewRepoName("");
+      setNewRepoPath("");
+      loadData();
+    } catch (err: unknown) {
+      const msg =
+        typeof err === "object" && err !== null && "message" in err
+          ? (err as { message: string }).message
+          : String(err);
+      alert(`Registration failed: ${msg}`);
+    }
+  }
+
+  async function handleScanRepo(id: string) {
+    setScanningRepoId(id);
+    try {
+      await invoke("scan_local_repository_cmd", { repositoryId: id });
+      loadData();
+    } catch (err: unknown) {
+      const msg =
+        typeof err === "object" && err !== null && "message" in err
+          ? (err as { message: string }).message
+          : String(err);
+      alert(`Scan failed: ${msg}`);
+    } finally {
+      setScanningRepoId(null);
+    }
+  }
+
+  async function handleDeleteRepo(id: string) {
+    if (!window.confirm("Are you sure you want to remove this repository?")) return;
+    try {
+      await invoke<boolean>("delete_repository_cmd", { id });
+      loadData();
+    } catch (err: unknown) {
+      console.error("Failed to delete repo:", err);
     }
   }
 
@@ -652,7 +710,22 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
 
         {/* TAB 3: SCANNED REPOSITORIES */}
         {activeTab === "repositories" && (
-          <div>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-[#a3a6a8]">
+                Read-only technical profiles of local and connected repositories.
+              </span>
+              <Button
+                size="sm"
+                variant="accent"
+                onClick={() => setRegisterRepoOpen(true)}
+                className="text-xs h-8 gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Register Local Repo
+              </Button>
+            </div>
+
             {repositories.length === 0 ? (
               <div className="py-20 text-center rounded-2xl border border-dashed border-[#202428] bg-[#14171a]/50 p-8 space-y-3">
                 <GitBranch className="w-10 h-10 text-[#747a7d] mx-auto" />
@@ -660,51 +733,89 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                 <p className="text-xs text-[#747a7d] max-w-sm mx-auto">
                   Local repository inspection runs strictly read-only and extracts branch, commit, manifest files, and framework configurations.
                 </p>
+                <Button
+                  size="sm"
+                  variant="accent"
+                  onClick={() => setRegisterRepoOpen(true)}
+                  className="mt-2 text-xs gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Register Local Repo
+                </Button>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {repositories.map((repo) => (
                   <div
                     key={repo.id}
-                    className="p-5 rounded-2xl bg-[#14171a] border border-[#202428] space-y-3"
+                    className="p-5 rounded-2xl bg-[#14171a] border border-[#202428] flex flex-col justify-between space-y-3"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-[#f3f0ea]">{repo.name}</span>
-                      <Badge variant="outline" className="text-[10px] uppercase font-mono">
-                        {repo.repo_type}
-                      </Badge>
-                    </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold text-[#f3f0ea]">{repo.name}</span>
+                        <Badge variant="outline" className="text-[10px] uppercase font-mono">
+                          {repo.repo_type}
+                        </Badge>
+                      </div>
 
-                    {repo.local_path && (
-                      <p className="text-xs font-mono text-[#747a7d] truncate" title={repo.local_path}>
-                        {repo.local_path}
-                      </p>
-                    )}
+                      {repo.local_path && (
+                        <p className="text-xs font-mono text-[#747a7d] truncate" title={repo.local_path}>
+                          {repo.local_path}
+                        </p>
+                      )}
 
-                    <div className="flex items-center gap-3 text-xs text-[#a3a6a8]">
-                      {repo.current_branch && (
-                        <div className="flex items-center gap-1">
-                          <GitBranch className="w-3.5 h-3.5 text-[#d98b48]" />
-                          <span>{repo.current_branch}</span>
+                      <div className="flex items-center gap-3 text-xs text-[#a3a6a8]">
+                        {repo.current_branch && (
+                          <div className="flex items-center gap-1">
+                            <GitBranch className="w-3.5 h-3.5 text-[#d98b48]" />
+                            <span>{repo.current_branch}</span>
+                          </div>
+                        )}
+                        {repo.last_commit_hash && (
+                          <span className="font-mono text-[10px] text-[#747a7d]">
+                            {repo.last_commit_hash.slice(0, 7)}
+                          </span>
+                        )}
+                      </div>
+
+                      {repo.detected_tech_stack && (
+                        <div className="pt-2 border-t border-[#202428]">
+                          <span className="text-[10px] font-medium text-[#747a7d] uppercase tracking-wider">
+                            Detected Tech
+                          </span>
+                          <p className="text-xs font-mono text-[#f0b77d] mt-0.5">
+                            {repo.detected_tech_stack}
+                          </p>
                         </div>
                       )}
-                      {repo.last_commit_hash && (
-                        <span className="font-mono text-[10px] text-[#747a7d]">
-                          {repo.last_commit_hash.slice(0, 7)}
-                        </span>
-                      )}
                     </div>
 
-                    {repo.detected_tech_stack && (
-                      <div className="pt-2 border-t border-[#202428]">
-                        <span className="text-[10px] font-medium text-[#747a7d] uppercase tracking-wider">
-                          Detected Tech
-                        </span>
-                        <p className="text-xs font-mono text-[#f0b77d] mt-0.5">
-                          {repo.detected_tech_stack}
-                        </p>
+                    <div className="flex items-center justify-between pt-2 border-t border-[#202428]">
+                      <span className="text-[10px] text-[#747a7d]">
+                        {repo.last_scanned_at
+                          ? `Scanned ${new Date(repo.last_scanned_at).toLocaleDateString()}`
+                          : "Never scanned"}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          isLoading={scanningRepoId === repo.id}
+                          onClick={() => handleScanRepo(repo.id)}
+                          className="text-xs h-7 px-2.5 gap-1"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          Scan
+                        </Button>
+                        <button
+                          onClick={() => handleDeleteRepo(repo.id)}
+                          className="p-1 rounded text-[#747a7d] hover:text-red-400 hover:bg-red-950/40"
+                          title="Remove Repository"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                    )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -712,6 +823,67 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
           </div>
         )}
       </div>
+
+      {/* Register Repository Modal */}
+      {registerRepoOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+          <div className="w-full max-w-md bg-[#101214] border border-[#202428] rounded-2xl shadow-2xl overflow-hidden p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#202428] pb-3">
+              <div className="flex items-center gap-2">
+                <GitBranch className="w-4 h-4 text-[#d98b48]" />
+                <h3 className="text-sm font-semibold text-[#f3f0ea]">Register Local Repository</h3>
+              </div>
+              <button
+                onClick={() => setRegisterRepoOpen(false)}
+                className="text-[#747a7d] hover:text-[#f3f0ea]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRegisterRepo} className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-[#a3a6a8]">Repository Name</label>
+                <input
+                  type="text"
+                  placeholder="e.g. personal-desktop-hub"
+                  value={newRepoName}
+                  onChange={(e) => setNewRepoName(e.target.value)}
+                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] focus:outline-none focus:border-[#d98b48]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-[#a3a6a8]">Absolute Directory Path</label>
+                <input
+                  type="text"
+                  placeholder="/home/user/Projects/my-project"
+                  value={newRepoPath}
+                  onChange={(e) => setNewRepoPath(e.target.value)}
+                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] focus:outline-none focus:border-[#d98b48] font-mono"
+                />
+                <p className="text-[10px] text-[#747a7d]">
+                  Inspection is read-only. Scripts and build commands are never executed.
+                </p>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setRegisterRepoOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="accent" size="sm">
+                  Register
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* MODALS & DRAWERS */}
       <CreateProjectModal

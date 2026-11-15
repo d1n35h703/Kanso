@@ -250,6 +250,44 @@ describe("Phase 5 Stage 5.5 - Projects Workspace UI & Components", () => {
         expect(screen.getByText(/Add an offline RSS news feed reader/i)).toBeInTheDocument();
       });
     });
+
+    it("switches to Repositories tab and handles repository registration", async () => {
+      (invoke as unknown as ReturnType<typeof vi.fn>).mockImplementation((cmd: string) => {
+        if (cmd === "list_projects_cmd") return Promise.resolve(mockProjects);
+        if (cmd === "list_ideas_cmd") return Promise.resolve(mockIdeas);
+        if (cmd === "list_repositories_cmd") {
+          return Promise.resolve([
+            {
+              id: "repo-1",
+              name: "local-repo",
+              repo_type: "local",
+              local_path: "/home/r3ge/Projects/local-repo",
+              remote_url: null,
+              default_branch: "main",
+              current_branch: "main",
+              last_commit_hash: "a1b2c3d4",
+              detected_tech_stack: "Rust, Tauri",
+              last_scanned_at: "2026-11-15T00:00:00Z",
+            },
+          ]);
+        }
+        return Promise.resolve(null);
+      });
+
+      render(<ProjectsPage />);
+
+      await waitFor(() => {
+        expect(screen.getByText("Personal Desktop Hub")).toBeInTheDocument();
+      });
+
+      const reposTabButton = screen.getByRole("button", { name: /Scanned Repositories/i });
+      fireEvent.click(reposTabButton);
+
+      await waitFor(() => {
+        expect(screen.getByText("local-repo")).toBeInTheDocument();
+        expect(screen.getByText("Rust, Tauri")).toBeInTheDocument();
+      });
+    });
   });
 
   // 2. Idea Capture & Refinement Drawer Tests
