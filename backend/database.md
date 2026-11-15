@@ -38,7 +38,7 @@ behind Rust repositories/services.
 
 ### Media Libraries Architecture & Schema Standards (`V3__media_libraries.sql` - Phase 4 CONFIRMED)
 
-- **Tables:**
+- **Tables (16 total):**
   - `collections`: Cross-media curated groupings with `id TEXT PRIMARY KEY`, `name TEXT NOT NULL UNIQUE COLLATE NOCASE`, `description TEXT`, `icon TEXT`, `color TEXT`, `created_at`, `updated_at`.
   - `collection_items`: Polymorphic membership with composite key `(collection_id, entity_type, entity_id)`, `sort_order INTEGER NOT NULL DEFAULT 0`, `added_at`.
   - `platforms`: Gaming platforms dictionary (`steam`, `epic`, `gog`, `playstation`, `xbox`, `nintendo`, `pc`).
@@ -61,9 +61,10 @@ behind Rust repositories/services.
   - Anime: `episodes_total` is `NULL` if unknown (ongoing); `episodes_total CHECK(episodes_total IS NULL OR episodes_total >= 1)`; `episodes_watched >= 0`; `CHECK(episodes_total IS NULL OR episodes_watched <= episodes_total)`.
   - Series: `series_seasons.season_number >= 0`; `series_episodes.episode_number >= 1`.
   - Games: `completion_percentage REAL CHECK(completion_percentage >= 0.0 AND completion_percentage <= 100.0)`; `hours_played REAL CHECK(hours_played >= 0.0)`.
-- **Top 10 Integrity:**
+- **Top 10 Integrity (Movies Scope Decision):**
   - Partial unique index: `CREATE UNIQUE INDEX idx_movies_top_ten ON movies(top_ten_category, top_ten_rank) WHERE is_top_ten = 1 AND top_ten_rank IS NOT NULL;`
   - Guarantees zero duplicate ranks within any Top 10 category at the database engine level.
+  - *Scope Note:* Top 10 rankings are intentionally scoped to the Movies module in Phase 4. Other media domains use 1-10 star ratings, favorite flags, and user-curated polymorphic Collections. Dedicated rank uniqueness for other domains remains a future option.
 - **Series Progress Single Source of Truth:**
   - Episode checklist (`series_episodes`) is the definitive source of truth.
   - Cached series counters (`watched_episodes`, `total_episodes`) on `series` are kept synchronized transactionally via SQLite triggers:

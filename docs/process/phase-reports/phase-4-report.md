@@ -14,7 +14,7 @@ The primary objective of Phase 4 was to introduce five fully functional personal
 
 ### Delivered Capabilities:
 1. **Database Schema & Migration (`V3__media_libraries.sql`):**
-   - 14 relational tables: `collections`, `collection_items`, `platforms`, `games`, `game_platforms`, `game_tags`, `movies`, `movie_tags`, `series`, `series_seasons`, `series_episodes`, `series_tags`, `anime`, `anime_tags`, `books`, `book_tags`.
+   - 16 relational tables: `collections`, `collection_items`, `platforms`, `games`, `game_platforms`, `game_tags`, `movies`, `movie_tags`, `series`, `series_seasons`, `series_episodes`, `series_tags`, `anime`, `anime_tags`, `books`, `book_tags`.
    - Strict progress CHECK constraints (Books page bounds, Anime episode bounds, Series numbers, Game hours and completion percentage).
    - Partial unique index `idx_movies_top_ten` guaranteeing rank uniqueness per category without blocking unranked titles.
    - Database triggers for series progress (`trg_series_episodes_insert`, `update`, `delete`) keeping counters synchronized with the definitive episode checklist.
@@ -86,17 +86,19 @@ The primary objective of Phase 4 was to introduce five fully functional personal
 
 ## 3. Important Implementation Details & Decisions
 
-1. **Top 10 Integrity via SQLite Partial Unique Index:**
+1. **Top 10 Integrity via SQLite Partial Unique Index (Movies Scope Decision):**
    Rather than complex locking or application-level mutexes, rank uniqueness is enforced directly by SQLite:
    ```sql
    CREATE UNIQUE INDEX idx_movies_top_ten ON movies(top_ten_category, top_ten_rank)
    WHERE is_top_ten = 1 AND top_ten_rank IS NOT NULL;
    ```
    This guarantees that two movies can never share rank 1 in "global", while allowing hundreds of unranked movies to coexist without index collision.
+   *Scope Decision:* Top 10 rank uniqueness slots are intentionally domain-specific to the **Movies** module (catering to cinephile category rankings). Other media libraries (Games, Series, Anime, Books) rely on 1-10 star ratings, favorite flags, and user-curated polymorphic Collections ("All-Time Favorites", "GOTY Contenders", "Summer Reading"). Dedicated Top 10 slots for other media remain a future extension candidate without altering current schema.
 2. **Definitive Episode Checklist Triggers:**
    In `series`, the episode table `series_episodes` is the absolute source of truth. Triggers automatically update cached series counters on insertion, deletion, and status toggles.
 3. **OS Keyring Integration on Arch Linux KDE Plasma:**
-   Tested natively on host system with `ksecretd` / FreeDesktop Secret Service API. Zero plaintext secrets in database.
+   Tested natively on host system with `ksecretd` / FreeDesktop Secret Service API. Zero plaintext secrets in database or configuration files.
+   *Frontend Security Boundary:* While API tokens pass through the frontend-to-Rust command boundary upon initial submission, raw secrets are never returned over IPC, stored in browser state, or logged. The frontend only receives boolean status flags (`has_tmdb`, `has_igdb`).
 4. **Artwork Separation & Fallback:**
    Separates `remote_artwork_url`, `local_artwork_path`, and `artwork_provider`. Cards display elegant fallback placeholders with titles and icons if artwork is missing or offline.
 

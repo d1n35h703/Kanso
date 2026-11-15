@@ -22,10 +22,10 @@ The frontend communicates with Rust exclusively via typed Tauri IPC commands. Ar
 ### Media Libraries & Credential Commands (Phase 4 CONFIRMED)
 
 #### Keyring & Credential Security
-- `get_keyring_status_cmd() -> Result<KeyringStatusOutput, String>`: Reports OS Secret Service availability and service identifier (`com.personaldesktophub.app`).
-- `set_credential_secret_cmd(key: String, secret: String) -> Result<bool, String>`: Stores sensitive API tokens directly into KDE Wallet / Secret Service.
-- `get_credential_secret_cmd(key: String) -> Result<Option<String>, String>`: Retrieves secret from OS Keyring without writing to disk.
-- `delete_credential_secret_cmd(key: String) -> Result<bool, String>`: Removes secret from OS Keyring.
+- `get_credential_status() -> Result<CredentialStatus, String>`: Reports boolean configuration flags (`has_tmdb`, `has_igdb`) by querying the OS Keyring without returning the raw secrets.
+- `set_provider_credential(key: String, secret: String) -> Result<(), String>`: Submits a sensitive API token across the validated IPC boundary to be stored directly in the OS Keyring (KDE Wallet / FreeDesktop Secret Service under service `com.personaldesktophub.app`).
+- `delete_provider_credential(key: String) -> Result<(), String>`: Removes a credential from the OS Keyring.
+*Security Policy:* Raw secrets are strictly write-only from the frontend perspective. They are never returned across IPC, stored in browser state, logged, or saved to SQLite.
 
 #### Cross-Media Collections
 - `list_collections_cmd() -> Result<Vec<CollectionRecord>, String>`: Lists all collections with dynamic item count.
