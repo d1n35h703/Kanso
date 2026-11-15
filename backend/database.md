@@ -83,6 +83,45 @@ behind Rust repositories/services.
 - **Sensitive Credentials Prohibition:**
   - Zero API keys or secrets in SQLite tables. Managed exclusively through OS Keyring (KWallet / FreeDesktop Secret Service API via `keyring` crate).
 
+### Projects & Ideas Intelligence Engine Architecture & Schema (`V4__projects_and_ideas.sql` - Phase 5 CONFIRMED)
+
+- **Tables (15 total):**
+  - `projects`: Core project records with `id TEXT PRIMARY KEY`, `title NOT NULL`, `slug NOT NULL UNIQUE COLLATE NOCASE`, `description`, `problem_statement`, `goals`, `category` (`'software'`, `'tool'`, `'library'`, `'research'`, `'infra'`, `'personal'`, `'other'`), `status` (`'current'`, `'future'`, `'completed'`, `'paused'`, `'archived'`), `priority` (`'low'`, `'medium'`, `'high'`, `'critical'`), `start_date`, `target_date`, `completion_date`, `tech_stack`, `architecture_notes`, `documentation_url`, `is_favorite INTEGER NOT NULL DEFAULT 0`, `progress_percentage REAL NOT NULL DEFAULT 0.0 CHECK(progress_percentage >= 0.0 AND progress_percentage <= 100.0)`, `created_at`, `updated_at`.
+  - `project_milestones`: Project milestone phases with `id TEXT PRIMARY KEY`, `project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE`, `title NOT NULL`, `description`, `target_date`, `status` (`'pending'`, `'in_progress'`, `'completed'`, `'cancelled'`), `sort_order INTEGER NOT NULL DEFAULT 0`, `completed_at`, `created_at`, `updated_at`.
+  - `project_tasks`: Project task checklist with `id TEXT PRIMARY KEY`, `project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE`, `milestone_id TEXT REFERENCES project_milestones(id) ON DELETE SET NULL`, `title NOT NULL`, `description`, `status` (`'todo'`, `'in_progress'`, `'done'`, `'cancelled'`), `priority` (`'low'`, `'medium'`, `'high'`), `due_date`, `completed_at`, `notes`, `sort_order INTEGER NOT NULL DEFAULT 0`, `created_at`, `updated_at`.
+  - `project_notes`: Structured project documentation with `id TEXT PRIMARY KEY`, `project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE`, `title NOT NULL`, `content NOT NULL`, `note_type` (`'general'`, `'architecture'`, `'meeting'`, `'scratchpad'`, `'decision'`), `created_at`, `updated_at`.
+  - `project_links`: Resource references with `id TEXT PRIMARY KEY`, `project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE`, `label NOT NULL`, `url NOT NULL`, `link_type` (`'doc'`, `'repo'`, `'demo'`, `'design'`, `'issue'`, `'other'`), `created_at`.
+  - `project_tags`: Relational junction connecting projects with shared `tags` dictionary with composite key `(project_id, tag_id)` with `ON DELETE CASCADE`.
+  - `repositories`: Read-only inspected Git/filesystem repositories with `id TEXT PRIMARY KEY`, `name NOT NULL`, `local_path NOT NULL UNIQUE`, `remote_url`, `default_branch NOT NULL DEFAULT 'main'`, `last_scanned_at`, `created_at`, `updated_at`.
+  - `project_repositories`: Relational junction linking projects to scanned local repositories with composite key `(project_id, repository_id)` with `is_primary INTEGER NOT NULL DEFAULT 0`.
+  - `repository_scans`: Scan execution audit logs with `id TEXT PRIMARY KEY`, `repository_id REFERENCES repositories(id) ON DELETE CASCADE`, `scan_type` (`'initial'`, `'refresh'`, `'manual'`), `status` (`'in_progress'`, `'completed'`, `'failed'`), `commit_hash`, `file_count INTEGER NOT NULL DEFAULT 0`, `summary`, `error_message`, `created_at`.
+  - `repository_findings`: Granular extracted findings with `id TEXT PRIMARY KEY`, `scan_id REFERENCES repository_scans(id) ON DELETE CASCADE`, `category` (`'tech_stack'`, `'dependency'`, `'architecture'`, `'todo'`, `'roadmap'`, `'milestone'`), `title NOT NULL`, `description`, `file_path`, `line_number`, `confidence REAL NOT NULL DEFAULT 1.0`, `is_actionable INTEGER NOT NULL DEFAULT 1`, `created_at`.
+  - `profile_update_proposals`: Preview-first intelligence proposals with `id TEXT PRIMARY KEY`, `project_id REFERENCES projects(id) ON DELETE CASCADE`, `scan_id REFERENCES repository_scans(id) ON DELETE CASCADE`, `proposal_type` (`'tech_stack'`, `'capabilities'`, `'description'`, `'milestone_progress'`), `current_value`, `proposed_value NOT NULL`, `evidence_summary NOT NULL`, `status` (`'pending'`, `'approved'`, `'rejected'`), `reviewed_at`, `created_at`.
+  - `ideas`: Raw idea capture and incubator records with `id TEXT PRIMARY KEY`, `title NOT NULL`, `raw_input NOT NULL`, `summary`, `problem_statement`, `target_audience`, `status` (`'captured'`, `'refining'`, `'analyzed'`, `'converted'`, `'archived'`, `'discarded'`), `converted_project_id REFERENCES projects(id) ON DELETE SET NULL`, `is_favorite INTEGER NOT NULL DEFAULT 0`, `created_at`, `updated_at`.
+  - `idea_messages`: Multi-turn refinement transcripts with `id TEXT PRIMARY KEY`, `idea_id REFERENCES ideas(id) ON DELETE CASCADE`, `role` (`'user'`, `'assistant'`, `'system'`), `content NOT NULL`, `created_at`.
+  - `project_proposals`: Synthesized project plans with `id TEXT PRIMARY KEY`, `idea_id REFERENCES ideas(id) ON DELETE CASCADE`, `title NOT NULL`, `tagline`, `summary NOT NULL`, `problem_statement NOT NULL`, `target_audience NOT NULL`, `tech_stack_recommendations NOT NULL`, `core_features NOT NULL`, `technical_requirements`, `suggested_architecture`, `dependencies_and_risks`, `mvp_boundaries NOT NULL`, `status` (`'draft'`, `'reviewed'`, `'accepted'`, `'rejected'`), `created_at`, `updated_at`.
+  - `idea_analyses`: Overlap detection analysis records with `id TEXT PRIMARY KEY`, `idea_id REFERENCES ideas(id) ON DELETE CASCADE`, `recommendation` (`'standalone'`, `'feature'`, `'extend'`, `'merge'`, `'reuse'`, `'save_for_later'`, `'need_info'`), `primary_matched_project_id REFERENCES projects(id) ON DELETE SET NULL`, `confidence REAL NOT NULL DEFAULT 0.0`, `reasoning NOT NULL`, `matched_features`, `deterministic_score REAL NOT NULL DEFAULT 0.0`, `semantic_score REAL`, `provider_used NOT NULL DEFAULT 'deterministic'`, `status` (`'pending'`, `'accepted'`, `'overridden'`, `'dismissed'`), `created_at`.
+
+- **Automatic Project Progress Calculation:**
+  - Invariant: `progress_percentage = (active_completed_tasks / active_total_tasks) * 100.0`.
+  - Cancelled tasks are strictly excluded from both active completed tasks and total active tasks, preventing penalties or false progress.
+  - Recalculated transactionally via SQLite triggers on `project_tasks`:
+    - `trg_project_task_progress_insert`: updates project `progress_percentage` on task insertion.
+    - `trg_project_task_progress_update`: recalculates project `progress_percentage` on task `status` transitions.
+    - `trg_project_task_progress_delete`: recalculates project `progress_percentage` on task removal.
+  - Projects with 0 active tasks safely evaluate to `0.0`.
+
+- **Milestone Progress Isolation:**
+  - Milestone progress is tracked and displayed separately from overall project progress.
+  - Tasks linked to a milestone calculate milestone progress as `(milestone_completed / milestone_total) * 100.0`.
+  - Milestone deletion detaches tasks (`milestone_id SET NULL`) without deleting the underlying tasks.
+
+- **Sync Tombstones & Deletion Cascade Triggers:**
+  - `trg_projects_tombstone`: Records deletion tombstone in `deletion_tombstones` (`entity_type = 'project'`).
+  - `trg_ideas_tombstone`: Records deletion tombstone in `deletion_tombstones` (`entity_type = 'idea'`).
+  - `trg_project_tasks_tombstone`: Records deletion tombstone in `deletion_tombstones` (`entity_type = 'project_task'`).
+  - `trg_clean_project_collections` / `trg_clean_idea_collections`: Cascade removes associated entries from `collection_items`.
+
 ## Proposed tables
 
 Library: `library_items`, `media_metadata`, `media_progress`,

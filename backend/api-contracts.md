@@ -77,6 +77,37 @@ The frontend communicates with Rust exclusively via typed Tauri IPC commands. Ar
 - `delete_book_cmd(id: String) -> Result<bool, String>`
 - `search_book_metadata_cmd(query: String) -> Result<Vec<BookMetadataItem>, String>`: Open Library REST zero-cost search.
 
+### Projects & Ideas Intelligence Engine Commands (Phase 5 CONFIRMED - Stage 5.1)
+
+#### Projects
+- `list_projects_cmd(filter?: Option<ProjectFilter>) -> Result<Vec<ProjectRecord>, String>`: Lists projects filtered by status, category, priority, favorite flag, search query, or tag.
+- `get_project_cmd(id: String) -> Result<Option<ProjectDetailRecord>, String>`: Returns full composite detail record including project metadata, milestones, tasks, notes, links, and tags.
+- `create_project_cmd(input: CreateProjectInput) -> Result<ProjectRecord, String>`: Validates title, category, priority, status, auto-generates non-colliding slug, and links tags transactionally.
+- `update_project_cmd(input: UpdateProjectInput) -> Result<ProjectRecord, String>`: Updates project fields, maintains unique slug, and synchronizes tags.
+- `delete_project_cmd(id: String) -> Result<bool, String>`: Cascades deletion to child milestones, tasks, notes, links, tags, cleans up collections, and writes tombstone.
+
+#### Milestones
+- `list_project_milestones_cmd(project_id: String) -> Result<Vec<ProjectMilestoneRecord>, String>`: Lists milestones with isolated progress percentage calculated from milestone-specific tasks.
+- `create_project_milestone_cmd(input: CreateMilestoneInput) -> Result<ProjectMilestoneRecord, String>`: Creates a milestone linked to a project.
+- `update_project_milestone_cmd(input: UpdateMilestoneInput) -> Result<ProjectMilestoneRecord, String>`: Updates milestone title, target date, sort order, and status.
+- `delete_project_milestone_cmd(milestone_id: String) -> Result<bool, String>`: Removes milestone and cleanly disassociates child tasks (`milestone_id SET NULL`).
+
+#### Tasks
+- `list_project_tasks_cmd(project_id: String) -> Result<Vec<ProjectTaskRecord>, String>`: Lists all project tasks.
+- `create_project_task_cmd(input: CreateTaskInput) -> Result<ProjectTaskRecord, String>`: Inserts a task and triggers database-level project progress recalculation.
+- `update_project_task_cmd(input: UpdateTaskInput) -> Result<ProjectTaskRecord, String>`: Updates task fields; status changes trigger project progress recalculation.
+- `toggle_project_task_cmd(task_id: String, is_done: bool) -> Result<ProjectTaskRecord, String>`: Quick toggle helper between `done` and `todo`/`in_progress`.
+- `delete_project_task_cmd(task_id: String) -> Result<bool, String>`: Removes task, records task tombstone, and triggers project progress recalculation.
+
+#### Notes & Links
+- `list_project_notes_cmd(project_id: String) -> Result<Vec<ProjectNoteRecord>, String>`: Lists documentation notes for a project.
+- `create_project_note_cmd(input: CreateNoteInput) -> Result<ProjectNoteRecord, String>`: Inserts note with validated `note_type`.
+- `update_project_note_cmd(input: UpdateNoteInput) -> Result<ProjectNoteRecord, String>`: Updates note content.
+- `delete_project_note_cmd(note_id: String) -> Result<bool, String>`: Deletes note record.
+- `list_project_links_cmd(project_id: String) -> Result<Vec<ProjectLinkRecord>, String>`: Lists resource links for a project.
+- `create_project_link_cmd(input: CreateLinkInput) -> Result<ProjectLinkRecord, String>`: Inserts resource link with validated `link_type`.
+- `delete_project_link_cmd(link_id: String) -> Result<bool, String>`: Deletes resource link.
+
 ## Conventions
 
 HTTPS; `/api/v1`; JSON; stable IDs; UTC ISO timestamps; schema versions;

@@ -52,7 +52,7 @@ Key capabilities to deliver:
 
 ## 3. Proposed Database Schema & Relationships (`V4__projects_and_ideas.sql`)
 
-Phase 5 will introduce a dedicated migration `V4__projects_and_ideas.sql` defining 12 normalized relational tables, indexes, triggers, and constraints:
+Phase 5 will introduce a dedicated migration `V4__projects_and_ideas.sql` defining 15 normalized relational tables, indexes, triggers, and constraints:
 
 ```mermaid
 erDiagram
@@ -569,18 +569,31 @@ Runs in < 25ms without LLM latency:
 
 ### 7.1 Local Scanning Engine (`src-tauri/src/scanner/local.rs`)
 - **Native Selection:** Folders selected exclusively through Tauri's native dialog (`tauri::dialog::FileDialogBuilder`).
-- **Canonicalization:** All paths validated via `dunce::canonicalize` or `fs::canonicalize` to prevent directory traversal and symlink loops.
+- **Path Canonicalization & Symlink Containment:**
+  - All paths canonicalized via `std::fs::canonicalize`.
+  - Strict symlink escape check: any symlink whose canonicalized target resolves outside the approved repository root directory is immediately rejected and skipped.
+- **Resource, File-Size & Depth Limits:**
+  - Scanning depth capped at a maximum of 5 subdirectories deep.
+  - Maximum 500 files inspected per repository.
+  - File-size limit: files larger than 2 MB are skipped to prevent memory exhaustion.
+  - Total scan execution bounded by a 10-second timeout.
 - **Strict Exclusion Allowlist:**
-  - *Secrets & Environment:* `.env*`, `*.pem`, `*.key`, `id_rsa*`, `*credential*`, `*secret*`, `*.pfx`.
-  - *Dependency Caches:* `node_modules/`, `target/`, `vendor/`, `.venv/`, `venv/`, `__pycache__/`, `dist/`, `build/`.
-  - *VCS Internals:* `.git/objects/`, `.git/hooks/` (only `.git/config`, `HEAD`, and `refs/heads` are inspected).
-- **Inspection Targets:**
-  - Manifest parsers: `package.json` (dependencies, scripts), `Cargo.toml` (package, dependencies), `pyproject.toml` / `requirements.txt`, `go.mod`, `pom.xml`.
-  - Documentation: `README.md`, `ARCHITECTURE.md`, `docs/**/*.md` (first 5,000 characters).
-  - Git metadata: Current branch, recent 5 commit messages, remote URL.
+  - *Secrets & Environment:* `.env*`, `*.pem`, `*.key`, `id_rsa*`, `*credential*`, `*secret*`, `*.pfx`, `*.keystore`.
+  - *Dependency Caches:* `node_modules/`, `target/`, `vendor/`, `.venv/`, `venv/`, `__pycache__/`, `dist/`, `build/`, `bin/`, `obj/`.
+  - *VCS Internals:* `.git/objects/`, `.git/hooks/`.
+- **Untrusted Input Policy:** All repository content, markdown text, commit logs, and manifest values are treated as untrusted input.
+- **Safe Git History & Branch Metadata Inspection:**
+  - Git history and branch metadata are read strictly through read-only inspection of `.git/HEAD`, `.git/refs/heads/`, and commit log objects (or through a read-only git parser).
+  - Never executes `git` shell commands, never executes repository scripts (`npm run`, `cargo build`, `make`, `python setup.py`), never triggers git hooks, and never modifies working tree, index, branches, or files.
 - **Strict Read-Only Invariant:** Uses `fs::File::open` (read-only file descriptors). Zero write, rename, delete, or chmod calls. Zero shell execution.
 
-### 7.2 GitHub Remote Scanning (`src-tauri/src/scanner/github.rs`)
+### 7.2 In-App Daily Scan Scheduling
+- **Mechanism:** In-app timer with persistent last-scanned timestamp in `repositories.last_scanned_at`.
+- **Due-Check on Startup:** If the desktop app was closed when a daily scan was due, the scan is flagged as pending and executed upon next application launch.
+- **Manual On-Demand:** A "Scan Now" button allows immediate manual triggering at any time.
+- **Zero Background Resource Usage:** No external systemd service or background daemon is introduced in this phase.
+
+### 7.3 GitHub Remote Scanning (`src-tauri/src/scanner/github.rs`)
 - Uses `reqwest` with 5-second timeouts.
 - Read-only endpoints: `GET /repos/{owner}/{repo}`, `/readme`, `/languages`, `/commits?per_page=5`.
 - Rate-limit awareness: inspects `X-RateLimit-Remaining` and backs off safely.
@@ -588,20 +601,23 @@ Runs in < 25ms without LLM latency:
 
 ---
 
-## 8. Privacy & Consent Boundaries
+## 8. Privacy & Preserved Hybrid AI Architecture
 
-### 8.1 Invariants
-- Private repository code, private notes, and project descriptions must **never** be sent to a cloud AI provider without explicit, interactive owner consent.
-- Local Ollama on `localhost:11434` is the default private AI provider.
+### 8.1 Hybrid Provider Abstraction
+- Preserves the confirmed repository-wide hybrid AI architecture:
+  - Automatic intelligent routing between local Ollama and approved free cloud providers (Gemini, Groq, Mistral free tiers).
+  - Private repository analysis, private project notes, and local code remain on the local machine unless the owner explicitly approves cloud processing.
+  - Strictly ₹0/month operating budget: zero paid fallback, zero credit consumption.
+  - Queue work safely when providers are offline or free quotas are exhausted.
 
 ### 8.2 Interactive Cloud Consent Modal
-If local Ollama is offline or the user selects an eligible zero-cost cloud model:
+If a cloud provider is routed for semantic overlap analysis or if the user requests cloud-assisted refinement:
 1. The frontend renders an interactive consent modal displaying:
    - Target Provider (e.g. "Google Gemini Free Tier" or "Groq Free Tier").
-   - Data preview (exact sanitized brief, tech stack, and questions).
-   - Clear disclosure that private notes and raw file contents are excluded.
+   - Transmitted Information (exact sanitized brief, tech stack, and goals).
+   - Clear disclosure of purpose before cloud processing.
    - Interactive choice: "Allow Once", "Always for this Project", or "Cancel (Stay Local)".
-2. If consent is refused, the system completes the analysis using deterministic matching alone and notifies the user.
+2. If consent is refused, the analysis completes using deterministic matching alone and informs the user.
 
 ---
 

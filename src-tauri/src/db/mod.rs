@@ -4,6 +4,7 @@ pub mod collections;
 pub mod games;
 pub mod migrations;
 pub mod movies;
+pub mod projects;
 pub mod series;
 pub mod websites;
 
