@@ -7,7 +7,7 @@ use personal_desktop_hub_lib::db::repositories::{
 };
 use personal_desktop_hub_lib::db::DbManager;
 use personal_desktop_hub_lib::services::repo_scanner::{
-    is_sensitive_file, LocalRepoScanner, MAX_FILE_SIZE,
+    is_sensitive_file, is_sensitive_path, LocalRepoScanner, MAX_FILE_SIZE,
 };
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -550,4 +550,99 @@ fn test_deleted_or_inaccessible_repository_handling() {
     assert!(res.is_err());
     let err = res.err().unwrap().to_string();
     assert!(err.contains("does not exist"));
+}
+
+#[test]
+fn test_symlink_internal_cycle_prevention() {
+    let temp = TempDir::new().expect("TempDir failed");
+    let repo_dir = temp.path();
+    init_test_git_repo(repo_dir);
+
+    // Create sub directory
+    let sub_a = repo_dir.join("sub_a");
+    fs::create_dir_all(&sub_a).expect("create sub_a failed");
+
+    // Create recursive symlink loop: sub_a/loop -> repo_dir (points to parent ancestor!)
+    let loop_link = sub_a.join("loop");
+    symlink(repo_dir, &loop_link).expect("create cycle symlink failed");
+
+    // Add safe file in sub_a
+    fs::write(sub_a.join("valid.rs"), "fn valid() {}").expect("write valid failed");
+
+    // Scan should terminate cleanly and NOT loop forever
+    let scan_res = LocalRepoScanner::scan("test-repo-id", repo_dir.to_str().unwrap(), &[]);
+    assert!(scan_res.is_ok(), "Scanner must terminate cleanly without entering infinite symlink loop");
+    let output = scan_res.unwrap();
+    // Only README.md and valid.rs counted
+    assert_eq!(output.file_count, 2, "Scanner must count each file once and skip cycling directories");
+}
+
+#[test]
+fn test_extended_sensitive_exclusions_and_paths() {
+    let temp = TempDir::new().expect("TempDir failed");
+    let repo_dir = temp.path();
+    init_test_git_repo(repo_dir);
+
+    // Create sensitive directories and files
+    let ssh_dir = repo_dir.join(".ssh");
+    let aws_dir = repo_dir.join(".aws");
+    let docker_dir = repo_dir.join(".docker");
+
+    fs::create_dir_all(&ssh_dir).unwrap();
+    fs::create_dir_all(&aws_dir).unwrap();
+    fs::create_dir_all(&docker_dir).unwrap();
+
+    // Files inside sensitive directories
+    fs::write(ssh_dir.join("id_rsa"), "ssh private key").unwrap();
+    fs::write(ssh_dir.join("authorized_keys"), "keys").unwrap();
+    fs::write(aws_dir.join("credentials"), "[default]\naws_access_key_id=X").unwrap();
+    fs::write(docker_dir.join("config.json"), "{\"auths\":{}}").unwrap();
+
+    // Sensitive files in root
+    fs::write(repo_dir.join(".npmrc"), "//registry.npmjs.org/:_authToken=secret").unwrap();
+    fs::write(repo_dir.join(".pypirc"), "[pypi]\npassword=secret").unwrap();
+    fs::write(repo_dir.join(".git-credentials"), "https://user:pass@github.com").unwrap();
+    fs::write(repo_dir.join(".gitconfig"), "[user]\nname=me").unwrap();
+    fs::write(repo_dir.join("server.crt"), "cert").unwrap();
+    fs::write(repo_dir.join("ca.cer"), "cert").unwrap();
+    fs::write(repo_dir.join("client.der"), "der").unwrap();
+    fs::write(repo_dir.join("vpn.ovpn"), "client\nkey-direction 1").unwrap();
+    fs::write(repo_dir.join("secrets.yml"), "api_key: secret").unwrap();
+
+    // Safe file
+    fs::write(repo_dir.join("safe_service.rs"), "pub fn safe() {}").unwrap();
+
+    let scan_output = LocalRepoScanner::scan("test-repo-id", repo_dir.to_str().unwrap(), &[])
+        .expect("Scan failed");
+
+    // Only README.md and safe_service.rs must be counted!
+    assert_eq!(
+        scan_output.file_count, 2,
+        "All sensitive directories (.ssh, .aws, .docker) and sensitive files (.npmrc, .pypirc, .git-credentials, certs, keys) must be excluded"
+    );
+}
+
+#[test]
+fn test_sensitive_path_helper_unit_tests() {
+    let root = Path::new("");
+    assert!(is_sensitive_path(Path::new(".ssh/id_rsa"), root));
+    assert!(is_sensitive_path(Path::new("deep/.ssh/authorized_keys"), root));
+    assert!(is_sensitive_path(Path::new(".aws/credentials"), root));
+    assert!(is_sensitive_path(Path::new(".docker/config.json"), root));
+    assert!(is_sensitive_path(Path::new("deep/folder/.docker/config.json"), root));
+    assert!(is_sensitive_path(Path::new(".git-credentials"), root));
+    assert!(is_sensitive_path(Path::new("nested/.npmrc"), root));
+    assert!(is_sensitive_path(Path::new("nested/.pypirc"), root));
+    assert!(is_sensitive_path(Path::new("certs/server.crt"), root));
+    assert!(is_sensitive_path(Path::new("certs/ca.cer"), root));
+    assert!(is_sensitive_path(Path::new("vpn/client.ovpn"), root));
+    assert!(!is_sensitive_path(Path::new("src/main.rs"), root));
+    assert!(!is_sensitive_path(Path::new("package.json"), root));
+    assert!(!is_sensitive_path(Path::new("README.md"), root));
+
+    // Also verify when full path is prefixed with a repository root
+    let repo_root = Path::new("/tmp/test_workspace/project");
+    assert!(is_sensitive_path(Path::new("/tmp/test_workspace/project/.ssh/id_rsa"), repo_root));
+    assert!(is_sensitive_path(Path::new("/tmp/test_workspace/project/secrets/.env"), repo_root));
+    assert!(!is_sensitive_path(Path::new("/tmp/test_workspace/project/src/index.ts"), repo_root));
 }

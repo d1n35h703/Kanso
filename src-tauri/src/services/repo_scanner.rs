@@ -82,11 +82,17 @@ const EXCLUDED_DIRS: &[&str] = &[
     ".vscode",
     "tmp",
     "temp",
+    ".ssh",
+    ".aws",
+    ".docker",
+    ".kube",
+    ".gnupg",
 ];
 
 const SENSITIVE_PREFIXES: &[&str] = &[
     ".env",
     "id_rsa",
+    "id_dsa",
     "id_ecdsa",
     "id_ed25519",
 ];
@@ -101,6 +107,12 @@ const SENSITIVE_EXACT: &[&str] = &[
     "secrets.toml",
     ".npmrc",
     ".pypirc",
+    ".git-credentials",
+    ".gitconfig",
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519",
 ];
 
 const SENSITIVE_EXTENSIONS: &[&str] = &[
@@ -110,6 +122,10 @@ const SENSITIVE_EXTENSIONS: &[&str] = &[
     "pfx",
     "pkcs12",
     "kdbx",
+    "crt",
+    "cer",
+    "der",
+    "ovpn",
 ];
 
 pub fn is_excluded_dir(dir_name: &str) -> bool {
@@ -131,6 +147,24 @@ pub fn is_sensitive_file(file_name: &str) -> bool {
 
     if let Some(ext) = Path::new(&lower).extension().and_then(|e| e.to_str()) {
         if SENSITIVE_EXTENSIONS.contains(&ext) {
+            return true;
+        }
+    }
+
+    false
+}
+
+pub fn is_sensitive_path(path: &Path, canonical_root: &Path) -> bool {
+    let rel_path = path.strip_prefix(canonical_root).unwrap_or(path);
+    for component in rel_path.components() {
+        let comp_str = component.as_os_str().to_string_lossy();
+        if is_excluded_dir(&comp_str) {
+            return true;
+        }
+    }
+
+    if let Some(file_name) = path.file_name().and_then(|f| f.to_str()) {
+        if is_sensitive_file(file_name) {
             return true;
         }
     }
@@ -274,6 +308,8 @@ impl LocalRepoScanner {
         let mut extension_counts: HashMap<String, usize> = HashMap::new();
         let mut found_manifests: Vec<(String, PathBuf)> = Vec::new();
         let mut readme_path: Option<PathBuf> = None;
+        let mut visited_dirs: HashSet<PathBuf> = HashSet::new();
+        visited_dirs.insert(canonical_root.clone());
 
         // Traverse files respecting depth, symlinks, size limits, and exclusions
         Self::traverse_directory(
@@ -285,6 +321,7 @@ impl LocalRepoScanner {
             &mut extension_counts,
             &mut found_manifests,
             &mut readme_path,
+            &mut visited_dirs,
         )?;
 
         // Calculate language stats
@@ -296,7 +333,7 @@ impl LocalRepoScanner {
         let mut manifest_descriptions = Vec::new();
 
         for (manifest_type, path) in &found_manifests {
-            let (deps, frameworks, desc) = Self::parse_manifest(manifest_type, path)?;
+            let (deps, frameworks, desc) = Self::parse_manifest(manifest_type, path, &canonical_root)?;
             detected_dependencies.extend(deps);
             detected_frameworks.extend(frameworks);
             if let Some(d) = desc {
@@ -323,8 +360,16 @@ impl LocalRepoScanner {
         // Extract README summary
         let mut readme_summary = None;
         if let Some(rm_path) = readme_path {
-            if let Ok(content) = fs::read_to_string(&rm_path) {
-                readme_summary = Some(Self::summarize_readme(&content));
+            if let Ok(canonical_rm) = fs::canonicalize(&rm_path) {
+                if canonical_rm.starts_with(&canonical_root) {
+                    if let Ok(meta) = canonical_rm.metadata() {
+                        if meta.len() <= MAX_FILE_SIZE {
+                            if let Ok(content) = fs::read_to_string(&canonical_rm) {
+                                readme_summary = Some(Self::summarize_readme(&content));
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -472,6 +517,7 @@ impl LocalRepoScanner {
         extension_counts: &mut HashMap<String, usize>,
         manifests: &mut Vec<(String, PathBuf)>,
         readme_path: &mut Option<PathBuf>,
+        visited_dirs: &mut HashSet<PathBuf>,
     ) -> Result<(), AppError> {
         if depth > MAX_TRAVERSAL_DEPTH {
             return Ok(());
@@ -507,26 +553,40 @@ impl LocalRepoScanner {
                 }
             }
 
-            // 2. Directory traversal
+            // 2. Sensitive path exclusion (checks both directory components and file name relative to root)
+            if is_sensitive_path(&path, canonical_root) {
+                continue;
+            }
+
+            // 3. Directory traversal
             if path.is_dir() {
                 if is_excluded_dir(&file_name) {
                     continue;
                 }
+                let canonical_target = match fs::canonicalize(&path) {
+                    Ok(c) => c,
+                    Err(_) => continue,
+                };
+                if !canonical_target.starts_with(canonical_root) {
+                    // Escaped approved root via directory symlink
+                    continue;
+                }
+                if !visited_dirs.insert(canonical_target.clone()) {
+                    // Prevent recursive symlink cycle or duplicate directory traversal!
+                    continue;
+                }
+
                 Self::traverse_directory(
                     canonical_root,
-                    &path,
+                    &canonical_target,
                     depth + 1,
                     file_count,
                     loc_estimate,
                     extension_counts,
                     manifests,
                     readme_path,
+                    visited_dirs,
                 )?;
-                continue;
-            }
-
-            // 3. Sensitive file exclusion
-            if is_sensitive_file(&file_name) {
                 continue;
             }
 
@@ -632,8 +692,22 @@ impl LocalRepoScanner {
     fn parse_manifest(
         manifest_type: &str,
         path: &Path,
+        canonical_root: &Path,
     ) -> Result<(Vec<DependencyInfo>, HashSet<String>, Option<String>), AppError> {
-        let content = match fs::read_to_string(path) {
+        let canonical_path = match fs::canonicalize(path) {
+            Ok(c) => c,
+            Err(_) => return Ok((Vec::new(), HashSet::new(), None)),
+        };
+        if !canonical_path.starts_with(canonical_root) {
+            return Ok((Vec::new(), HashSet::new(), None));
+        }
+        if let Ok(meta) = canonical_path.metadata() {
+            if meta.len() > MAX_FILE_SIZE {
+                return Ok((Vec::new(), HashSet::new(), None));
+            }
+        }
+
+        let content = match fs::read_to_string(&canonical_path) {
             Ok(c) => c,
             Err(_) => return Ok((Vec::new(), HashSet::new(), None)),
         };
