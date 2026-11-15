@@ -41,6 +41,21 @@
 - **Context:** Catalog items include Games, Movies, Series, Anime, Books, and Websites. Each has fundamentally differing relational needs (e.g. Games have platforms/achievements, Books have ISBN/pages, Series have seasons/episodes, Websites have URLs/favicons).
 - **Decision:** Avoid single polymorphic table anti-patterns. Use distinct domain tables (`websites`, etc.) paired with shared tagging, categories, and `deletion_tombstones`. Enforce URL validation/normalization at the Rust boundary and guarantee zero shell execution by strictly routing external browser launches via `tauri-plugin-opener` with validated HTTP/HTTPS protocols.
 
+### ADR 004: OS-Backed Credential Store via FreeDesktop Secret Service (Phase 4)
+- **Status:** CONFIRMED.
+- **Context:** Optional external providers (TMDB, IGDB) require API credentials that must never be stored in plaintext SQLite, exposed to the React frontend, or leaked in logs/exports.
+- **Decision:** Use the Rust `keyring` crate targeting Linux FreeDesktop Secret Service (KWallet on KDE Plasma / Wayland). Store credentials under service `com.personaldesktophub.app`. The React frontend receives only boolean presence flags, never raw secret tokens.
+
+### ADR 005: Collection Integrity, Strict Progress Constraints & Series Source of Truth (Phase 4)
+- **Status:** CONFIRMED.
+- **Context:** `collection_items` polymorphic mapping cannot be verified by SQLite native foreign keys. Progress counters (pages, episodes, completion %) must not accept negative numbers, unknown totals must be distinct from zero (`NULL`), and Top 10 rankings must prevent duplicates.
+- **Decision:**
+  1. Strict Rust validation boundary for `collection_items`: check allowlist `['game', 'movie', 'series', 'anime', 'book', 'website']` and existence in domain table transactionally; use triggers and Rust transactional cleanup for domain entity deletions.
+  2. Enforce strict progress checks: `current_page <= page_count` (with `NULL` for unknown totals), `episodes_watched <= episodes_total`, `completion_percentage BETWEEN 0.0 AND 100.0`, `hours_played >= 0.0`.
+  3. Series progress is derived from `series_episodes` as the single source of truth, with cached counters on `series` maintained transactionally via SQLite triggers.
+  4. Movie Top 10 rankings use a partial unique index `UNIQUE(top_ten_category, top_ten_rank) WHERE is_top_ten = 1` preventing duplicate ranks per category.
+  5. Artwork schema explicitly separates `remote_artwork_url`, `local_artwork_path`, and `artwork_provider`.
+
 ## Proposed technical decisions
 
 -   Rust owns privileged operations and durable local writes.

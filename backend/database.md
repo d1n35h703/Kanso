@@ -36,6 +36,34 @@ behind Rust repositories/services.
   - `idx_websites_created_at`, `idx_websites_updated_at` (timeline sorting)
   - `idx_tombstones_entity` (sync cursor filtering)
 
+### Media Libraries Architecture & Schema Standards (`V3__media_libraries.sql` - Phase 4 Proposal)
+
+- **Strict Progress Constraints:**
+  - Books: `page_count` is `NULL` if unknown (never 0 for unmeasured books); `page_count CHECK(page_count IS NULL OR page_count >= 1)`; `current_page >= 0`; `CHECK(page_count IS NULL OR current_page <= page_count)`.
+  - Anime: `episodes_total` is `NULL` if unknown (ongoing); `episodes_total CHECK(episodes_total IS NULL OR episodes_total >= 1)`; `episodes_watched >= 0`; `CHECK(episodes_total IS NULL OR episodes_watched <= episodes_total)`.
+  - Series: `series_seasons.season_number >= 0`; `series_episodes.episode_number >= 1`.
+  - Games: `completion_percentage REAL CHECK(completion_percentage >= 0.0 AND completion_percentage <= 100.0)`; `hours_played REAL CHECK(hours_played >= 0.0)`.
+- **Top 10 Integrity:**
+  - Partial unique index: `CREATE UNIQUE INDEX idx_movies_top_ten ON movies(top_ten_category, top_ten_rank) WHERE is_top_ten = 1 AND top_ten_rank IS NOT NULL;`
+  - Guarantees zero duplicate ranks within any Top 10 category at the database engine level.
+- **Series Progress Single Source of Truth:**
+  - Episode checklist (`series_episodes`) is the definitive source of truth.
+  - Cached series counters (`watched_episodes`, `total_episodes`) on `series` are kept synchronized transactionally via SQLite triggers:
+    - `trg_series_episodes_insert`: increments `total_episodes` (and `watched_episodes` if `is_watched = 1`).
+    - `trg_series_episodes_delete`: decrements counters upon episode removal.
+    - `trg_series_episodes_update`: recalculates `watched_episodes` upon `is_watched` toggling.
+- **Polymorphic Collection Referential Integrity:**
+  - `collection_items (collection_id, entity_type, entity_id, sort_order, added_at)`
+  - Enforced in Rust via explicit allowlist `['game', 'movie', 'series', 'anime', 'book', 'website']` and transactional existence checks.
+  - Paired with SQLite deletion triggers (`trg_clean_game_collections`, `trg_clean_movie_collections`, etc.) for cascading cleanup on entity deletion.
+- **Artwork Representation Schema:**
+  - Every media entity contains:
+    - `remote_artwork_url TEXT`: remote CDN/metadata provider URL.
+    - `local_artwork_path TEXT`: local file relative path in `$XDG_DATA_HOME/com.personaldesktophub.app/artwork/`.
+    - `artwork_provider TEXT NOT NULL DEFAULT 'manual'`: metadata origin (`'manual'`, `'anilist'`, `'openlibrary'`, `'tmdb'`, `'igdb'`).
+- **Sensitive Credentials Prohibition:**
+  - Zero API keys or secrets in SQLite tables. Managed exclusively through OS Keyring (KWallet / Secret Service API).
+
 ## Proposed tables
 
 Library: `library_items`, `media_metadata`, `media_progress`,
