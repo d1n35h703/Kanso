@@ -7,11 +7,14 @@ pub const KEYRING_SERVICE: &str = "com.personaldesktophub.app";
 pub const KEY_TMDB_API_KEY: &str = "tmdb_api_key";
 pub const KEY_IGDB_CLIENT_ID: &str = "igdb_client_id";
 pub const KEY_IGDB_CLIENT_SECRET: &str = "igdb_client_secret";
+pub const KEY_GITHUB_PAT: &str = "github_pat";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CredentialStatus {
     pub has_tmdb: bool,
     pub has_igdb: bool,
+    #[serde(default)]
+    pub has_github_pat: bool,
 }
 
 pub struct CredentialStore;
@@ -50,10 +53,12 @@ impl CredentialStore {
         let has_tmdb = Self::get_secret(KEY_TMDB_API_KEY)?.is_some();
         let has_igdb_id = Self::get_secret(KEY_IGDB_CLIENT_ID)?.is_some();
         let has_igdb_secret = Self::get_secret(KEY_IGDB_CLIENT_SECRET)?.is_some();
+        let has_github_pat = Self::get_secret(KEY_GITHUB_PAT)?.is_some();
 
         Ok(CredentialStatus {
             has_tmdb,
             has_igdb: has_igdb_id && has_igdb_secret,
+            has_github_pat,
         })
     }
 }

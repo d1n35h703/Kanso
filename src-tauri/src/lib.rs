@@ -3,6 +3,7 @@ pub mod credentials;
 pub mod db;
 pub mod error;
 pub mod metadata;
+pub mod services;
 pub mod state;
 
 use db::DbManager;
@@ -13,6 +14,7 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let app_data_dir = app
                 .path()
@@ -118,6 +120,23 @@ pub fn run() {
             commands::projects::list_project_links_cmd,
             commands::projects::create_project_link_cmd,
             commands::projects::delete_project_link_cmd,
+            commands::repositories::register_repository_cmd,
+            commands::repositories::get_repository_cmd,
+            commands::repositories::list_repositories_cmd,
+            commands::repositories::delete_repository_cmd,
+            commands::repositories::link_project_repository_cmd,
+            commands::repositories::unlink_project_repository_cmd,
+            commands::repositories::list_project_repositories_cmd,
+            commands::repositories::scan_local_repository_cmd,
+            commands::repositories::scan_github_repository_cmd,
+            commands::repositories::check_and_run_due_scans_cmd,
+            commands::repositories::list_repository_scans_cmd,
+            commands::repositories::list_repository_findings_cmd,
+            commands::repositories::list_profile_proposals_cmd,
+            commands::repositories::review_profile_proposal_cmd,
+            commands::repositories::set_github_pat_cmd,
+            commands::repositories::get_github_pat_status_cmd,
+            commands::repositories::delete_github_pat_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

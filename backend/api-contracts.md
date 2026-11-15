@@ -108,6 +108,31 @@ The frontend communicates with Rust exclusively via typed Tauri IPC commands. Ar
 - `create_project_link_cmd(input: CreateLinkInput) -> Result<ProjectLinkRecord, String>`: Inserts resource link with validated `link_type`.
 - `delete_project_link_cmd(link_id: String) -> Result<bool, String>`: Deletes resource link.
 
+### Repository Intelligence & Scanning Commands (Phase 5 CONFIRMED - Stage 5.2)
+
+#### Repositories
+- `register_repository_cmd(input: RegisterRepositoryInput) -> Result<RepositoryRecord, String>`: Registers a local repository (validating Git existence and canonicalizing path) or a GitHub repository (`owner/repo`), optionally linking it to a project.
+- `get_repository_cmd(id: String) -> Result<Option<RepositoryRecord>, String>`: Retrieves repository details by ID.
+- `list_repositories_cmd() -> Result<Vec<RepositoryRecord>, String>`: Lists all registered repositories.
+- `delete_repository_cmd(id: String) -> Result<bool, String>`: Deletes repository and cascades deletion of scan history, findings, and proposals.
+- `link_project_repository_cmd(project_id: String, repository_id: String, relationship_type?: Option<String>) -> Result<bool, String>`: Links a repository to a project.
+- `unlink_project_repository_cmd(project_id: String, repository_id: String) -> Result<bool, String>`: Unlinks a repository from a project.
+- `list_project_repositories_cmd(project_id: String) -> Result<Vec<RepositoryRecord>, String>`: Lists all repositories associated with a project.
+
+#### Scanning & Intelligence Execution
+- `scan_local_repository_cmd(repository_id: String) -> Result<RepositoryScanRecord, String>`: Executes safe, read-only inspection of a registered local Git repository. Discovers languages, frameworks, 8 manifest formats (`package.json`, `Cargo.toml`, `pyproject.toml`, `requirements.txt`, `go.mod`, `pom.xml`, `Gemfile`, `composer.json`), README excerpt, and recent commits. Generates findings and pending project profile proposals.
+- `scan_github_repository_cmd(repository_id: String) -> Result<RepositoryScanRecord, String>`: Executes rate-limit-aware read-only REST inspection of a connected GitHub repository using optional OS Keyring PAT.
+- `check_and_run_due_scans_cmd() -> Result<usize, String>`: Scans repositories whose last scan was > 24 hours ago or never scanned. Returns the count of processed scans.
+- `list_repository_scans_cmd(repository_id: String) -> Result<Vec<RepositoryScanRecord>, String>`: Returns historical scan records for a repository.
+- `list_repository_findings_cmd(repository_id: String) -> Result<Vec<RepositoryFindingRecord>, String>`: Returns granular findings (tech stack, documentation, architecture) for a repository.
+- `list_profile_proposals_cmd(project_id?: Option<String>, repository_id?: Option<String>) -> Result<Vec<ProfileProposalRecord>, String>`: Returns profile update proposals in pending, approved, or rejected states.
+- `review_profile_proposal_cmd(proposal_id: String, approved: bool) -> Result<ProfileProposalRecord, String>`: Approves or rejects a proposal (preview-first intelligence pattern).
+
+#### GitHub OS Keyring PAT Commands
+- `set_github_pat_cmd(token: String) -> Result<(), String>`: Stores GitHub Personal Access Token in the OS Keyring.
+- `get_github_pat_status_cmd() -> Result<bool, String>`: Returns whether a GitHub PAT is configured without leaking the secret.
+- `delete_github_pat_cmd() -> Result<(), String>`: Deletes the GitHub PAT from the OS Keyring.
+
 ## Conventions
 
 HTTPS; `/api/v1`; JSON; stable IDs; UTC ISO timestamps; schema versions;

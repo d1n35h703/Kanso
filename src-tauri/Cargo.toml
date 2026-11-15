@@ -25,6 +25,9 @@ uuid = { version = "1.15", features = ["v4", "serde"] }
 url = "2.5"
 keyring = "4.2"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+git2 = { version = "0.21.0", default-features = false }
+toml = "1.2.1"
+tauri-plugin-dialog = "2"
 
 [dev-dependencies]
 tempfile = "3.16"

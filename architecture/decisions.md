@@ -56,6 +56,17 @@
   4. Movie Top 10 rankings use a partial unique index `UNIQUE(top_ten_category, top_ten_rank) WHERE is_top_ten = 1` preventing duplicate ranks per category.
   5. Artwork schema explicitly separates `remote_artwork_url`, `local_artwork_path`, and `artwork_provider`.
 
+### 006: Safe Read-Only Repository Intelligence Scanner (Phase 5 Stage 5.2 CONFIRMED)
+- **Status:** CONFIRMED.
+- **Context:** Inspecting user code repositories requires strict security guarantees against arbitrary shell execution, file modification, directory traversal attacks, and sensitive credential exposure.
+- **Decision:**
+  1. Inspect local Git repositories using `git2` without shell execution. All file operations are read-only; no build tools or package managers are ever invoked.
+  2. Canonicalize repository roots and enforce symlink escape protection (`!target.starts_with(&root)`). Enforce depth limit <= 6, file size limit <= 512 KB, and max 10,000 files.
+  3. Exclude sensitive files (`.env*`, private keys `id_rsa*`, credentials, secrets) and dependency directories (`node_modules`, `target`, `vendor`, `.venv`).
+  4. Extensible manifest parser supporting 8 package ecosystems: `package.json`, `Cargo.toml`, `pyproject.toml`, `requirements.txt`, `go.mod`, `pom.xml`, `Gemfile`, `composer.json`.
+  5. Read-only GitHub REST API inspection using rate-limit-aware requests with optional PAT stored exclusively in the OS Keyring.
+  6. Repository scans generate `profile_update_proposals` in `pending` status; changes are preview-first and require owner approval before mutating project profiles.
+
 ## Proposed technical decisions
 
 -   Rust owns privileged operations and durable local writes.
