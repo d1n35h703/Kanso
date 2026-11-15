@@ -1,0 +1,956 @@
+import React, { useState, useEffect, useTransition } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { Tv, Plus, Star, Sparkles, Edit3, Trash2, Layers } from "lucide-react";
+import { Button } from "../components/ui/Button";
+import { Card, CardHeader, CardTitle, CardContent } from "../components/ui/Card";
+import { Badge } from "../components/ui/Badge";
+import { RatingStars } from "../components/media/RatingStars";
+import { ProgressBar } from "../components/media/ProgressBar";
+import { MediaToolbar } from "../components/media/MediaToolbar";
+import { CollectionModal } from "../components/media/CollectionModal";
+
+export interface Anime {
+  id: string;
+  title: string;
+  romaji_title: string | null;
+  english_title: string | null;
+  native_title: string | null;
+  remote_artwork_url: string | null;
+  local_artwork_path: string | null;
+  artwork_provider: string;
+  studio: string | null;
+  format: string;
+  season: string | null;
+  release_year: number | null;
+  episodes_total: number | null;
+  episodes_watched: number;
+  status: string;
+  rating: number | null;
+  is_favorite: boolean;
+  genres: string | null;
+  notes: string | null;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnimeMetadataItem {
+  title: string;
+  romaji_title: string | null;
+  english_title: string | null;
+  native_title: string | null;
+  remote_artwork_url: string | null;
+  studio: string | null;
+  format: string;
+  season: string | null;
+  release_year: number | null;
+  episodes_total: number | null;
+  genres: string | null;
+  description: string | null;
+}
+
+export const ANIME_STATUSES = ["Plan to Watch", "Watching", "Completed", "Dropped", "On Hold"];
+export const ANIME_FORMATS = ["all", "TV", "Movie", "OVA", "ONA", "Special"];
+
+export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
+  const [animeList, setAnimeList] = useState<Anime[]>([]);
+  const [selectedStatus, setSelectedStatus] = useState<string>("all");
+  const [selectedFormat, setSelectedFormat] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [, startTransition] = useTransition();
+
+  // Modals
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [editAnime, setEditAnime] = useState<Anime | null>(null);
+  const [detailAnime, setDetailAnime] = useState<Anime | null>(null);
+  const [deleteCandidate, setDeleteCandidate] = useState<Anime | null>(null);
+  const [collectionCandidate, setCollectionCandidate] = useState<Anime | null>(null);
+
+  // Metadata Search Modal
+  const [metaSearchOpen, setMetaSearchOpen] = useState(false);
+  const [metaSearchQuery, setMetaSearchQuery] = useState("");
+  const [metaResults, setMetaResults] = useState<AnimeMetadataItem[]>([]);
+  const [isSearchingMeta, setIsSearchingMeta] = useState(false);
+
+  // Form State
+  const [formTitle, setFormTitle] = useState("");
+  const [formRomaji, setFormRomaji] = useState("");
+  const [formEnglish, setFormEnglish] = useState("");
+  const [formArtwork, setFormArtwork] = useState("");
+  const [formStudio, setFormStudio] = useState("");
+  const [formFormat, setFormFormat] = useState("TV");
+  const [formSeason, setFormSeason] = useState("Fall");
+  const [formYear, setFormYear] = useState<number | "">("");
+  const [formTotal, setFormTotal] = useState<number | "">("");
+  const [formWatched, setFormWatched] = useState<number>(0);
+  const [formStatus, setFormStatus] = useState("Plan to Watch");
+  const [formRating, setFormRating] = useState<number | null>(null);
+  const [formFavorite, setFormFavorite] = useState(false);
+  const [formGenres, setFormGenres] = useState("");
+  const [formTags, setFormTags] = useState("");
+  const [formNotes, setFormNotes] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    loadData();
+  }, [selectedStatus, selectedFormat, favoritesOnly, searchQuery]);
+
+  async function loadData() {
+    setIsLoading(true);
+    try {
+      const list = await invoke<Anime[]>("list_anime_cmd", {
+        filter: {
+          status: selectedStatus === "all" ? null : selectedStatus,
+          format: selectedFormat === "all" ? null : selectedFormat,
+          is_favorite: favoritesOnly ? true : null,
+          query: searchQuery.trim() || null,
+        },
+      });
+
+      startTransition(() => {
+        setAnimeList(Array.isArray(list) ? list : []);
+      });
+    } catch (err) {
+      console.error("Failed to load anime:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  function resetForm() {
+    setFormTitle("");
+    setFormRomaji("");
+    setFormEnglish("");
+    setFormArtwork("");
+    setFormStudio("");
+    setFormFormat("TV");
+    setFormSeason("Fall");
+    setFormYear("");
+    setFormTotal("");
+    setFormWatched(0);
+    setFormStatus("Plan to Watch");
+    setFormRating(null);
+    setFormFavorite(false);
+    setFormGenres("");
+    setFormTags("");
+    setFormNotes("");
+    setFormError(null);
+  }
+
+  function startEdit(item: Anime, e?: React.MouseEvent) {
+    if (e) e.stopPropagation();
+    setEditAnime(item);
+    setFormTitle(item.title);
+    setFormRomaji(item.romaji_title ?? "");
+    setFormEnglish(item.english_title ?? "");
+    setFormArtwork(item.remote_artwork_url ?? "");
+    setFormStudio(item.studio ?? "");
+    setFormFormat(item.format);
+    setFormSeason(item.season ?? "Fall");
+    setFormYear(item.release_year ?? "");
+    setFormTotal(item.episodes_total ?? "");
+    setFormWatched(item.episodes_watched);
+    setFormStatus(item.status);
+    setFormRating(item.rating);
+    setFormFavorite(item.is_favorite);
+    setFormGenres(item.genres ?? "");
+    setFormTags(item.tags.join(", "));
+    setFormNotes(item.notes ?? "");
+    setFormError(null);
+  }
+
+  function fillFromMetadata(meta: AnimeMetadataItem) {
+    setFormTitle(meta.title);
+    setFormRomaji(meta.romaji_title ?? "");
+    setFormEnglish(meta.english_title ?? "");
+    setFormArtwork(meta.remote_artwork_url ?? "");
+    setFormStudio(meta.studio ?? "");
+    setFormFormat(meta.format);
+    setFormSeason(meta.season ?? "Fall");
+    setFormYear(meta.release_year ?? "");
+    setFormTotal(meta.episodes_total ?? "");
+    setFormGenres(meta.genres ?? "");
+    if (meta.description) {
+      setFormNotes(meta.description.slice(0, 300));
+    }
+    setMetaSearchOpen(false);
+  }
+
+  async function handleSearchMetadata(e: React.FormEvent) {
+    e.preventDefault();
+    if (!metaSearchQuery.trim()) return;
+
+    setIsSearchingMeta(true);
+    try {
+      const res = await invoke<AnimeMetadataItem[]>("search_anime_metadata_cmd", {
+        query: metaSearchQuery.trim(),
+      });
+      setMetaResults(Array.isArray(res) ? res : []);
+    } catch (err) {
+      console.error("AniList search failed:", err);
+      alert(`AniList search failed: ${err}`);
+    } finally {
+      setIsSearchingMeta(false);
+    }
+  }
+
+  async function handleCreateAnime(e: React.FormEvent) {
+    e.preventDefault();
+    if (!formTitle.trim()) {
+      setFormError("Title is required");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const tagsArray = formTags.split(",").map((t) => t.trim()).filter(Boolean);
+      await invoke("create_anime_cmd", {
+        input: {
+          title: formTitle.trim(),
+          romaji_title: formRomaji.trim() || null,
+          english_title: formEnglish.trim() || null,
+          remote_artwork_url: formArtwork.trim() || null,
+          studio: formStudio.trim() || null,
+          format: formFormat,
+          season: formSeason || null,
+          release_year: formYear !== "" ? Number(formYear) : null,
+          episodes_total: formTotal !== "" ? Number(formTotal) : null,
+          episodes_watched: formWatched,
+          status: formStatus,
+          rating: formRating,
+          is_favorite: formFavorite,
+          genres: formGenres.trim() || null,
+          notes: formNotes.trim() || null,
+          tags: tagsArray,
+        },
+      });
+
+      setAddModalOpen(false);
+      resetForm();
+      loadData();
+    } catch (err: unknown) {
+      setFormError(String(err));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleUpdateAnime(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editAnime) return;
+
+    setIsSubmitting(true);
+    try {
+      const tagsArray = formTags.split(",").map((t) => t.trim()).filter(Boolean);
+      await invoke("update_anime_cmd", {
+        input: {
+          id: editAnime.id,
+          title: formTitle.trim() || null,
+          romaji_title: formRomaji.trim() || null,
+          english_title: formEnglish.trim() || null,
+          remote_artwork_url: formArtwork.trim() || null,
+          studio: formStudio.trim() || null,
+          format: formFormat,
+          season: formSeason || null,
+          release_year: formYear !== "" ? Number(formYear) : null,
+          episodes_total: formTotal !== "" ? Number(formTotal) : null,
+          episodes_watched: formWatched,
+          status: formStatus,
+          rating: formRating,
+          is_favorite: formFavorite,
+          genres: formGenres.trim() || null,
+          notes: formNotes.trim() || null,
+          tags: tagsArray,
+        },
+      });
+
+      setEditAnime(null);
+      resetForm();
+      loadData();
+    } catch (err: unknown) {
+      setFormError(String(err));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleQuickIncrement(item: Anime, e: React.MouseEvent) {
+    e.stopPropagation();
+    try {
+      await invoke("increment_anime_episode_cmd", { id: item.id });
+      loadData();
+    } catch (err) {
+      console.error("Increment failed:", err);
+    }
+  }
+
+  async function handleDeleteAnime() {
+    if (!deleteCandidate) return;
+    try {
+      await invoke("delete_anime_cmd", { id: deleteCandidate.id });
+      setDeleteCandidate(null);
+      if (detailAnime?.id === deleteCandidate.id) {
+        setDetailAnime(null);
+      }
+      loadData();
+    } catch (err) {
+      alert(`Delete failed: ${err}`);
+    }
+  }
+
+  async function handleToggleFavorite(item: Anime, e: React.MouseEvent) {
+    e.stopPropagation();
+    try {
+      await invoke("update_anime_cmd", {
+        input: {
+          id: item.id,
+          is_favorite: !item.is_favorite,
+        },
+      });
+      loadData();
+    } catch (err) {
+      console.error("Favorite toggle failed:", err);
+    }
+  }
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#202428]">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-[#191d20] border border-[#2d3338] flex items-center justify-center text-[#d98b48]">
+            <Tv className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-xl font-bold text-[#f3f0ea]">Anime Library</h1>
+              <Badge variant="accent">Phase 4 Media</Badge>
+            </div>
+            <p className="text-xs text-[#a3a6a8] mt-0.5">
+              Romaji/English titles, studio info, episode tracking, and AniList enrichment.
+            </p>
+          </div>
+        </div>
+
+        {/* Format Selector */}
+        <select
+          value={selectedFormat}
+          onChange={(e) => setSelectedFormat(e.target.value)}
+          className="bg-[#101214] border border-[#2d3338] text-xs text-[#f3f0ea] px-3 py-1.5 rounded-lg outline-none focus:border-[#d98b48]"
+        >
+          {ANIME_FORMATS.map((fmt) => (
+            <option key={fmt} value={fmt}>
+              {fmt === "all" ? "All Formats" : fmt}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Toolbar */}
+      <MediaToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        statusList={ANIME_STATUSES}
+        selectedStatus={selectedStatus}
+        onStatusChange={setSelectedStatus}
+        favoritesOnly={favoritesOnly}
+        onToggleFavorites={() => setFavoritesOnly(!favoritesOnly)}
+        onAddNew={() => {
+          resetForm();
+          setAddModalOpen(true);
+        }}
+        addNewLabel="Add Anime"
+      />
+
+      {/* Anime Grid */}
+      {isLoading ? (
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <Card key={n} className="animate-pulse h-72 bg-[#191d20]/50" />
+          ))}
+        </div>
+      ) : animeList.length === 0 ? (
+        <div className="py-16 text-center border border-dashed border-[#202428] rounded-2xl bg-[#191d20]/30 space-y-3">
+          <Tv className="w-10 h-10 text-[#747a7d] mx-auto stroke-1" />
+          <h3 className="text-sm font-semibold text-[#f3f0ea]">No anime found</h3>
+          <p className="text-xs text-[#a3a6a8] max-w-md mx-auto">
+            {searchQuery || selectedStatus !== "all" || favoritesOnly || selectedFormat !== "all"
+              ? "No titles match your filter criteria."
+              : "Start by logging a series you're watching or plan to experience."}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSearchQuery("");
+              setSelectedStatus("all");
+              setSelectedFormat("all");
+              setFavoritesOnly(false);
+            }}
+          >
+            Clear Filters
+          </Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {animeList.map((item) => (
+            <Card
+              key={item.id}
+              onClick={() => setDetailAnime(item)}
+              className="group hover:border-[#373e44] transition-all cursor-pointer flex flex-col justify-between overflow-hidden"
+            >
+              {/* Poster Art */}
+              <div className="relative aspect-[2/3] w-full bg-[#101214] overflow-hidden border-b border-[#202428]">
+                {item.remote_artwork_url ? (
+                  <img
+                    src={item.remote_artwork_url}
+                    alt={item.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = "none";
+                    }}
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center">
+                    <Tv className="w-8 h-8 text-[#2d3338] mb-2" />
+                    <span className="text-xs font-semibold text-[#747a7d] line-clamp-2">
+                      {item.title}
+                    </span>
+                  </div>
+                )}
+
+                {/* Format Badge */}
+                <div className="absolute top-2 left-2">
+                  <Badge variant={item.status === "Completed" ? "success" : "subtle"}>
+                    {item.format}
+                  </Badge>
+                </div>
+
+                {/* Favorite Star */}
+                <button
+                  onClick={(e) => handleToggleFavorite(item, e)}
+                  title={item.is_favorite ? "Unstar" : "Star"}
+                  className="absolute top-2 right-2 p-1.5 rounded-lg bg-[#101214]/80 backdrop-blur-md border border-[#2d3338] text-[#a3a6a8] hover:text-[#f0b77d] transition-colors"
+                >
+                  <Star
+                    className={`w-3.5 h-3.5 ${
+                      item.is_favorite ? "fill-[#d98b48] text-[#d98b48]" : ""
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Card Body */}
+              <CardHeader className="p-3 pb-1">
+                <CardTitle className="text-xs truncate group-hover:text-[#f0b77d] transition-colors">
+                  {item.title}
+                </CardTitle>
+                <div className="text-[11px] text-[#747a7d] truncate">
+                  {item.romaji_title && item.romaji_title !== item.title ? item.romaji_title : item.studio || "Unknown Studio"}
+                </div>
+              </CardHeader>
+
+              <CardContent className="p-3 pt-1 space-y-2">
+                {/* Progress bar */}
+                <ProgressBar
+                  current={item.episodes_watched}
+                  total={item.episodes_total}
+                  unit="ep"
+                  showText={false}
+                />
+
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#a3a6a8]">
+                  <span>
+                    Ep {item.episodes_watched}
+                    {item.episodes_total ? ` / ${item.episodes_total}` : " (Ongoing)"}
+                  </span>
+                  <RatingStars value={item.rating} readOnly size="sm" />
+                </div>
+
+                {/* Quick +1 Episode increment button */}
+                <div className="flex items-center justify-between pt-1 border-t border-[#202428]">
+                  <button
+                    onClick={(e) => handleQuickIncrement(item, e)}
+                    disabled={item.episodes_total ? item.episodes_watched >= item.episodes_total : false}
+                    className="flex items-center gap-1 text-[11px] font-semibold text-[#d98b48] hover:text-[#f0b77d] bg-[#101214] border border-[#2d3338] hover:border-[#d98b48] px-2 py-0.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>+1 Ep</span>
+                  </button>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={(e) => startEdit(item, e)}
+                      title="Edit anime"
+                      className="p-1 rounded hover:bg-[#252a2e] text-[#747a7d] hover:text-[#f3f0ea]"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteCandidate(item);
+                      }}
+                      title="Delete anime"
+                      className="p-1 rounded hover:bg-red-950/60 text-[#747a7d] hover:text-red-400"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Add / Edit Anime Modal */}
+      {(addModalOpen || editAnime) && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+          onClick={() => {
+            setAddModalOpen(false);
+            setEditAnime(null);
+          }}
+        >
+          <div
+            className="w-full max-w-lg bg-[#191d20] border border-[#2d3338] rounded-2xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#202428] pb-3">
+              <h2 className="text-base font-bold text-[#f3f0ea]">
+                {editAnime ? "Edit Anime Record" : "Add Anime to Library"}
+              </h2>
+              {!editAnime && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  onClick={() => {
+                    setMetaSearchQuery(formTitle);
+                    setMetaSearchOpen(true);
+                  }}
+                  className="gap-1.5 text-xs text-[#d98b48]"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Search AniList</span>
+                </Button>
+              )}
+            </div>
+
+            {formError && (
+              <div className="p-2.5 rounded-lg bg-red-950/50 border border-red-800 text-red-200 text-xs">
+                {formError}
+              </div>
+            )}
+
+            <form
+              onSubmit={editAnime ? handleUpdateAnime : handleCreateAnime}
+              className="space-y-3.5 text-xs"
+            >
+              <div>
+                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  Primary Title *
+                </label>
+                <input
+                  type="text"
+                  value={formTitle}
+                  onChange={(e) => setFormTitle(e.target.value)}
+                  placeholder="e.g. Frieren: Beyond Journey's End"
+                  className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                    Romaji Title
+                  </label>
+                  <input
+                    type="text"
+                    value={formRomaji}
+                    onChange={(e) => setFormRomaji(e.target.value)}
+                    placeholder="Sousou no Frieren"
+                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                    English Title
+                  </label>
+                  <input
+                    type="text"
+                    value={formEnglish}
+                    onChange={(e) => setFormEnglish(e.target.value)}
+                    placeholder="Frieren: Beyond Journey's End"
+                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  Poster Artwork URL
+                </label>
+                <input
+                  type="url"
+                  value={formArtwork}
+                  onChange={(e) => setFormArtwork(e.target.value)}
+                  placeholder="https://example.com/poster.jpg"
+                  className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                    Studio
+                  </label>
+                  <input
+                    type="text"
+                    value={formStudio}
+                    onChange={(e) => setFormStudio(e.target.value)}
+                    placeholder="Madhouse"
+                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                    Format
+                  </label>
+                  <select
+                    value={formFormat}
+                    onChange={(e) => setFormFormat(e.target.value)}
+                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  >
+                    <option value="TV">TV</option>
+                    <option value="Movie">Movie</option>
+                    <option value="OVA">OVA</option>
+                    <option value="ONA">ONA</option>
+                    <option value="Special">Special</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                    Release Year
+                  </label>
+                  <input
+                    type="number"
+                    value={formYear}
+                    onChange={(e) => setFormYear(e.target.value === "" ? "" : Number(e.target.value))}
+                    placeholder="2023"
+                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                    Status
+                  </label>
+                  <select
+                    value={formStatus}
+                    onChange={(e) => setFormStatus(e.target.value)}
+                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  >
+                    {ANIME_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                    Watched Eps
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={formWatched}
+                    onChange={(e) => setFormWatched(Math.max(0, Number(e.target.value)))}
+                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                    Total Eps (blank = ongoing)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={formTotal}
+                    onChange={(e) => setFormTotal(e.target.value === "" ? "" : Number(e.target.value))}
+                    placeholder="Ongoing"
+                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  Personal Rating (1-10)
+                </label>
+                <RatingStars value={formRating} onChange={setFormRating} max={10} />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  Genres (comma separated)
+                </label>
+                <input
+                  type="text"
+                  value={formGenres}
+                  onChange={(e) => setFormGenres(e.target.value)}
+                  placeholder="Fantasy, Adventure, Drama"
+                  className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  Notes
+                </label>
+                <textarea
+                  value={formNotes}
+                  onChange={(e) => setFormNotes(e.target.value)}
+                  rows={2}
+                  placeholder="Arc thoughts, favorites, character notes..."
+                  className="w-full bg-[#101214] border border-[#2d3338] rounded-lg p-2 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-[#202428] flex justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  onClick={() => {
+                    setAddModalOpen(false);
+                    setEditAnime(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button variant="accent" size="sm" type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Saving..." : editAnime ? "Update Anime" : "Save Anime"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* AniList Metadata Search Modal */}
+      {metaSearchOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          onClick={() => setMetaSearchOpen(false)}
+        >
+          <div
+            className="w-full max-w-xl bg-[#191d20] border border-[#2d3338] rounded-2xl shadow-2xl p-6 space-y-4 max-h-[85vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#202428] pb-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#d98b48]" />
+                <h3 className="text-sm font-bold text-[#f3f0ea]">Search AniList (Zero Cost)</h3>
+              </div>
+            </div>
+
+            <form onSubmit={handleSearchMetadata} className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Search anime title on AniList..."
+                value={metaSearchQuery}
+                onChange={(e) => setMetaSearchQuery(e.target.value)}
+                className="flex-1 bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                autoFocus
+              />
+              <Button variant="accent" size="sm" type="submit" disabled={isSearchingMeta}>
+                {isSearchingMeta ? "Searching..." : "Search"}
+              </Button>
+            </form>
+
+            <div className="space-y-2">
+              {metaResults.map((item, idx) => (
+                <div
+                  key={idx}
+                  onClick={() => fillFromMetadata(item)}
+                  className="flex items-center justify-between p-3 rounded-xl border border-[#252a2e] bg-[#101214] hover:border-[#d98b48]/50 hover:bg-[#252a2e]/30 transition-all cursor-pointer gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {item.remote_artwork_url && (
+                      <img
+                        src={item.remote_artwork_url}
+                        alt=""
+                        className="w-10 h-14 object-cover rounded shrink-0 bg-[#191d20]"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#f3f0ea] truncate">
+                        {item.title}
+                      </div>
+                      <div className="text-[11px] text-[#747a7d] truncate">
+                        {item.romaji_title && item.romaji_title !== item.title ? `${item.romaji_title} • ` : ""}
+                        {item.format} • {item.episodes_total ? `${item.episodes_total} eps` : "Ongoing"}
+                      </div>
+                      {item.studio && (
+                        <div className="text-[10px] text-[#d98b48] truncate">{item.studio}</div>
+                      )}
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm" type="button" className="shrink-0 text-xs">
+                    Select
+                  </Button>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-[#202428]">
+              <Button variant="ghost" size="sm" onClick={() => setMetaSearchOpen(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Detail View Modal */}
+      {detailAnime && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+          onClick={() => setDetailAnime(null)}
+        >
+          <div
+            className="w-full max-w-lg bg-[#191d20] border border-[#2d3338] rounded-2xl shadow-2xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-[#202428] pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[#f3f0ea]">{detailAnime.title}</h2>
+                {detailAnime.romaji_title && (
+                  <p className="text-xs font-mono text-[#d98b48]">{detailAnime.romaji_title}</p>
+                )}
+                <p className="text-xs text-[#a3a6a8] mt-0.5">
+                  {detailAnime.studio || "Unknown Studio"} • {detailAnime.format} • {detailAnime.season || ""} {detailAnime.release_year || ""}
+                </p>
+              </div>
+              <Badge variant={detailAnime.status === "Completed" ? "success" : "subtle"}>
+                {detailAnime.status}
+              </Badge>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <span className="text-[11px] text-[#747a7d] block mb-1">Episode Progress</span>
+                <ProgressBar
+                  current={detailAnime.episodes_watched}
+                  total={detailAnime.episodes_total}
+                  unit="ep"
+                />
+              </div>
+
+              <div className="flex items-center justify-between text-xs py-1 border-b border-[#202428]">
+                <span className="text-[#a3a6a8]">Rating</span>
+                <RatingStars value={detailAnime.rating} readOnly size="sm" />
+              </div>
+
+              {detailAnime.genres && (
+                <div className="text-xs">
+                  <span className="text-[#747a7d] block text-[10px] mb-1">Genres</span>
+                  <div className="flex flex-wrap gap-1">
+                    {detailAnime.genres.split(",").map((g) => (
+                      <Badge key={g.trim()} variant="outline">
+                        {g.trim()}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {detailAnime.notes && (
+                <div className="p-3 rounded-lg bg-[#101214] border border-[#252a2e] text-xs text-[#a3a6a8]">
+                  <span className="text-[10px] uppercase font-semibold text-[#747a7d] block mb-1">
+                    Notes & Impressions
+                  </span>
+                  <p className="whitespace-pre-wrap">{detailAnime.notes}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-[#202428] flex items-center justify-between">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCollectionCandidate(detailAnime)}
+                className="gap-1.5"
+              >
+                <Layers className="w-3.5 h-3.5 text-[#d98b48]" />
+                <span>Add to Collection</span>
+              </Button>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const a = detailAnime;
+                    setDetailAnime(null);
+                    startEdit(a);
+                  }}
+                >
+                  Edit
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setDetailAnime(null)}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteCandidate && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          onClick={() => setDeleteCandidate(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-[#191d20] border border-red-900/50 rounded-2xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-bold text-red-200">Confirm Deletion</h3>
+            <p className="text-xs text-[#a3a6a8]">
+              Are you sure you want to delete <strong className="text-[#f3f0ea]">{deleteCandidate.title}</strong>? A deletion tombstone will be recorded.
+            </p>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#202428]">
+              <Button variant="ghost" size="sm" onClick={() => setDeleteCandidate(null)}>
+                Cancel
+              </Button>
+              <Button variant="destructive" size="sm" onClick={handleDeleteAnime}>
+                Delete Permanently
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Collection Modal */}
+      {collectionCandidate && (
+        <CollectionModal
+          isOpen={true}
+          onClose={() => setCollectionCandidate(null)}
+          entityType="anime"
+          entityId={collectionCandidate.id}
+          entityTitle={collectionCandidate.title}
+        />
+      )}
+    </div>
+  );
+};

@@ -6,12 +6,12 @@ import { Dashboard } from "./pages/Dashboard";
 import { ModuleShell } from "./pages/ModuleShell";
 import { WebsitesPage } from "./pages/WebsitesPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { GamesPage } from "./pages/GamesPage";
+import { MoviesPage } from "./pages/MoviesPage";
+import { SeriesPage } from "./pages/SeriesPage";
+import { AnimePage } from "./pages/AnimePage";
+import { BooksPage } from "./pages/BooksPage";
 import {
-  Gamepad2,
-  Film,
-  Tv,
-  Sparkles,
-  BookOpen,
   FolderGit2,
   Bot,
   Inbox,
@@ -121,88 +121,23 @@ export default function App() {
           />
           <Route
             path="/games"
-            element={
-              <ModuleShell
-                title="Games Catalog & Tracking"
-                description="Manage personal game library, play status, ratings, custom notes, Steam achievements and trophies."
-                phaseScheduled="Scheduled for Phase 4"
-                icon={Gamepad2}
-                features={[
-                  "Library cataloguing, play status (Backlog, Playing, Completed, Abandoned)",
-                  "Custom tags, collections, personal rating (1-10) and notes",
-                  "Steam achievements tracking via Steam Web API",
-                  "PlayStation trophy overview where accessible without scraping",
-                ]}
-              />
-            }
+            element={<GamesPage isTauriEnv={isTauriEnv} />}
           />
           <Route
             path="/movies"
-            element={
-              <ModuleShell
-                title="Movies & Film Watchlists"
-                description="Track movies, watchlist status, ratings, director/cast details, and local artwork caching."
-                phaseScheduled="Scheduled for Phase 4"
-                icon={Film}
-                features={[
-                  "Watch status tracking (Want to Watch, Watched, Dropped)",
-                  "Metadata enrichment via TMDB with offline artwork cache",
-                  "Personal ratings, review notes, and custom collections",
-                  "Fast client-side full-text search across titles and tags",
-                ]}
-              />
-            }
+            element={<MoviesPage isTauriEnv={isTauriEnv} />}
           />
           <Route
             path="/series"
-            element={
-              <ModuleShell
-                title="TV Series & Episode Progress"
-                description="Track television series, season progress, air dates, and next-episode indicators."
-                phaseScheduled="Scheduled for Phase 4"
-                icon={Tv}
-                features={[
-                  "Episode-level progress tracking and season completion status",
-                  "Air date schedules and upcoming episode alerts",
-                  "TMDB metadata integration with manual correction fallback",
-                  "Tombstone-safe deletion sync with cloud",
-                ]}
-              />
-            }
+            element={<SeriesPage isTauriEnv={isTauriEnv} />}
           />
           <Route
             path="/anime"
-            element={
-              <ModuleShell
-                title="Anime Catalog & Seasons"
-                description="Catalog Japanese animation, seasonal releases, episode progress, and AniList integration."
-                phaseScheduled="Scheduled for Phase 4"
-                icon={Sparkles}
-                features={[
-                  "Episode and season watch progress with rewatch counters",
-                  "AniList GraphQL metadata adapter with rate-limit handling",
-                  "Alternative titles support (Romaji, English, Native)",
-                  "Offline artwork caching and manual metadata override",
-                ]}
-              />
-            }
+            element={<AnimePage isTauriEnv={isTauriEnv} />}
           />
           <Route
             path="/books"
-            element={
-              <ModuleShell
-                title="Books & Reading Lists"
-                description="Manage reading lists, current page progress, book formats, highlights, and ratings."
-                phaseScheduled="Scheduled for Phase 4"
-                icon={BookOpen}
-                features={[
-                  "Reading status (To Read, Currently Reading, Finished, DNF)",
-                  "Page number / percentage progress tracking",
-                  "Open Library / Google Books metadata lookup",
-                  "Personal notes, quotations, and collection organization",
-                ]}
-              />
-            }
+            element={<BooksPage isTauriEnv={isTauriEnv} />}
           />
           <Route
             path="/websites"

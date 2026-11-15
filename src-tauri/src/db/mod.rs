@@ -1,4 +1,10 @@
+pub mod anime;
+pub mod books;
+pub mod collections;
+pub mod games;
 pub mod migrations;
+pub mod movies;
+pub mod series;
 pub mod websites;
 
 use crate::error::AppError;

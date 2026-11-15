@@ -1,0 +1,59 @@
+use crate::error::AppError;
+use keyring::Entry;
+use serde::{Deserialize, Serialize};
+
+pub const KEYRING_SERVICE: &str = "com.personaldesktophub.app";
+
+pub const KEY_TMDB_API_KEY: &str = "tmdb_api_key";
+pub const KEY_IGDB_CLIENT_ID: &str = "igdb_client_id";
+pub const KEY_IGDB_CLIENT_SECRET: &str = "igdb_client_secret";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CredentialStatus {
+    pub has_tmdb: bool,
+    pub has_igdb: bool,
+}
+
+pub struct CredentialStore;
+
+impl CredentialStore {
+    pub fn set_secret(key: &str, secret: &str) -> Result<(), AppError> {
+        let entry = Entry::new(KEYRING_SERVICE, key)
+            .map_err(|e| AppError::System(format!("Failed to initialize keyring entry: {}", e)))?;
+        entry
+            .set_password(secret)
+            .map_err(|e| AppError::System(format!("Failed to store secret in OS keyring: {}", e)))?;
+        Ok(())
+    }
+
+    pub fn get_secret(key: &str) -> Result<Option<String>, AppError> {
+        let entry = Entry::new(KEYRING_SERVICE, key)
+            .map_err(|e| AppError::System(format!("Failed to initialize keyring entry: {}", e)))?;
+        match entry.get_password() {
+            Ok(pwd) => Ok(Some(pwd)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(AppError::System(format!("Failed to retrieve secret from OS keyring: {}", e))),
+        }
+    }
+
+    pub fn delete_secret(key: &str) -> Result<(), AppError> {
+        let entry = Entry::new(KEYRING_SERVICE, key)
+            .map_err(|e| AppError::System(format!("Failed to initialize keyring entry: {}", e)))?;
+        match entry.delete_credential() {
+            Ok(_) => Ok(()),
+            Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(AppError::System(format!("Failed to delete secret from OS keyring: {}", e))),
+        }
+    }
+
+    pub fn get_status() -> Result<CredentialStatus, AppError> {
+        let has_tmdb = Self::get_secret(KEY_TMDB_API_KEY)?.is_some();
+        let has_igdb_id = Self::get_secret(KEY_IGDB_CLIENT_ID)?.is_some();
+        let has_igdb_secret = Self::get_secret(KEY_IGDB_CLIENT_SECRET)?.is_some();
+
+        Ok(CredentialStatus {
+            has_tmdb,
+            has_igdb: has_igdb_id && has_igdb_secret,
+        })
+    }
+}

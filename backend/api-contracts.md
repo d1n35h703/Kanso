@@ -19,6 +19,64 @@ The frontend communicates with Rust exclusively via typed Tauri IPC commands. Ar
 - `extract_website_preview(url: String) -> Result<WebsitePreviewOutput, String>`
   - Invokes `WebsiteMetadataProvider` trait (defaulting to offline `HeuristicMetadataProvider`) to provide instant title/favicon hints without external scraper dependencies.
 
+### Media Libraries & Credential Commands (Phase 4 CONFIRMED)
+
+#### Keyring & Credential Security
+- `get_keyring_status_cmd() -> Result<KeyringStatusOutput, String>`: Reports OS Secret Service availability and service identifier (`com.personaldesktophub.app`).
+- `set_credential_secret_cmd(key: String, secret: String) -> Result<bool, String>`: Stores sensitive API tokens directly into KDE Wallet / Secret Service.
+- `get_credential_secret_cmd(key: String) -> Result<Option<String>, String>`: Retrieves secret from OS Keyring without writing to disk.
+- `delete_credential_secret_cmd(key: String) -> Result<bool, String>`: Removes secret from OS Keyring.
+
+#### Cross-Media Collections
+- `list_collections_cmd() -> Result<Vec<CollectionRecord>, String>`: Lists all collections with dynamic item count.
+- `create_collection_cmd(name: String, description?: Option<String>, icon?: Option<String>, color?: Option<String>) -> Result<CollectionRecord, String>`
+- `update_collection_cmd(id: String, name?: Option<String>, description?: Option<String>, icon?: Option<String>, color?: Option<String>) -> Result<CollectionRecord, String>`
+- `delete_collection_cmd(id: String) -> Result<bool, String>`
+- `add_item_to_collection_cmd(collection_id: String, entity_type: String, entity_id: String, sort_order?: Option<i64>) -> Result<bool, String>`: Strict validation of `entity_type` allowlist and target item existence.
+- `remove_item_from_collection_cmd(collection_id: String, entity_type: String, entity_id: String) -> Result<bool, String>`
+- `list_collections_for_item_cmd(entity_type: String, entity_id: String) -> Result<Vec<String>, String>`
+
+#### Games
+- `list_games_cmd(filter?: Option<GameFilter>) -> Result<Vec<GameRecord>, String>`
+- `get_game_cmd(id: String) -> Result<Option<GameRecord>, String>`
+- `create_game_cmd(input: CreateGameInput) -> Result<GameRecord, String>`
+- `update_game_cmd(input: UpdateGameInput) -> Result<GameRecord, String>`
+- `delete_game_cmd(id: String) -> Result<bool, String>`
+- `list_game_platforms_cmd() -> Result<Vec<PlatformRecord>, String>`
+
+#### Movies
+- `list_movies_cmd(filter?: Option<MovieFilter>) -> Result<Vec<MovieRecord>, String>`
+- `get_movie_cmd(id: String) -> Result<Option<MovieRecord>, String>`
+- `create_movie_cmd(input: CreateMovieInput) -> Result<MovieRecord, String>`
+- `update_movie_cmd(input: UpdateMovieInput) -> Result<MovieRecord, String>`
+- `delete_movie_cmd(id: String) -> Result<bool, String>`
+
+#### Series
+- `list_series_cmd(filter?: Option<SeriesFilter>) -> Result<Vec<SeriesRecord>, String>`
+- `get_series_cmd(id: String) -> Result<Option<SeriesRecord>, String>`
+- `create_series_cmd(input: CreateSeriesInput) -> Result<SeriesRecord, String>`
+- `update_series_cmd(input: UpdateSeriesInput) -> Result<SeriesRecord, String>`
+- `delete_series_cmd(id: String) -> Result<bool, String>`
+- `add_series_season_cmd(series_id: String, season_number: i64, title?: Option<String>, episode_count: i64) -> Result<SeriesSeasonRecord, String>`: Automatically generates episode checklist items.
+- `toggle_episode_watched_cmd(episode_id: String, is_watched: bool) -> Result<SeriesEpisodeRecord, String>`: Triggers SQLite counter recalculation.
+
+#### Anime
+- `list_anime_cmd(filter?: Option<AnimeFilter>) -> Result<Vec<AnimeRecord>, String>`
+- `get_anime_cmd(id: String) -> Result<Option<AnimeRecord>, String>`
+- `create_anime_cmd(input: CreateAnimeInput) -> Result<AnimeRecord, String>`
+- `update_anime_cmd(input: UpdateAnimeInput) -> Result<AnimeRecord, String>`
+- `delete_anime_cmd(id: String) -> Result<bool, String>`
+- `increment_anime_episode_cmd(id: String) -> Result<AnimeRecord, String>`
+- `search_anime_metadata_cmd(query: String) -> Result<Vec<AnimeMetadataItem>, String>`: AniList GraphQL zero-cost search.
+
+#### Books
+- `list_books_cmd(filter?: Option<BookFilter>) -> Result<Vec<BookRecord>, String>`
+- `get_book_cmd(id: String) -> Result<Option<BookRecord>, String>`
+- `create_book_cmd(input: CreateBookInput) -> Result<BookRecord, String>`
+- `update_book_cmd(input: UpdateBookInput) -> Result<BookRecord, String>`
+- `delete_book_cmd(id: String) -> Result<bool, String>`
+- `search_book_metadata_cmd(query: String) -> Result<Vec<BookMetadataItem>, String>`: Open Library REST zero-cost search.
+
 ## Conventions
 
 HTTPS; `/api/v1`; JSON; stable IDs; UTC ISO timestamps; schema versions;

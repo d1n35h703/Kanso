@@ -36,7 +36,25 @@ behind Rust repositories/services.
   - `idx_websites_created_at`, `idx_websites_updated_at` (timeline sorting)
   - `idx_tombstones_entity` (sync cursor filtering)
 
-### Media Libraries Architecture & Schema Standards (`V3__media_libraries.sql` - Phase 4 Proposal)
+### Media Libraries Architecture & Schema Standards (`V3__media_libraries.sql` - Phase 4 CONFIRMED)
+
+- **Tables:**
+  - `collections`: Cross-media curated groupings with `id TEXT PRIMARY KEY`, `name TEXT NOT NULL UNIQUE COLLATE NOCASE`, `description TEXT`, `icon TEXT`, `color TEXT`, `created_at`, `updated_at`.
+  - `collection_items`: Polymorphic membership with composite key `(collection_id, entity_type, entity_id)`, `sort_order INTEGER NOT NULL DEFAULT 0`, `added_at`.
+  - `platforms`: Gaming platforms dictionary (`steam`, `epic`, `gog`, `playstation`, `xbox`, `nintendo`, `pc`).
+  - `games`: Game tracking records with `id TEXT PRIMARY KEY`, `title`, `developer`, `publisher`, `release_year`, `status` (`'Backlog'`, `'Playing'`, `'Completed'`, `'Dropped'`, `'On Hold'`), `completion_percentage` (0.0 to 100.0), `hours_played` (>= 0.0), `rating` (1-10), `is_favorite`, `notes`, `created_at`, `updated_at`.
+  - `game_platforms`: Junction connecting games to multiple gaming platforms with composite key `(game_id, platform_id)`.
+  - `game_tags`: Relational junction for game tags with composite key `(game_id, tag_id)`.
+  - `movies`: Movie records with `id TEXT PRIMARY KEY`, `title`, `director`, `release_year`, `runtime_minutes`, `genres`, `cast_summary`, `status` (`'Plan to Watch'`, `'Watching'`, `'Watched'`), `rating` (1-10), `is_favorite`, `is_top_ten`, `top_ten_category`, `top_ten_rank`, `watched_date`, `notes`, `created_at`, `updated_at`.
+  - `movie_tags`: Relational junction for movie tags with composite key `(movie_id, tag_id)`.
+  - `series`: TV show records with `id TEXT PRIMARY KEY`, `title`, `network`, `start_year`, `end_year`, `genres`, `status` (`'Plan to Watch'`, `'Watching'`, `'Completed'`, `'Dropped'`, `'On Hold'`), `rating` (1-10), `is_favorite`, `total_seasons`, `total_episodes`, `watched_episodes`, `notes`, `created_at`, `updated_at`.
+  - `series_seasons`: Season groupings with `id TEXT PRIMARY KEY`, `series_id`, `season_number >= 0`, `title`, `episode_count >= 0`, `UNIQUE(series_id, season_number)`.
+  - `series_episodes`: Definitive episode checklist with `id TEXT PRIMARY KEY`, `series_id`, `season_id`, `episode_number >= 1`, `title`, `air_date`, `is_watched INTEGER NOT NULL DEFAULT 0`, `watched_at`.
+  - `series_tags`: Relational junction for series tags with composite key `(series_id, tag_id)`.
+  - `anime`: Japanese animation records with `id TEXT PRIMARY KEY`, `title`, `romaji_title`, `english_title`, `native_title`, `studio`, `format` (`'TV'`, `'Movie'`, `'OVA'`, `'ONA'`, `'Special'`), `season`, `release_year`, `episodes_total` (NULL for ongoing, or >= 1), `episodes_watched` (>= 0), `status`, `rating`, `is_favorite`, `genres`, `notes`, `created_at`, `updated_at`.
+  - `anime_tags`: Relational junction for anime tags with composite key `(anime_id, tag_id)`.
+  - `books`: Reading list and book tracking records with `id TEXT PRIMARY KEY`, `title`, `subtitle`, `authors NOT NULL`, `publisher`, `publication_year`, `isbn10`, `isbn13`, `page_count` (NULL if unmeasured, or >= 1), `current_page >= 0`, `CHECK(page_count IS NULL OR current_page <= page_count)`, `status` (`'Want to Read'`, `'Reading'`, `'Read'`, `'On Hold'`, `'Dropped'`), `rating`, `is_favorite`, `started_at`, `finished_at`, `notes`, `created_at`, `updated_at`.
+  - `book_tags`: Relational junction for book tags with composite key `(book_id, tag_id)`.
 
 - **Strict Progress Constraints:**
   - Books: `page_count` is `NULL` if unknown (never 0 for unmeasured books); `page_count CHECK(page_count IS NULL OR page_count >= 1)`; `current_page >= 0`; `CHECK(page_count IS NULL OR current_page <= page_count)`.
@@ -62,7 +80,7 @@ behind Rust repositories/services.
     - `local_artwork_path TEXT`: local file relative path in `$XDG_DATA_HOME/com.personaldesktophub.app/artwork/`.
     - `artwork_provider TEXT NOT NULL DEFAULT 'manual'`: metadata origin (`'manual'`, `'anilist'`, `'openlibrary'`, `'tmdb'`, `'igdb'`).
 - **Sensitive Credentials Prohibition:**
-  - Zero API keys or secrets in SQLite tables. Managed exclusively through OS Keyring (KWallet / Secret Service API).
+  - Zero API keys or secrets in SQLite tables. Managed exclusively through OS Keyring (KWallet / FreeDesktop Secret Service API via `keyring` crate).
 
 ## Proposed tables
 
