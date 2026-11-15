@@ -308,8 +308,17 @@ pub fn review_profile_proposal_cmd(
     proposal_id: String,
     approved: bool,
 ) -> Result<ProfileProposalRecord, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
-    review_proposal(db.connection(), &proposal_id, approved).map_err(|e| e.to_string())
+    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    review_proposal(db.connection_mut(), &proposal_id, approved).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn create_profile_proposal_cmd(
+    state: State<'_, AppState>,
+    input: crate::db::repositories::CreateProposalInput,
+) -> Result<ProfileProposalRecord, String> {
+    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    crate::db::repositories::create_proposal(db.connection_mut(), input).map_err(|e| e.to_string())
 }
 
 // ============================================================================

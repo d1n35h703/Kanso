@@ -36,6 +36,7 @@ pub fn run() {
             app.manage(AppState {
                 db: Mutex::new(db_manager),
                 db_path,
+                ollama: services::ai::OllamaService::default(),
             });
 
             println!("[Tauri Setup] Phase 1 Desktop Foundation initialization complete");
@@ -134,9 +135,13 @@ pub fn run() {
             commands::repositories::list_repository_findings_cmd,
             commands::repositories::list_profile_proposals_cmd,
             commands::repositories::review_profile_proposal_cmd,
+            commands::repositories::create_profile_proposal_cmd,
             commands::repositories::set_github_pat_cmd,
             commands::repositories::get_github_pat_status_cmd,
             commands::repositories::delete_github_pat_cmd,
+            commands::ai::check_ollama_status_cmd,
+            commands::ai::generate_project_proposals_cmd,
+            commands::ai::test_ai_inference_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

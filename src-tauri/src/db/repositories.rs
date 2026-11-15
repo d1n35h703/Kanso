@@ -710,7 +710,75 @@ pub fn review_proposal(
     let new_status = if approved { "approved" } else { "rejected" };
     let now = Utc::now().to_rfc3339();
 
-    let count = conn.execute(
+    // 1. Fetch current proposal to get proposal_type, project_id, and proposed_value
+    let proposal: ProfileProposalRecord = conn
+        .query_row(
+            r#"
+            SELECT
+                id, project_id, repository_id, scan_id, proposal_type,
+                current_value, proposed_value, evidence_summary, status,
+                reviewed_at, created_at
+            FROM profile_update_proposals WHERE id = ?1
+            "#,
+            params![proposal_id],
+            |row| {
+                Ok(ProfileProposalRecord {
+                    id: row.get(0)?,
+                    project_id: row.get(1)?,
+                    repository_id: row.get(2)?,
+                    scan_id: row.get(3)?,
+                    proposal_type: row.get(4)?,
+                    current_value: row.get(5)?,
+                    proposed_value: row.get(6)?,
+                    evidence_summary: row.get(7)?,
+                    status: row.get(8)?,
+                    reviewed_at: row.get(9)?,
+                    created_at: row.get(10)?,
+                })
+            },
+        )
+        .map_err(|e| match e {
+            rusqlite::Error::QueryReturnedNoRows => {
+                AppError::NotFound(format!("Proposal not found: {}", proposal_id))
+            }
+            other => AppError::from(other),
+        })?;
+
+    // 2. If approved, apply permitted changes to the project profile
+    if approved {
+        match proposal.proposal_type.as_str() {
+            "tech_stack" => {
+                conn.execute(
+                    "UPDATE projects SET tech_stack = ?1, updated_at = ?2 WHERE id = ?3",
+                    params![proposal.proposed_value, now, proposal.project_id],
+                )?;
+            }
+            "description" => {
+                conn.execute(
+                    "UPDATE projects SET description = ?1, updated_at = ?2 WHERE id = ?3",
+                    params![proposal.proposed_value, now, proposal.project_id],
+                )?;
+            }
+            "capabilities" => {
+                conn.execute(
+                    r#"
+                    UPDATE projects SET
+                        architecture_notes = CASE
+                            WHEN architecture_notes IS NULL OR architecture_notes = '' THEN ?1
+                            ELSE architecture_notes || '\n\n' || ?1
+                        END,
+                        updated_at = ?2
+                    WHERE id = ?3
+                    "#,
+                    params![proposal.proposed_value, now, proposal.project_id],
+                )?;
+            }
+            _ => {}
+        }
+    }
+
+    // 3. Update proposal status
+    conn.execute(
         r#"
         UPDATE profile_update_proposals SET
             status = ?1,
@@ -720,35 +788,56 @@ pub fn review_proposal(
         params![new_status, now, proposal_id],
     )?;
 
-    if count == 0 {
-        return Err(AppError::NotFound(format!("Proposal not found: {}", proposal_id)));
-    }
+    // 4. Return updated record
+    let mut updated_proposal = proposal;
+    updated_proposal.status = new_status.to_string();
+    updated_proposal.reviewed_at = Some(now);
+    Ok(updated_proposal)
+}
 
-    conn.query_row(
+pub fn create_proposal(
+    conn: &Connection,
+    input: CreateProposalInput,
+) -> Result<ProfileProposalRecord, AppError> {
+    let id = Uuid::new_v4().to_string();
+    let now = Utc::now().to_rfc3339();
+
+    conn.execute(
         r#"
-        SELECT
+        INSERT INTO profile_update_proposals (
             id, project_id, repository_id, scan_id, proposal_type,
             current_value, proposed_value, evidence_summary, status,
             reviewed_at, created_at
-        FROM profile_update_proposals WHERE id = ?1
+        ) VALUES (
+            ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending', NULL, ?9
+        )
         "#,
-        params![proposal_id],
-        |row| {
-            Ok(ProfileProposalRecord {
-                id: row.get(0)?,
-                project_id: row.get(1)?,
-                repository_id: row.get(2)?,
-                scan_id: row.get(3)?,
-                proposal_type: row.get(4)?,
-                current_value: row.get(5)?,
-                proposed_value: row.get(6)?,
-                evidence_summary: row.get(7)?,
-                status: row.get(8)?,
-                reviewed_at: row.get(9)?,
-                created_at: row.get(10)?,
-            })
-        },
-    ).map_err(AppError::from)
+        params![
+            id,
+            input.project_id,
+            input.repository_id,
+            input.scan_id,
+            input.proposal_type,
+            input.current_value,
+            input.proposed_value,
+            input.evidence_summary,
+            now,
+        ],
+    )?;
+
+    Ok(ProfileProposalRecord {
+        id,
+        project_id: input.project_id,
+        repository_id: input.repository_id,
+        scan_id: input.scan_id,
+        proposal_type: input.proposal_type,
+        current_value: input.current_value,
+        proposed_value: input.proposed_value,
+        evidence_summary: input.evidence_summary,
+        status: "pending".to_string(),
+        reviewed_at: None,
+        created_at: now,
+    })
 }
 
 pub fn list_due_repositories(conn: &Connection) -> Result<Vec<RepositoryRecord>, AppError> {
