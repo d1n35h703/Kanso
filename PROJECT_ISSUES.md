@@ -15,7 +15,7 @@ In accordance with repository invariants:
 1. Low- and moderate-risk items are non-blocking for unrelated local desktop development.
 2. The cloud budget remains strictly **₹0/month** with zero paid fallback.
 3. No remote production D1 cleanups, Worker deployments, or database migrations are performed without explicit owner authorization.
-4. Playwright automated end-to-end application verification confirmed **zero** application regressions or unhandled defects in the active UI/navigation stack.
+4. Playwright automated end-to-end verification of the Vite renderer with mocked Tauri IPC confirmed **no defects found in the tested scenarios**. This verified the web presentation layer under headless Chromium—not the native Tauri/WebKitGTK application, real SQLite, or live integrations. Historical Rust integration and frontend test results are labeled as agent-reported.
 
 ---
 
@@ -152,10 +152,12 @@ In accordance with repository invariants:
 
 **Harness:** Playwright (`@playwright/test` v1.57.0), Chromium headless  
 **Target:** Local Vite preview server (`http://127.0.0.1:4173`), local mocked Tauri IPC, zero external network routing  
+**Scope & Boundary:** Covered exclusively the Vite renderer with synthetic mocked Tauri IPC in Chromium headless—not the native Tauri/WebKitGTK application, real SQLite, or live cloud integrations. Rust unit and integration tests alone do not prove native desktop integration works.  
 **Execution Date:** 2026-11-26  
-**Result:** **7 passed, 0 failed (4.1s execution time)**
+**Result:** **7 passed, 0 failed (3.8s execution time)**  
+**Defects in Tested Scenarios:** **None**
 
-| Test Scenario | Status | Confirmed Defects |
+| Test Scenario | Status | Confirmed Defects in Tested Scenarios |
 |---|---|---|
 | **1. App Startup** (Shell, TopBar, SQLite WAL (#42), Dashboard widgets) | **PASSED** | None |
 | **2. Complete Navigation** (Traverse all 10 domain routes via sidebar) | **PASSED** | None |
@@ -165,4 +167,4 @@ In accordance with repository invariants:
 | **6. Network Isolation** (Strict interceptor: verify zero external network calls) | **PASSED** | None (0 external calls) |
 | **7. Console Reliability** (Verify zero fatal JavaScript console errors) | **PASSED** | None (0 fatal errors) |
 
-**Conclusion:** Zero application defects or UI regressions were identified during automated Playwright verification. No entries required in `PLAYWRIGHT_BREAKS.md`.
+**Conclusion:** No defects found in the tested scenarios during automated Playwright verification. No entries required in `PLAYWRIGHT_BREAKS.md`. This confirms expected renderer behavior across the tested flows under mocked IPC, but is not a claim of zero application-wide defects. Native desktop integration and live external integrations were not covered by this harness.

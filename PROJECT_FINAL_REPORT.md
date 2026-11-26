@@ -92,21 +92,23 @@ The **Personal Desktop Hub** is a single-user, offline-first personal workspace 
 
 ## 3. Verification & Test Summary
 
-> **Verification Source Notice:**
-> Test results executed during this task are verified firsthand and recorded below. Earlier phase verification results are **agent-reported from task history and logs, not independently re-executed or verified during this task**.
+> **Verification Provenance & Safety Notice:**
+> - **Firsthand Verified (Closeout Execution):** The local Vite build (`pnpm build`), mocked Playwright E2E suite (`pnpm exec playwright test e2e/app_navigation_and_ui.spec.ts --reporter=list`), pre-commit secret pattern scan, git working tree status, and GitHub remote privacy/commit verification were executed and verified firsthand.
+> - **Historical / Agent-Reported Results:** The full Rust test suite (154 tests across 20 binaries), Rust formatting (`cargo fmt`), Vitest frontend suite (53 tests), and Arch Linux packaging (`package-arch.sh`) are **historical agent-reported results recorded from previous task runs, not independently re-executed in this closeout turn**.
+> - **Integration Limitation:** Rust unit and integration tests execute headless against mock services and SQLite temporary databases. **Rust tests alone do not prove native desktop integration (WebKitGTK, Wayland window management, or live OS Keyring IPC) works**.
 
-### Firsthand Verified Test Commands & Results (Task Execution)
+### Historical Agent-Reported Test Results (Previous Task Execution)
 
 | Test Suite / Binary | Command | Scope | Result | Status |
 |---|---|---|:---:|:---:|
-| **Full Rust Workspace Suite** | `cargo test --manifest-path src-tauri/Cargo.toml` | 20 test binaries across all modules | **154 passed, 0 failed, 0 ignored** | **PASS** |
-| **Rust Code Formatting** | `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` | Entire Rust backend codebase | **0 diffs** | **PASS** |
-| **Frontend Vitest Suite** | `pnpm test` | 7 test files (UI components, pages, stores) | **53 passed, 0 failed** | **PASS** |
-| **TypeScript Typecheck** | `pnpm run typecheck` | Entire React/TS codebase (`tsc --noEmit`) | **0 errors** | **PASS** |
-| **Frontend Production Build** | `pnpm run build` | Vite production bundle | **Exit code 0** (dist generated) | **PASS** |
-| **Arch Linux Release Packaging** | `./scripts/package-arch.sh` | Release binary + XDG tarball + PKGBUILD | **Exit code 0** (6.2 MB tarball) | **PASS** |
+| **Full Rust Workspace Suite** | `cargo test --manifest-path src-tauri/Cargo.toml` | 20 test binaries across all modules | **154 passed, 0 failed, 0 ignored** *(Agent-Reported)* | **PASS** |
+| **Rust Code Formatting** | `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` | Entire Rust backend codebase | **0 diffs** *(Agent-Reported)* | **PASS** |
+| **Frontend Vitest Suite** | `pnpm test` | 7 test files (UI components, pages, stores) | **53 passed, 0 failed** *(Agent-Reported)* | **PASS** |
+| **TypeScript Typecheck** | `pnpm run typecheck` | Entire React/TS codebase (`tsc --noEmit`) | **0 errors** *(Agent-Reported)* | **PASS** |
+| **Frontend Production Build** | `pnpm run build` | Vite production bundle | **Exit code 0** (2.31s, verified firsthand) | **PASS** |
+| **Arch Linux Release Packaging** | `./scripts/package-arch.sh` | Release binary + XDG tarball + PKGBUILD | **Exit code 0** (6.2 MB tarball) *(Agent-Reported)* | **PASS** |
 
-### Breakdown of Passing Rust Integration Test Binaries (154 Tests)
+### Breakdown of Historical Rust Integration Test Binaries (154 Tests — Agent-Reported)
 1. `tests/ai_integration_test.rs`: 11 tests (Ollama status, quota manager, privacy gate, proposal confirmation, heuristic fallback)
 2. `tests/conflict_resolution_integration_test.rs`: 15 tests (Keep local, accept remote, manual merge, tombstone guards, skew handling)
 3. `tests/database_test.rs`: 3 tests (Path resolution, migrations, session events)
@@ -141,7 +143,9 @@ The **Personal Desktop Hub** is a single-user, offline-first personal workspace 
 7. **CloudFreeProvider Isolation Mode (Item 8.1):** `CloudFreeProvider` operates exclusively in mock/simulation mode. Live cloud LLM inference has not been performed, ensuring ₹0 budget compliance.
 
 ### What Has Not Been Tested
-- **Live Cloud AI Inference:** No live requests to Google Gemini or external cloud LLM APIs were executed.
+- **Native Tauri / WebKitGTK Desktop Integration:** The Playwright verification covered exclusively the browser/Vite renderer (`http://127.0.0.1:4173`) in headless Chromium with synthetic mock IPC handlers. It did **not** run or test the native compiled Tauri 2 application binary, native WebKitGTK webview, native Wayland window manager integration, or live FreeDesktop OS Keyring daemon (`ksecretd`). Rust unit and integration tests verify backend command logic, but do not prove native graphical desktop integration works end-to-end.
+- **Live SQLite Runtime in Playwright:** Playwright utilized synthetic in-memory IPC responses; live SQLite disk persistence, migrations, and WAL transactions were verified in headless Rust integration tests, not within the Playwright browser runner.
+- **Live Cloud AI Inference:** No live requests to Google Gemini or external cloud LLM APIs were executed (preserving ₹0 budget invariants).
 - **Large-Scale Fleet Synchronization:** Multi-device synchronization was verified using simulated local clients and mock endpoints, not a live multi-machine physical deployment.
 - **Production Acknowledged-Mutation Pruning:** Pruning was not tested in production D1 to protect historical sequence logs.
 
@@ -149,10 +153,11 @@ The **Personal Desktop Hub** is a single-user, offline-first personal workspace 
 
 ## 5. Playwright Application Verification
 
-- **Status:** **COMPLETED — ALL 7 TESTS PASSED (100% PASS RATE)**
-- **Harness & Environment:** `@playwright/test` v1.57.0 running against Vite preview server on `http://127.0.0.1:4173`, Chromium Headless, local mock IPC handler, Arch Linux x86_64.
+- **Status:** **COMPLETED — 7 PASSED, 0 FAILED (Firsthand Verified)**
+- **Scope & Harness:** Covered exclusively the Vite renderer (`http://127.0.0.1:4173`) with synthetic mocked Tauri IPC in Chromium headless—**not the native Tauri/WebKitGTK application, real SQLite database, or live integrations**.
+- **Execution Command & Output:** `pnpm exec playwright test e2e/app_navigation_and_ui.spec.ts --reporter=list` executed with exit code 0; 7 passed in 3.8s.
 - **Network Isolation:** Strict Playwright context request interception (`context.route`) enforcing local-only traffic. **0 external network requests** permitted or observed (zero calls to Cloudflare, Google Gemini, TMDB, AniList, Steam, or Open Library).
-- **Scope of Coverage:**
+- **Scenarios Tested:**
   1. *App Startup & Shell:* Verified title `Personal Desktop Hub`, sidebar navigation, sticky TopBar, active SQLite WAL indicator (`SQLite WAL (#42)`), and configurable dashboard widgets (`Persistence Engine`, `Security Perimeter`, `Target Environment`, `Durable Sync Bridge`).
   2. *Domain Route Traversal:* Successfully clicked and navigated across all 10 domain routes in the sidebar (`/games`, `/movies`, `/series`, `/anime`, `/books`, `/websites`, `/projects`, `/ai`, `/inbox`, `/settings`), verifying instant hash routing and synchronized TopBar title updates.
   3. *Command Palette:* Verified global Ctrl+K command palette modal invocation, rendering, and dismissal via Escape key.
@@ -161,21 +166,21 @@ The **Personal Desktop Hub** is a single-user, offline-first personal workspace 
   6. *Network Isolation Assertion:* Formally asserted zero external network calls occurred across the entire navigation lifecycle.
   7. *Console Error Audit:* Formally asserted zero unhandled fatal JavaScript exceptions or React errors.
 - **Distinction between Playwright & Tauri WebKitGTK:**
-  Playwright verified the React/Vite presentation layer with in-memory mock IPC responses. Native Tauri system bindings, SQLite WAL operations, OS Keyring secrets, and GTK/WebKitGTK integration were tested and verified separately by the 154-test Rust cargo test suite.
-- **Defect Register:** Zero defects identified. No `PLAYWRIGHT_BREAKS.md` required.
+  Playwright verified only the React/Vite web renderer with in-memory mock IPC responses. It did **not** test the native Tauri/WebKitGTK desktop app, real SQLite database, or live cloud integrations. Rust tests alone do not prove native desktop integration works.
+- **Defect Register:** **No defects found in the tested scenarios**. No `PLAYWRIGHT_BREAKS.md` required. This confirms expected behavior in the tested scenarios, but does not constitute proof of zero application-wide defects.
 
 ---
 
 ## 6. GitHub Remote Backup & Repository Push
 
-- **Status:** **COMPLETED & VERIFIED**
+- **Status:** **COMPLETED & VERIFIED FIRSTHAND**
 - **Remote Host:** GitHub (`github.com`)
-- **Repository Visibility:** **Strictly Private** (`isPrivate: true`)
+- **Repository Visibility:** **Strictly Private** (`isPrivate: true`, verified via `gh repo view`)
 - **Repository URL:** `https://github.com/d1n35h703/personal-desktop-hub`
 - **Authenticated Account:** `d1n35h703` (via GitHub CLI `gh` keyring)
 - **Active Branch:** `main` (tracking `origin/main`)
-- **Initial Delivery Commit SHA:** `3bfbc73`
-- **Commit Subject:** `feat: complete Phases 0-11 delivery, automated E2E tests, and release readiness`
+- **Local HEAD Commit SHA:** `35457b28fd521c290bcbe2350b7d41f1fd8298b4` (verified matching remote `main` via `git ls-remote` and GitHub API)
+- **Commit History:** Linear append-only history on `main`; zero force-pushes or rewritten commits.
 - **Pre-Commit Secret & Isolation Scan Results:**
   - Automated regex scan for sensitive tokens (`ghp_`, `gho_`, `sk-`, `eyJh...`, `AIzaSy...`) confirmed zero hardcoded production secrets in any staged code or documentation.
   - OS Keyring (`ksecretd`) architecture strictly maintained; zero secrets persisted to disk.
