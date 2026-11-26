@@ -146,6 +146,8 @@ The **Personal Desktop Hub** is a single-user, offline-first personal workspace 
 7. **CloudFreeProvider Isolation Mode (Item 8.1):** `CloudFreeProvider` operates exclusively in mock/simulation mode. Live cloud LLM inference has not been performed, ensuring ₹0 budget compliance.
 
 ### What Has Not Been Tested
+- **Interactive User-Facing UI Data Entry & Local Save in Native Desktop App:** While automated application startup session recording was verified in SQLite WAL across process restarts, user-facing form input and interactive data entry (such as submitting notes via the Live Database Write widget or saving library entities) were **not** safely exercised through the native WebKitGTK interface due to Wayland compositor input injection restrictions. User-facing GUI mutation and persistence flows remain **unverified in the native desktop app**.
+- **Interactive User-Facing GUI Backup & Restore in Native Desktop App:** Direct SQLite engine backup/restore (`VACUUM INTO` and `.restore`) and Rust backend unit/integration tests were verified, but user-facing GUI backup/restore workflows and frontend-initiated Tauri command invocations (`create_database_backup_cmd`, `restore_database_from_backup_cmd`) were **not** interactively exercised in the native desktop window. User-facing GUI backup/restore remains **unverified in the native desktop app**.
 - **Live OS Keyring Credentials (`ksecretd`):** While native WebKitGTK and SQLite WAL were smoke-tested in R2, live secret storage and retrieval from the host Secret Service daemon was not exercised during offline containment.
 - **Live Cloud AI Inference:** No live requests to Google Gemini or external cloud LLM APIs were executed (preserving strict ₹0 budget invariants; `CloudFreeProvider` remains in mock mode).
 - **Large-Scale Fleet Synchronization:** Multi-device synchronization was verified using simulated local clients and mock endpoints, not a live multi-machine physical deployment.
@@ -175,7 +177,7 @@ The **Personal Desktop Hub** is a single-user, offline-first personal workspace 
 
 ## 6. Native Desktop App Smoke Test (Tauri 2 & WebKitGTK — R2)
 
-- **Status:** **COMPLETED & VERIFIED FIRSTHAND**
+- **Status:** **COMPLETED & VERIFIED FIRSTHAND (Scope-Narrowed & Bounded)**
 - **Date Executed:** 2026-11-26
 - **App Build Tested:** `src-tauri/target/release/personal-desktop-hub` (15.5 MB release binary, compiled with embedded production assets via `pnpm tauri build --no-bundle`).
 - **Target OS / Environment:** Arch Linux (x86_64), KDE Plasma 6 (Wayland / Xwayland).
@@ -192,15 +194,18 @@ The **Personal Desktop Hub** is a single-user, offline-first personal workspace 
     XDG_CONFIG_HOME=/tmp/disposable_hub_smoke_profile/.config \
     unshare -r -n bash -c "ip link set lo up && ./src-tauri/target/release/personal-desktop-hub"
   ```
-- **Verification Results:**
-  1. *Native Launch & WebKitGTK Window Rendering (PASS):* Native window initialized with geometry 1200x800. Screen capture and OCR confirmed complete rendering of the dark cinematic UI: TopBar (`Personal Desktop Hub`), Sidebar, Dashboard Header (`Personal Command Center`, `Phase 10: Metadata & Polish`), and metrics widgets (`Persistence Engine`, `Security Perimeter`, `Target Environment`, `Durable Sync Bridge`).
-  2. *SQLite WAL Initialization & Migrations (PASS):* Initialized fresh SQLite WAL database at `/tmp/disposable_hub_smoke_profile/.local/share/com.personaldesktophub.app/personal-desktop-hub.db`. All 7 refinery migrations applied cleanly.
-  3. *Native UI Navigation (PASS):* Dispatched click event to the sidebar navigation list; WebKitGTK navigated instantly from Dashboard to `AI Assistant Workspace` (`/ai`), rendering the AI platform UI (`Hybrid local & zero-cost cloud routing with strict privacy classification`, `5 LOCAL OLLAMA | FREE CLOUD TIER | PRIVACY GATE`).
-  4. *Persistence Across Restarts (PASS):* Terminated the process with `SIGTERM` and restarted against the same disposable profile across multiple iterations. Confirmed that lifetime session records persisted across restarts and the session counter incremented cleanly (10 distinct sessions recorded in `app_sessions`).
-  5. *Offline SQLite Backup & Restore Integrity (PASS):* Tested `VACUUM INTO` backup on the active disposable database to `/tmp/disposable_hub_smoke_profile/disposable_backup.db`. Verified `PRAGMA integrity_check;` returned `ok`. Restored into `/tmp/disposable_hub_smoke_profile/restored.db` and verified `PRAGMA integrity_check;` returned `ok` with exact record count parity (10 sessions).
-- **Distinction Between Defects and Environment Constraints:**
-  - *Confirmed App Defects:* **None**.
-  - *Environment / Verification Constraint:* Under KDE Plasma 6 Wayland, unprivileged background subshell input injection via `xdotool` without compositor focus-stealing bypass was constrained by Wayland security policy. Navigation and window rendering were verified directly via screen captures and OCR.
+- **Verification Results & Flow Classification:**
+  1. *Native Launch & WebKitGTK Window Rendering (PASS - Firsthand Verified):* Native desktop window initialized with geometry 1200x800. Screen capture and OCR confirmed complete rendering of the dark cinematic UI: TopBar (`Personal Desktop Hub`), Sidebar, Dashboard Header (`Personal Command Center`, `Phase 10: Metadata & Polish`), and metrics widgets (`Persistence Engine`, `Security Perimeter`, `Target Environment`, `Durable Sync Bridge`).
+  2. *SQLite WAL Initialization & Migrations (PASS - Firsthand Verified):* Initialized fresh SQLite WAL database at `/tmp/disposable_hub_smoke_profile/.local/share/com.personaldesktophub.app/personal-desktop-hub.db`. All 7 refinery migrations applied cleanly.
+  3. *Native UI Route Navigation (PASS - Firsthand Verified):* Dispatched click event to the sidebar navigation list; WebKitGTK navigated instantly from Dashboard to `AI Assistant Workspace` (`/ai`), rendering the AI platform UI (`Hybrid local & zero-cost cloud routing with strict privacy classification`, `5 LOCAL OLLAMA | FREE CLOUD TIER | PRIVACY GATE`).
+  4. *Lifecycle Session Persistence Across Restarts (PASS - Firsthand Verified):* Terminated the process with `SIGTERM` and restarted against the same disposable profile across multiple iterations. Confirmed that lifetime startup session records inserted by the backend setup hook persisted across restarts and the session counter incremented cleanly (10 distinct sessions recorded in `app_sessions`).
+  5. *User-Facing UI Data Entry & Local Save (UNVERIFIED):* Form input and interactive data persistence through the WebKitGTK UI (such as submitting notes via the Live Database Write widget form or saving library entities) were **not safely exercised** due to KDE Plasma 6 Wayland focus policies preventing synthetic input injection from background subshells. Recorded as **UNVERIFIED in the native desktop app**.
+  6. *Offline SQLite Engine Backup & Restore Integrity (PASS - Firsthand Verified):* Direct SQLite engine backup via `VACUUM INTO` on the active disposable database to `/tmp/disposable_hub_smoke_profile/disposable_backup.db` and restore into `/tmp/disposable_hub_smoke_profile/restored.db` both passed `PRAGMA integrity_check;` (`ok`) with exact record count parity (10 sessions).
+  7. *User-Facing GUI Backup & Restore Workflows (UNVERIFIED):* User-facing frontend backup/restore interactions or GUI-triggered Tauri command invocations (`create_database_backup_cmd`, `restore_database_from_backup_cmd`) were **not safely exercised** in the native desktop window. Recorded as **UNVERIFIED in the native desktop app**.
+- **Narrowed Defect Assessment & Non-Claims:**
+  - *Defects in Specifically Exercised Flows:* **None observed** across native window launch, basic route navigation, SQLite WAL migrations, and lifecycle startup session tracking.
+  - *Non-Claim & Scope Boundary:* This smoke test exercised a narrow subset of native launch, navigation, and persistence behavior under synthetic network and profile isolation. It **does NOT constitute a claim of zero application-wide defects**, nor does it prove that unexercised user-facing UI data mutation, GUI backup/restore, or live OS Keyring retrieval are defect-free.
+  - *Unverified Flows:* User-facing interactive form persistence, user-facing GUI backup/restore, live OS Keyring credential retrieval, and live cloud AI/sync operations remain unverified in the native desktop app.
 
 ---
 
@@ -212,7 +217,7 @@ The **Personal Desktop Hub** is a single-user, offline-first personal workspace 
 - **Repository URL:** `https://github.com/d1n35h703/personal-desktop-hub`
 - **Authenticated Account:** `d1n35h703` (via GitHub CLI `gh` keyring)
 - **Active Branch:** `main` (tracking `origin/main`)
-- **Local HEAD Commit SHA:** `35457b28fd521c290bcbe2350b7d41f1fd8298b4` (verified matching remote `main` via `git ls-remote` and GitHub API)
+- **Commit History:** Linear append-only history on `main`; zero force-pushes or rewritten commits. Each commit verified matching remote `main` via `git ls-remote` and GitHub CLI.
 - **Commit History:** Linear append-only history on `main`; zero force-pushes or rewritten commits.
 - **Pre-Commit Secret & Isolation Scan Results:**
   - Automated regex scan for sensitive tokens (`ghp_`, `gho_`, `sk-`, `eyJh...`, `AIzaSy...`) confirmed zero hardcoded production secrets in any staged code or documentation.
