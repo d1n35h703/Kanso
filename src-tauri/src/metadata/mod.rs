@@ -1,5 +1,16 @@
+pub mod artwork;
+pub mod cache;
+pub mod steam;
+pub mod tmdb;
+
+pub use artwork::{ArtworkDownloader, ImageFormat};
+pub use cache::{check_rate_limit, GLOBAL_METADATA_CACHE};
+pub use steam::{GameMetadataItem, SteamService};
+pub use tmdb::{MovieMetadataItem, SeriesMetadataItem, TmdbService};
+
 use crate::error::AppError;
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct ExtractedWebsiteMetadata {
@@ -74,8 +85,35 @@ pub struct BookMetadataItem {
 }
 
 pub async fn search_anilist(query: &str) -> Result<Vec<AnimeMetadataItem>, AppError> {
+    search_anilist_with_url("https://graphql.anilist.co", query).await
+}
+
+pub async fn search_anilist_with_url(
+    endpoint: &str,
+    query: &str,
+) -> Result<Vec<AnimeMetadataItem>, AppError> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let cache_key = format!("anilist:anime:{}", trimmed.to_lowercase());
+
+    // 1. Check local cache
+    if let Ok(mut cache) = GLOBAL_METADATA_CACHE.lock() {
+        if let Some(cached_json) = cache.get(&cache_key) {
+            if let Ok(items) = serde_json::from_str::<Vec<AnimeMetadataItem>>(&cached_json) {
+                return Ok(items);
+            }
+        }
+    }
+
+    // 2. Enforce zero-cost rate limiting
+    check_rate_limit("anilist")?;
+
+    // 3. Dispatch request
     let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(5))
+        .timeout(Duration::from_secs(5))
         .build()
         .map_err(|e| AppError::System(format!("HTTP client build failed: {}", e)))?;
 
@@ -109,11 +147,11 @@ pub async fn search_anilist(query: &str) -> Result<Vec<AnimeMetadataItem>, AppEr
 
     let payload = serde_json::json!({
         "query": graphql_query,
-        "variables": { "search": query }
+        "variables": { "search": trimmed }
     });
 
     let resp = client
-        .post("https://graphql.anilist.co")
+        .post(endpoint)
         .header("Content-Type", "application/json")
         .header("Accept", "application/json")
         .json(&payload)
@@ -197,24 +235,60 @@ pub async fn search_anilist(query: &str) -> Result<Vec<AnimeMetadataItem>, AppEr
         }
     }
 
+    // Cache result for 24 hours
+    if let Ok(mut cache) = GLOBAL_METADATA_CACHE.lock() {
+        if let Ok(json_str) = serde_json::to_string(&results) {
+            cache.insert(cache_key, json_str, Duration::from_secs(86400));
+        }
+    }
+
     Ok(results)
 }
 
 pub async fn search_openlibrary(query: &str) -> Result<Vec<BookMetadataItem>, AppError> {
+    search_openlibrary_with_url("https://openlibrary.org", query).await
+}
+
+pub async fn search_openlibrary_with_url(
+    base_url: &str,
+    query: &str,
+) -> Result<Vec<BookMetadataItem>, AppError> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let cache_key = format!("openlibrary:book:{}", trimmed.to_lowercase());
+
+    // 1. Check local cache
+    if let Ok(mut cache) = GLOBAL_METADATA_CACHE.lock() {
+        if let Some(cached_json) = cache.get(&cache_key) {
+            if let Ok(items) = serde_json::from_str::<Vec<BookMetadataItem>>(&cached_json) {
+                return Ok(items);
+            }
+        }
+    }
+
+    // 2. Enforce zero-cost rate limiting
+    check_rate_limit("openlibrary")?;
+
+    // 3. Dispatch request
     let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(5))
+        .timeout(Duration::from_secs(5))
         .build()
         .map_err(|e| AppError::System(format!("HTTP client build failed: {}", e)))?;
 
-    let encoded_query: String = url::form_urlencoded::byte_serialize(query.as_bytes()).collect();
-    let url = format!(
-        "https://openlibrary.org/search.json?q={}&limit=6",
-        encoded_query
-    );
+    let clean_base = base_url.trim_end_matches('/');
+    let encoded_query: String = url::form_urlencoded::byte_serialize(trimmed.as_bytes()).collect();
+    let url = format!("{}/search.json?q={}&limit=6", clean_base, encoded_query);
 
     let resp = client
         .get(&url)
         .header("Accept", "application/json")
+        .header(
+            "User-Agent",
+            "PersonalDesktopHub/1.0 (Personal Library Hub; admin@example.com)",
+        )
         .send()
         .await
         .map_err(|e| AppError::System(format!("Open Library network error: {}", e)))?;
@@ -276,9 +350,9 @@ pub async fn search_openlibrary(query: &str) -> Result<Vec<BookMetadataItem>, Ap
                 }
             }
 
-            let artwork = doc["cover_i"].as_i64().map(|id| {
-                format!("https://covers.openlibrary.org/b/id/{}-L.jpg", id)
-            });
+            let artwork = doc["cover_i"]
+                .as_i64()
+                .map(|id| format!("https://covers.openlibrary.org/b/id/{}-L.jpg", id));
 
             results.push(BookMetadataItem {
                 title,
@@ -291,6 +365,13 @@ pub async fn search_openlibrary(query: &str) -> Result<Vec<BookMetadataItem>, Ap
                 remote_artwork_url: artwork,
                 page_count,
             });
+        }
+    }
+
+    // Cache result for 24 hours
+    if let Ok(mut cache) = GLOBAL_METADATA_CACHE.lock() {
+        if let Ok(json_str) = serde_json::to_string(&results) {
+            cache.insert(cache_key, json_str, Duration::from_secs(86400));
         }
     }
 

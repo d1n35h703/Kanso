@@ -103,7 +103,11 @@ fn get_movie_tags(conn: &Connection, movie_id: &str) -> Result<Vec<String>, AppE
     Ok(tags)
 }
 
-fn sync_movie_tags(tx: &Connection, movie_id: &str, tags: &[String]) -> Result<Vec<String>, AppError> {
+fn sync_movie_tags(
+    tx: &Connection,
+    movie_id: &str,
+    tags: &[String],
+) -> Result<Vec<String>, AppError> {
     tx.execute("DELETE FROM movie_tags WHERE movie_id = ?1", [movie_id])?;
 
     let mut resolved_tags = Vec::new();
@@ -116,7 +120,11 @@ fn sync_movie_tags(tx: &Connection, movie_id: &str, tags: &[String]) -> Result<V
         }
 
         let tag_id: Option<String> = tx
-            .query_row("SELECT id FROM tags WHERE lower(name) = ?1", [&clean], |row| row.get(0))
+            .query_row(
+                "SELECT id FROM tags WHERE lower(name) = ?1",
+                [&clean],
+                |row| row.get(0),
+            )
             .optional()?;
 
         let tag_id = match tag_id {
@@ -243,10 +251,15 @@ pub fn get_movie(conn: &Connection, id: &str) -> Result<Option<MovieRecord>, App
     }
 }
 
-pub fn create_movie(conn: &mut Connection, input: CreateMovieInput) -> Result<MovieRecord, AppError> {
+pub fn create_movie_in_tx(
+    conn: &Connection,
+    input: CreateMovieInput,
+) -> Result<MovieRecord, AppError> {
     let title = input.title.trim();
     if title.is_empty() {
-        return Err(AppError::Validation("Movie title cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Movie title cannot be empty".to_string(),
+        ));
     }
 
     let status = input.status.as_deref().unwrap_or("Plan to Watch");
@@ -259,24 +272,32 @@ pub fn create_movie(conn: &mut Connection, input: CreateMovieInput) -> Result<Mo
 
     if let Some(r) = input.rating {
         if !(1..=10).contains(&r) {
-            return Err(AppError::Validation("Rating must be between 1 and 10".to_string()));
+            return Err(AppError::Validation(
+                "Rating must be between 1 and 10".to_string(),
+            ));
         }
     }
 
     if let Some(rt) = input.runtime_minutes {
         if rt < 0 {
-            return Err(AppError::Validation("Runtime cannot be negative".to_string()));
+            return Err(AppError::Validation(
+                "Runtime cannot be negative".to_string(),
+            ));
         }
     }
 
     let is_top_ten = input.is_top_ten.unwrap_or(false);
-    let top_ten_cat = input.top_ten_category.unwrap_or_else(|| "global".to_string());
+    let top_ten_cat = input
+        .top_ten_category
+        .unwrap_or_else(|| "global".to_string());
     let top_ten_rank = if is_top_ten { input.top_ten_rank } else { None };
 
     if is_top_ten {
         if let Some(rank) = top_ten_rank {
             if !(1..=10).contains(&rank) {
-                return Err(AppError::Validation("Top 10 rank must be between 1 and 10".to_string()));
+                return Err(AppError::Validation(
+                    "Top 10 rank must be between 1 and 10".to_string(),
+                ));
             }
             // Check uniqueness in category
             let existing: Option<String> = conn
@@ -298,12 +319,14 @@ pub fn create_movie(conn: &mut Connection, input: CreateMovieInput) -> Result<Mo
 
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
-    let is_fav = if input.is_favorite.unwrap_or(false) { 1 } else { 0 };
+    let is_fav = if input.is_favorite.unwrap_or(false) {
+        1
+    } else {
+        0
+    };
     let is_top = if is_top_ten { 1 } else { 0 };
 
-    let tx = conn.transaction()?;
-
-    tx.execute(
+    conn.execute(
         "INSERT INTO movies (
             id, title, remote_artwork_url, local_artwork_path, remote_backdrop_url,
             local_backdrop_path, artwork_provider, director, release_year,
@@ -335,20 +358,46 @@ pub fn create_movie(conn: &mut Connection, input: CreateMovieInput) -> Result<Mo
     )?;
 
     if let Some(ref tags) = input.tags {
-        sync_movie_tags(&tx, &id, tags)?;
+        sync_movie_tags(conn, &id, tags)?;
     }
 
-    tx.commit()?;
-    get_movie(conn, &id)?.ok_or_else(|| AppError::System("Failed to load created movie".to_string()))
+    let record = get_movie(conn, &id)?
+        .ok_or_else(|| AppError::System("Failed to load created movie".to_string()))?;
+    let payload = serde_json::to_value(&record)
+        .map_err(|e| AppError::System(format!("Movie serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        conn,
+        "movie",
+        &record.id,
+        crate::db::sync_outbox::OutboxOperation::Create,
+        &payload,
+    )?;
+
+    Ok(record)
 }
 
-pub fn update_movie(conn: &mut Connection, input: UpdateMovieInput) -> Result<MovieRecord, AppError> {
+pub fn create_movie(
+    conn: &mut Connection,
+    input: CreateMovieInput,
+) -> Result<MovieRecord, AppError> {
+    let tx = conn.transaction()?;
+    let record = create_movie_in_tx(&tx, input)?;
+    tx.commit()?;
+    Ok(record)
+}
+
+pub fn update_movie(
+    conn: &mut Connection,
+    input: UpdateMovieInput,
+) -> Result<MovieRecord, AppError> {
     let existing = get_movie(conn, &input.id)?
         .ok_or_else(|| AppError::NotFound(format!("Movie {} not found", input.id)))?;
 
     let title = input.title.as_deref().unwrap_or(&existing.title).trim();
     if title.is_empty() {
-        return Err(AppError::Validation("Movie title cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Movie title cannot be empty".to_string(),
+        ));
     }
 
     let status = input.status.as_deref().unwrap_or(&existing.status);
@@ -362,14 +411,18 @@ pub fn update_movie(conn: &mut Connection, input: UpdateMovieInput) -> Result<Mo
     let rating = input.rating.or(existing.rating);
     if let Some(r) = rating {
         if !(1..=10).contains(&r) {
-            return Err(AppError::Validation("Rating must be between 1 and 10".to_string()));
+            return Err(AppError::Validation(
+                "Rating must be between 1 and 10".to_string(),
+            ));
         }
     }
 
     let runtime = input.runtime_minutes.or(existing.runtime_minutes);
     if let Some(rt) = runtime {
         if rt < 0 {
-            return Err(AppError::Validation("Runtime cannot be negative".to_string()));
+            return Err(AppError::Validation(
+                "Runtime cannot be negative".to_string(),
+            ));
         }
     }
 
@@ -384,7 +437,9 @@ pub fn update_movie(conn: &mut Connection, input: UpdateMovieInput) -> Result<Mo
     if is_top_ten {
         if let Some(rank) = top_ten_rank {
             if !(1..=10).contains(&rank) {
-                return Err(AppError::Validation("Top 10 rank must be between 1 and 10".to_string()));
+                return Err(AppError::Validation(
+                    "Top 10 rank must be between 1 and 10".to_string(),
+                ));
             }
             let duplicate: Option<String> = conn
                 .query_row(
@@ -403,7 +458,11 @@ pub fn update_movie(conn: &mut Connection, input: UpdateMovieInput) -> Result<Mo
         }
     }
 
-    let is_fav = if input.is_favorite.unwrap_or(existing.is_favorite) { 1 } else { 0 };
+    let is_fav = if input.is_favorite.unwrap_or(existing.is_favorite) {
+        1
+    } else {
+        0
+    };
     let is_top = if is_top_ten { 1 } else { 0 };
     let remote_artwork = input.remote_artwork_url.or(existing.remote_artwork_url);
     let remote_backdrop = input.remote_backdrop_url.or(existing.remote_backdrop_url);
@@ -451,21 +510,32 @@ pub fn update_movie(conn: &mut Connection, input: UpdateMovieInput) -> Result<Mo
         sync_movie_tags(&tx, &input.id, tags)?;
     }
 
+    let record = get_movie(&tx, &input.id)?
+        .ok_or_else(|| AppError::System("Failed to load updated movie".to_string()))?;
+    let payload = serde_json::to_value(&record)
+        .map_err(|e| AppError::System(format!("Movie serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        &tx,
+        "movie",
+        &record.id,
+        crate::db::sync_outbox::OutboxOperation::Update,
+        &payload,
+    )?;
+
     tx.commit()?;
-    get_movie(conn, &input.id)?.ok_or_else(|| AppError::System("Failed to load updated movie".to_string()))
+    Ok(record)
 }
 
 pub fn delete_movie(conn: &mut Connection, id: &str) -> Result<bool, AppError> {
+    let pre_snapshot = get_movie(conn, id)?;
     let tx = conn.transaction()?;
 
     let rows_affected = tx.execute("DELETE FROM movies WHERE id = ?1", [id])?;
     if rows_affected > 0 {
-        let tombstone_id = Uuid::new_v4().to_string();
-        let now = Utc::now().to_rfc3339();
-        tx.execute(
-            "INSERT INTO deletion_tombstones (id, entity_id, entity_type, deleted_at) VALUES (?1, ?2, 'movie', ?3)",
-            params![tombstone_id, id, now],
-        )?;
+        let pre_payload = pre_snapshot
+            .and_then(|m| serde_json::to_value(m).ok())
+            .unwrap_or(serde_json::json!({}));
+        crate::db::sync_outbox::record_delete_mutation_in_tx(&tx, "movie", id, &pre_payload)?;
     }
 
     tx.commit()?;
@@ -509,7 +579,8 @@ pub fn list_movies(conn: &Connection, filter: MovieFilter) -> Result<Vec<MovieRe
     if let Some(ref query) = filter.query {
         let q = query.trim();
         if !q.is_empty() {
-            conditions.push("(m.title LIKE ? OR m.director LIKE ? OR m.genres LIKE ? OR m.notes LIKE ?)");
+            conditions
+                .push("(m.title LIKE ? OR m.director LIKE ? OR m.genres LIKE ? OR m.notes LIKE ?)");
             let wildcard = format!("%{}%", q);
             params_vec.push(Box::new(wildcard.clone()));
             params_vec.push(Box::new(wildcard.clone()));

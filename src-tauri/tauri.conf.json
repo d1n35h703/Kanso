@@ -28,6 +28,14 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "Utility",
+    "shortDescription": "Personal Desktop Hub",
+    "longDescription": "Single-user personal desktop library, workspace, and hybrid AI hub targeting Arch Linux / KDE Wayland",
+    "linux": {
+      "deb": {
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"]
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

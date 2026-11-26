@@ -22,7 +22,10 @@ pub fn register_repository_cmd(
     state: State<'_, AppState>,
     input: RegisterRepositoryInput,
 ) -> Result<RepositoryRecord, String> {
-    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let mut db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
 
     // If local repo, validate path and canonicalize before registering
     let mut sanitized_input = input.clone();
@@ -43,24 +46,28 @@ pub fn get_repository_cmd(
     state: State<'_, AppState>,
     id: String,
 ) -> Result<Option<RepositoryRecord>, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     get_repository(db.connection(), &id).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub fn list_repositories_cmd(
-    state: State<'_, AppState>,
-) -> Result<Vec<RepositoryRecord>, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+pub fn list_repositories_cmd(state: State<'_, AppState>) -> Result<Vec<RepositoryRecord>, String> {
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     list_repositories(db.connection()).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub fn delete_repository_cmd(
-    state: State<'_, AppState>,
-    id: String,
-) -> Result<bool, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+pub fn delete_repository_cmd(state: State<'_, AppState>, id: String) -> Result<bool, String> {
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     delete_repository(db.connection(), &id).map_err(|e| e.to_string())
 }
 
@@ -75,7 +82,10 @@ pub fn link_project_repository_cmd(
     repository_id: String,
     relationship_type: Option<String>,
 ) -> Result<bool, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     link_project_repository(
         db.connection(),
         &project_id,
@@ -91,7 +101,10 @@ pub fn unlink_project_repository_cmd(
     project_id: String,
     repository_id: String,
 ) -> Result<bool, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     unlink_project_repository(db.connection(), &project_id, &repository_id)
         .map_err(|e| e.to_string())
 }
@@ -101,7 +114,10 @@ pub fn list_project_repositories_cmd(
     state: State<'_, AppState>,
     project_id: String,
 ) -> Result<Vec<RepositoryRecord>, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     list_project_repositories(db.connection(), &project_id).map_err(|e| e.to_string())
 }
 
@@ -115,7 +131,10 @@ pub fn scan_local_repository_cmd(
     repository_id: String,
 ) -> Result<RepositoryScanRecord, String> {
     let (local_path, linked_projects) = {
-        let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        let db = state
+            .db
+            .lock()
+            .map_err(|_| "Database lock poisoned".to_string())?;
         let repo = get_repository(db.connection(), &repository_id)
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("Repository not found: {}", repository_id))?;
@@ -128,7 +147,8 @@ pub fn scan_local_repository_cmd(
             .local_path
             .ok_or_else(|| "Local path is not set on repository".to_string())?;
 
-        let projects = get_linked_projects(db.connection(), &repository_id).map_err(|e| e.to_string())?;
+        let projects =
+            get_linked_projects(db.connection(), &repository_id).map_err(|e| e.to_string())?;
 
         update_repository_status(db.connection(), &repository_id, "scanning", None, None)
             .map_err(|e| e.to_string())?;
@@ -138,7 +158,10 @@ pub fn scan_local_repository_cmd(
 
     let scan_res = LocalRepoScanner::scan(&repository_id, &local_path, &linked_projects);
 
-    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let mut db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
 
     match scan_res {
         Ok(scan_output) => persist_scan_output(db.connection_mut(), &scan_output),
@@ -162,7 +185,10 @@ pub async fn scan_github_repository_cmd(
     repository_id: String,
 ) -> Result<RepositoryScanRecord, String> {
     let (owner, repo, linked_projects) = {
-        let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        let db = state
+            .db
+            .lock()
+            .map_err(|_| "Database lock poisoned".to_string())?;
         let repo = get_repository(db.connection(), &repository_id)
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("Repository not found: {}", repository_id))?;
@@ -178,7 +204,8 @@ pub async fn scan_github_repository_cmd(
             .github_repo
             .ok_or_else(|| "GitHub repo is not set on repository".to_string())?;
 
-        let projects = get_linked_projects(db.connection(), &repository_id).map_err(|e| e.to_string())?;
+        let projects =
+            get_linked_projects(db.connection(), &repository_id).map_err(|e| e.to_string())?;
 
         update_repository_status(db.connection(), &repository_id, "scanning", None, None)
             .map_err(|e| e.to_string())?;
@@ -186,9 +213,14 @@ pub async fn scan_github_repository_cmd(
         (owner, r_name, projects)
     };
 
-    let scan_res = GitHubService::scan_github_repository(&repository_id, &owner, &repo, &linked_projects).await;
+    let scan_res =
+        GitHubService::scan_github_repository(&repository_id, &owner, &repo, &linked_projects)
+            .await;
 
-    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let mut db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
 
     match scan_res {
         Ok(scan_output) => persist_scan_output(db.connection_mut(), &scan_output),
@@ -209,7 +241,10 @@ pub async fn scan_github_repository_cmd(
 #[tauri::command]
 pub fn check_and_run_due_scans_cmd(state: State<'_, AppState>) -> Result<usize, String> {
     let due_repos = {
-        let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        let db = state
+            .db
+            .lock()
+            .map_err(|_| "Database lock poisoned".to_string())?;
         list_due_repositories(db.connection()).map_err(|e| e.to_string())?
     };
 
@@ -218,11 +253,17 @@ pub fn check_and_run_due_scans_cmd(state: State<'_, AppState>) -> Result<usize, 
         if repo.repo_type == "local" {
             if let Some(ref path) = repo.local_path {
                 let projects = {
-                    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+                    let db = state
+                        .db
+                        .lock()
+                        .map_err(|_| "Database lock poisoned".to_string())?;
                     get_linked_projects(db.connection(), &repo.id).unwrap_or_default()
                 };
                 if let Ok(scan_output) = LocalRepoScanner::scan(&repo.id, path, &projects) {
-                    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+                    let mut db = state
+                        .db
+                        .lock()
+                        .map_err(|_| "Database lock poisoned".to_string())?;
                     let _ = persist_scan_output(db.connection_mut(), &scan_output);
                     count += 1;
                 }
@@ -274,7 +315,10 @@ pub fn list_repository_scans_cmd(
     state: State<'_, AppState>,
     repository_id: String,
 ) -> Result<Vec<RepositoryScanRecord>, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     list_scans(db.connection(), &repository_id).map_err(|e| e.to_string())
 }
 
@@ -283,7 +327,10 @@ pub fn list_repository_findings_cmd(
     state: State<'_, AppState>,
     repository_id: String,
 ) -> Result<Vec<RepositoryFindingRecord>, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     list_findings(db.connection(), &repository_id).map_err(|e| e.to_string())
 }
 
@@ -293,7 +340,10 @@ pub fn list_profile_proposals_cmd(
     project_id: Option<String>,
     repository_id: Option<String>,
 ) -> Result<Vec<ProfileProposalRecord>, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     list_proposals(
         db.connection(),
         project_id.as_deref(),
@@ -308,7 +358,10 @@ pub fn review_profile_proposal_cmd(
     proposal_id: String,
     approved: bool,
 ) -> Result<ProfileProposalRecord, String> {
-    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let mut db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     review_proposal(db.connection_mut(), &proposal_id, approved).map_err(|e| e.to_string())
 }
 
@@ -317,7 +370,10 @@ pub fn create_profile_proposal_cmd(
     state: State<'_, AppState>,
     input: crate::db::repositories::CreateProposalInput,
 ) -> Result<ProfileProposalRecord, String> {
-    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let mut db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     crate::db::repositories::create_proposal(db.connection_mut(), input).map_err(|e| e.to_string())
 }
 

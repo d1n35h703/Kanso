@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Personal Desktop Hub"
 authors = ["d1n35h703"]
 edition = "2021"
+autotests = true
 
 [lib]
 name = "personal_desktop_hub_lib"
@@ -17,20 +18,33 @@ tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rusqlite = { version = "0.41.1", features = ["bundled"] }
+rusqlite = { version = "0.41.1", features = ["bundled", "backup"] }
 refinery = { version = "0.10.0", features = ["rusqlite"] }
 thiserror = "2.0"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.15", features = ["v4", "serde"] }
 url = "2.5"
 keyring = "4.2"
+libc = "0.2"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }
 git2 = { version = "0.21.0", default-features = false }
 toml = "1.2.1"
 tauri-plugin-dialog = "2"
+sha2 = "0.10"
+regex = "1.10"
+
+[features]
+default = []
+live-d1-tests = []
+
+[[test]]
+name = "stage_7_5_live_e2e_verification_test"
+required-features = ["live-d1-tests"]
 
 [dev-dependencies]
 tempfile = "3.16"
+wiremock = "0.6"
 
 [profile.release]
 codegen-units = 1

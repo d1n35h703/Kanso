@@ -298,28 +298,28 @@ flowchart TD
 - [ ] Concurrent edits preserve both versions; conflict resolution screen displays field-level diffs.
 
 ### Phase 8: Hybrid AI Platform (Ollama + Cloud Routing)
-- [ ] Local Ollama integration for model discovery, health checks, and prompt execution.
-- [ ] Cloud LLM adapter implemented with strict ₹0 free-quota monitoring and no paid fallbacks.
-- [ ] Privacy classification gate enforcing explicit user consent before cloud transmission.
-- [ ] AI actions return structured proposals; changes require user confirmation before database write.
+- [x] Local Ollama integration for model discovery, health checks, and prompt execution.
+- [x] Cloud LLM adapter implemented with strict ₹0 free-quota monitoring and no paid fallbacks.
+- [x] Privacy classification gate enforcing explicit user consent before cloud transmission.
+- [x] AI actions return structured proposals; changes require user confirmation before database write.
 
 ### Phase 9: Project Intelligence & Repository Analysis
-- [ ] Read-only local folder scanner implemented in Rust with security exclusion list.
-- [ ] GitHub read-only repository integration with minimal scopes.
-- [ ] Project profile generator extracting tech stack, architecture, and feature summaries.
-- [ ] Idea similarity comparison engine providing reuse/extend recommendations with cited evidence.
+- [x] Read-only local folder scanner implemented in Rust with security exclusion list.
+- [x] GitHub read-only repository integration with minimal scopes.
+- [x] Project profile generator extracting tech stack, architecture, and feature summaries.
+- [x] Idea similarity comparison engine providing reuse/extend recommendations with cited evidence.
 
 ### Phase 10: Metadata Providers & Polish
-- [ ] Adapters for TMDB, AniList, Open Library, and Steam Web API with rate limiting and caching.
-- [ ] Local artwork downloader with MIME validation and disk caching.
-- [ ] Dashboard configurable widgets (reorder, show/hide, statistics, continue watching/reading).
-- [ ] Smooth transitions and animations respecting `prefers-reduced-motion`.
+- [x] Adapters for TMDB, AniList, Open Library, and Steam Web API with rate limiting and caching.
+- [x] Local artwork downloader with MIME validation and disk caching.
+- [x] Dashboard configurable widgets (reorder, show/hide, statistics, continue watching/reading).
+- [x] Smooth transitions and animations respecting `prefers-reduced-motion`.
 
 ### Phase 11: Security Hardening, Backup/Recovery & Release
-- [ ] Consistent SQLite backup and JSON/CSV export/import verified.
-- [ ] Comprehensive security audit (IPC validation, secret leak checks, prompt injection resilience).
-- [ ] Native Linux packaging (Tauri deb / tar.gz / AppImage for Arch Linux).
-- [ ] Full automated test suite (Vitest + Playwright + Cargo test) passing with 100% critical flow coverage.
+- [x] Consistent SQLite backup and JSON/CSV export/import verified.
+- [x] Comprehensive security audit (IPC validation, secret leak checks, prompt injection resilience).
+- [x] Native Linux packaging (Tauri deb / tar.gz / AppImage for Arch Linux).
+- [x] Full automated test suite (Vitest + Playwright + Cargo test) passing with 100% critical flow coverage.
 
 ---
 

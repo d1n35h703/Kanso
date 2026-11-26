@@ -1,6 +1,8 @@
 pub mod anime;
+pub mod backup;
 pub mod books;
 pub mod collections;
+pub mod export_import;
 pub mod games;
 pub mod ideas;
 pub mod migrations;
@@ -8,6 +10,7 @@ pub mod movies;
 pub mod projects;
 pub mod repositories;
 pub mod series;
+pub mod sync_outbox;
 pub mod websites;
 
 use crate::error::AppError;
@@ -46,7 +49,10 @@ pub fn resolve_database_path<P: AsRef<Path>>(app_data_dir: P) -> PathBuf {
                     return alt.clone();
                 }
                 if let Err(e) = std::fs::copy(alt, &target_db) {
-                    eprintln!("[Database Resolver] Failed to copy existing database: {}", e);
+                    eprintln!(
+                        "[Database Resolver] Failed to copy existing database: {}",
+                        e
+                    );
                     return alt.clone();
                 } else {
                     println!(
@@ -82,6 +88,9 @@ impl DbManager {
             "[Database] Migrations applied: {} new migrations",
             report.applied_migrations().len()
         );
+
+        // Ensure persistent client device ID is initialized and preserved
+        let _ = sync_outbox::get_or_create_device_id(&conn)?;
 
         // Record startup session
         let session_id = Uuid::new_v4().to_string();
@@ -137,7 +146,11 @@ impl DbManager {
         Ok(count as u64)
     }
 
-    pub fn add_event(&mut self, event_type: &str, payload: Option<&str>) -> Result<EventRecord, AppError> {
+    pub fn add_event(
+        &mut self,
+        event_type: &str,
+        payload: Option<&str>,
+    ) -> Result<EventRecord, AppError> {
         let id = Uuid::new_v4().to_string();
         let created_at = Utc::now().to_rfc3339();
 
@@ -176,11 +189,17 @@ impl DbManager {
     }
 
     // Websites Catalog Delegation
-    pub fn create_website(&mut self, input: websites::CreateWebsiteInput) -> Result<websites::Website, AppError> {
+    pub fn create_website(
+        &mut self,
+        input: websites::CreateWebsiteInput,
+    ) -> Result<websites::Website, AppError> {
         websites::create_website(&mut self.conn, input)
     }
 
-    pub fn update_website(&mut self, input: websites::UpdateWebsiteInput) -> Result<websites::Website, AppError> {
+    pub fn update_website(
+        &mut self,
+        input: websites::UpdateWebsiteInput,
+    ) -> Result<websites::Website, AppError> {
         websites::update_website(&mut self.conn, input)
     }
 
@@ -192,7 +211,10 @@ impl DbManager {
         websites::get_website(&self.conn, id)
     }
 
-    pub fn list_websites(&self, filter: websites::WebsiteFilter) -> Result<Vec<websites::Website>, AppError> {
+    pub fn list_websites(
+        &self,
+        filter: websites::WebsiteFilter,
+    ) -> Result<Vec<websites::Website>, AppError> {
         websites::list_websites(&self.conn, filter)
     }
 
@@ -200,7 +222,11 @@ impl DbManager {
         websites::list_categories(&self.conn)
     }
 
-    pub fn create_category(&mut self, name: &str, icon: Option<&str>) -> Result<websites::WebsiteCategory, AppError> {
+    pub fn create_category(
+        &mut self,
+        name: &str,
+        icon: Option<&str>,
+    ) -> Result<websites::WebsiteCategory, AppError> {
         websites::create_category(&mut self.conn, name, icon)
     }
 

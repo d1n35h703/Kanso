@@ -4,7 +4,13 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-pub const VALID_SERIES_STATUSES: &[&str] = &["Plan to Watch", "Watching", "Completed", "Dropped", "On Hold"];
+pub const VALID_SERIES_STATUSES: &[&str] = &[
+    "Plan to Watch",
+    "Watching",
+    "Completed",
+    "Dropped",
+    "On Hold",
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SeriesEpisodeRecord {
@@ -113,7 +119,11 @@ fn get_series_tags(conn: &Connection, series_id: &str) -> Result<Vec<String>, Ap
     Ok(tags)
 }
 
-fn sync_series_tags(tx: &Connection, series_id: &str, tags: &[String]) -> Result<Vec<String>, AppError> {
+fn sync_series_tags(
+    tx: &Connection,
+    series_id: &str,
+    tags: &[String],
+) -> Result<Vec<String>, AppError> {
     tx.execute("DELETE FROM series_tags WHERE series_id = ?1", [series_id])?;
 
     let mut resolved_tags = Vec::new();
@@ -126,7 +136,11 @@ fn sync_series_tags(tx: &Connection, series_id: &str, tags: &[String]) -> Result
         }
 
         let tag_id: Option<String> = tx
-            .query_row("SELECT id FROM tags WHERE lower(name) = ?1", [&clean], |row| row.get(0))
+            .query_row(
+                "SELECT id FROM tags WHERE lower(name) = ?1",
+                [&clean],
+                |row| row.get(0),
+            )
             .optional()?;
 
         let tag_id = match tag_id {
@@ -155,7 +169,10 @@ fn sync_series_tags(tx: &Connection, series_id: &str, tags: &[String]) -> Result
     Ok(resolved_tags)
 }
 
-pub fn get_series_seasons(conn: &Connection, series_id: &str) -> Result<Vec<SeriesSeasonRecord>, AppError> {
+pub fn get_series_seasons(
+    conn: &Connection,
+    series_id: &str,
+) -> Result<Vec<SeriesSeasonRecord>, AppError> {
     let mut season_stmt = conn.prepare(
         "SELECT id, series_id, season_number, title, episode_count
          FROM series_seasons
@@ -305,10 +322,15 @@ pub fn get_series(conn: &Connection, id: &str) -> Result<Option<SeriesRecord>, A
     }
 }
 
-pub fn create_series(conn: &mut Connection, input: CreateSeriesInput) -> Result<SeriesRecord, AppError> {
+pub fn create_series_in_tx(
+    conn: &Connection,
+    input: CreateSeriesInput,
+) -> Result<SeriesRecord, AppError> {
     let title = input.title.trim();
     if title.is_empty() {
-        return Err(AppError::Validation("Series title cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Series title cannot be empty".to_string(),
+        ));
     }
 
     let status = input.status.as_deref().unwrap_or("Plan to Watch");
@@ -321,22 +343,28 @@ pub fn create_series(conn: &mut Connection, input: CreateSeriesInput) -> Result<
 
     if let Some(r) = input.rating {
         if !(1..=10).contains(&r) {
-            return Err(AppError::Validation("Rating must be between 1 and 10".to_string()));
+            return Err(AppError::Validation(
+                "Rating must be between 1 and 10".to_string(),
+            ));
         }
     }
 
     let total_seasons = input.total_seasons.unwrap_or(1);
     if total_seasons < 1 {
-        return Err(AppError::Validation("Total seasons must be at least 1".to_string()));
+        return Err(AppError::Validation(
+            "Total seasons must be at least 1".to_string(),
+        ));
     }
 
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
-    let is_fav = if input.is_favorite.unwrap_or(false) { 1 } else { 0 };
+    let is_fav = if input.is_favorite.unwrap_or(false) {
+        1
+    } else {
+        0
+    };
 
-    let tx = conn.transaction()?;
-
-    tx.execute(
+    conn.execute(
         "INSERT INTO series (
             id, title, remote_artwork_url, local_artwork_path, remote_backdrop_url,
             local_backdrop_path, artwork_provider, network, start_year, end_year,
@@ -364,27 +392,53 @@ pub fn create_series(conn: &mut Connection, input: CreateSeriesInput) -> Result<
 
     // Automatically seed Season 1
     let s1_id = Uuid::new_v4().to_string();
-    tx.execute(
+    conn.execute(
         "INSERT INTO series_seasons (id, series_id, season_number, title, episode_count)
          VALUES (?1, ?2, 1, 'Season 1', 0)",
         params![s1_id, id],
     )?;
 
     if let Some(ref tags) = input.tags {
-        sync_series_tags(&tx, &id, tags)?;
+        sync_series_tags(conn, &id, tags)?;
     }
 
-    tx.commit()?;
-    get_series(conn, &id)?.ok_or_else(|| AppError::System("Failed to load created series".to_string()))
+    let record = get_series(conn, &id)?
+        .ok_or_else(|| AppError::System("Failed to load created series".to_string()))?;
+    let payload = serde_json::to_value(&record)
+        .map_err(|e| AppError::System(format!("Series serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        conn,
+        "series",
+        &record.id,
+        crate::db::sync_outbox::OutboxOperation::Create,
+        &payload,
+    )?;
+
+    Ok(record)
 }
 
-pub fn update_series(conn: &mut Connection, input: UpdateSeriesInput) -> Result<SeriesRecord, AppError> {
+pub fn create_series(
+    conn: &mut Connection,
+    input: CreateSeriesInput,
+) -> Result<SeriesRecord, AppError> {
+    let tx = conn.transaction()?;
+    let record = create_series_in_tx(&tx, input)?;
+    tx.commit()?;
+    Ok(record)
+}
+
+pub fn update_series(
+    conn: &mut Connection,
+    input: UpdateSeriesInput,
+) -> Result<SeriesRecord, AppError> {
     let existing = get_series(conn, &input.id)?
         .ok_or_else(|| AppError::NotFound(format!("Series {} not found", input.id)))?;
 
     let title = input.title.as_deref().unwrap_or(&existing.title).trim();
     if title.is_empty() {
-        return Err(AppError::Validation("Series title cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Series title cannot be empty".to_string(),
+        ));
     }
 
     let status = input.status.as_deref().unwrap_or(&existing.status);
@@ -398,11 +452,17 @@ pub fn update_series(conn: &mut Connection, input: UpdateSeriesInput) -> Result<
     let rating = input.rating.or(existing.rating);
     if let Some(r) = rating {
         if !(1..=10).contains(&r) {
-            return Err(AppError::Validation("Rating must be between 1 and 10".to_string()));
+            return Err(AppError::Validation(
+                "Rating must be between 1 and 10".to_string(),
+            ));
         }
     }
 
-    let is_fav = if input.is_favorite.unwrap_or(existing.is_favorite) { 1 } else { 0 };
+    let is_fav = if input.is_favorite.unwrap_or(existing.is_favorite) {
+        1
+    } else {
+        0
+    };
     let remote_artwork = input.remote_artwork_url.or(existing.remote_artwork_url);
     let remote_backdrop = input.remote_backdrop_url.or(existing.remote_backdrop_url);
     let network = input.network.or(existing.network);
@@ -441,8 +501,20 @@ pub fn update_series(conn: &mut Connection, input: UpdateSeriesInput) -> Result<
         sync_series_tags(&tx, &input.id, tags)?;
     }
 
+    let record = get_series(&tx, &input.id)?
+        .ok_or_else(|| AppError::System("Failed to load updated series".to_string()))?;
+    let payload = serde_json::to_value(&record)
+        .map_err(|e| AppError::System(format!("Series serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        &tx,
+        "series",
+        &record.id,
+        crate::db::sync_outbox::OutboxOperation::Update,
+        &payload,
+    )?;
+
     tx.commit()?;
-    get_series(conn, &input.id)?.ok_or_else(|| AppError::System("Failed to load updated series".to_string()))
+    Ok(record)
 }
 
 pub fn add_series_season(
@@ -453,10 +525,14 @@ pub fn add_series_season(
     episode_count: i64,
 ) -> Result<SeriesSeasonRecord, AppError> {
     if season_number < 0 {
-        return Err(AppError::Validation("Season number cannot be negative".to_string()));
+        return Err(AppError::Validation(
+            "Season number cannot be negative".to_string(),
+        ));
     }
     if episode_count < 0 {
-        return Err(AppError::Validation("Episode count cannot be negative".to_string()));
+        return Err(AppError::Validation(
+            "Episode count cannot be negative".to_string(),
+        ));
     }
 
     let title = title.unwrap_or_else(|| format!("Season {}", season_number));
@@ -510,6 +586,18 @@ pub fn add_series_season(
         )?;
     }
 
+    let series_rec = get_series(&tx, series_id)?
+        .ok_or_else(|| AppError::NotFound(format!("Series {} not found", series_id)))?;
+    let payload = serde_json::to_value(&series_rec)
+        .map_err(|e| AppError::System(format!("Series serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        &tx,
+        "series",
+        &series_rec.id,
+        crate::db::sync_outbox::OutboxOperation::Update,
+        &payload,
+    )?;
+
     tx.commit()?;
 
     let seasons = get_series_seasons(conn, series_id)?;
@@ -524,17 +612,23 @@ pub fn toggle_episode_watched(
     episode_id: &str,
     is_watched: bool,
 ) -> Result<SeriesEpisodeRecord, AppError> {
-    let now = if is_watched { Some(Utc::now().to_rfc3339()) } else { None };
+    let now = if is_watched {
+        Some(Utc::now().to_rfc3339())
+    } else {
+        None
+    };
     let watched_int = if is_watched { 1 } else { 0 };
 
-    conn.execute(
+    let tx = conn.transaction()?;
+
+    tx.execute(
         "UPDATE series_episodes
          SET is_watched = ?1, watched_at = ?2
          WHERE id = ?3",
         params![watched_int, now, episode_id],
     )?;
 
-    conn.query_row(
+    let ep_rec: SeriesEpisodeRecord = tx.query_row(
         "SELECT id, series_id, season_id, episode_number, title, air_date, is_watched, watched_at
          FROM series_episodes
          WHERE id = ?1",
@@ -552,21 +646,39 @@ pub fn toggle_episode_watched(
                 watched_at: row.get(7)?,
             })
         },
-    )
-    .map_err(AppError::from)
+    )?;
+
+    tx.execute(
+        "UPDATE series SET updated_at = datetime('now', 'utc') WHERE id = ?1",
+        [&ep_rec.series_id],
+    )?;
+
+    let series_rec = get_series(&tx, &ep_rec.series_id)?
+        .ok_or_else(|| AppError::NotFound(format!("Series {} not found", ep_rec.series_id)))?;
+    let payload = serde_json::to_value(&series_rec)
+        .map_err(|e| AppError::System(format!("Series serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        &tx,
+        "series",
+        &series_rec.id,
+        crate::db::sync_outbox::OutboxOperation::Update,
+        &payload,
+    )?;
+
+    tx.commit()?;
+    Ok(ep_rec)
 }
 
 pub fn delete_series(conn: &mut Connection, id: &str) -> Result<bool, AppError> {
+    let pre_snapshot = get_series(conn, id)?;
     let tx = conn.transaction()?;
 
     let rows_affected = tx.execute("DELETE FROM series WHERE id = ?1", [id])?;
     if rows_affected > 0 {
-        let tombstone_id = Uuid::new_v4().to_string();
-        let now = Utc::now().to_rfc3339();
-        tx.execute(
-            "INSERT INTO deletion_tombstones (id, entity_id, entity_type, deleted_at) VALUES (?1, ?2, 'series', ?3)",
-            params![tombstone_id, id, now],
-        )?;
+        let pre_payload = pre_snapshot
+            .and_then(|s| serde_json::to_value(s).ok())
+            .unwrap_or(serde_json::json!({}));
+        crate::db::sync_outbox::record_delete_mutation_in_tx(&tx, "series", id, &pre_payload)?;
     }
 
     tx.commit()?;
@@ -600,7 +712,8 @@ pub fn list_series(conn: &Connection, filter: SeriesFilter) -> Result<Vec<Series
     if let Some(ref query) = filter.query {
         let q = query.trim();
         if !q.is_empty() {
-            conditions.push("(s.title LIKE ? OR s.network LIKE ? OR s.genres LIKE ? OR s.notes LIKE ?)");
+            conditions
+                .push("(s.title LIKE ? OR s.network LIKE ? OR s.genres LIKE ? OR s.notes LIKE ?)");
             let wildcard = format!("%{}%", q);
             params_vec.push(Box::new(wildcard.clone()));
             params_vec.push(Box::new(wildcard.clone()));

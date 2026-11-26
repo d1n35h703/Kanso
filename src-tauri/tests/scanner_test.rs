@@ -1,9 +1,8 @@
 use personal_desktop_hub_lib::credentials::{CredentialStore, KEY_GITHUB_PAT};
 use personal_desktop_hub_lib::db::projects::{create_project, CreateProjectInput};
 use personal_desktop_hub_lib::db::repositories::{
-    get_repository, list_due_repositories, list_findings, list_proposals,
-    list_scans, register_repository, review_proposal, save_scan, RegisterRepositoryInput,
-    SaveScanInput,
+    get_repository, list_due_repositories, list_findings, list_proposals, list_scans,
+    register_repository, review_proposal, save_scan, RegisterRepositoryInput, SaveScanInput,
 };
 use personal_desktop_hub_lib::db::DbManager;
 use personal_desktop_hub_lib::services::repo_scanner::{
@@ -19,7 +18,9 @@ fn init_test_git_repo(dir: &Path) {
 
     // Configure user
     let mut config = repo.config().expect("Failed to get config");
-    config.set_str("user.name", "Test Author").expect("Set user.name failed");
+    config
+        .set_str("user.name", "Test Author")
+        .expect("Set user.name failed");
     config
         .set_str("user.email", "author@example.com")
         .expect("Set user.email failed");
@@ -120,7 +121,10 @@ fn test_symlink_escape_rejection() {
         .expect("Scan failed");
 
     // Verify the file inside the outside directory was NOT traversed
-    assert_eq!(scan_output.file_count, 1, "Only README.md should be counted, symlinked outside folder must be skipped");
+    assert_eq!(
+        scan_output.file_count, 1,
+        "Only README.md should be counted, symlinked outside folder must be skipped"
+    );
 }
 
 #[test]
@@ -157,7 +161,11 @@ fn test_directory_traversal_depth_limit() {
         .iter()
         .find(|l| l.language == "Rust");
     assert!(rust_stat.is_some(), "Rust file at depth 6 must be counted");
-    assert_eq!(rust_stat.unwrap().file_count, 1, "Only 1 rust file (at depth 6) should be counted; depth 7 file must be ignored");
+    assert_eq!(
+        rust_stat.unwrap().file_count,
+        1,
+        "Only 1 rust file (at depth 6) should be counted; depth 7 file must be ignored"
+    );
 }
 
 #[test]
@@ -197,11 +205,19 @@ fn test_sensitive_file_exclusion() {
     init_test_git_repo(repo_dir);
 
     // Sensitive files
-    fs::write(repo_dir.join(".env"), "DATABASE_URL=postgres://root:password@localhost/db").unwrap();
+    fs::write(
+        repo_dir.join(".env"),
+        "DATABASE_URL=postgres://root:password@localhost/db",
+    )
+    .unwrap();
     fs::write(repo_dir.join(".env.production"), "SECRET_KEY=12345").unwrap();
     fs::write(repo_dir.join("id_rsa"), "-----BEGIN RSA PRIVATE KEY-----").unwrap();
     fs::write(repo_dir.join("id_ed25519"), "private_key_data").unwrap();
-    fs::write(repo_dir.join("credentials.json"), "{\"private_key\": \"secret\"}").unwrap();
+    fs::write(
+        repo_dir.join("credentials.json"),
+        "{\"private_key\": \"secret\"}",
+    )
+    .unwrap();
     fs::write(repo_dir.join("ssl.key"), "private_key").unwrap();
     fs::write(repo_dir.join("cert.pem"), "certificate_data").unwrap();
 
@@ -230,7 +246,10 @@ fn test_sensitive_file_exclusion() {
     assert_eq!(py_stat.unwrap().file_count, 1);
 
     // Total files should only be README.md and main.py = 2
-    assert_eq!(scan_output.file_count, 2, "Sensitive files must not be counted in scan results");
+    assert_eq!(
+        scan_output.file_count, 2,
+        "Sensitive files must not be counted in scan results"
+    );
 }
 
 #[test]
@@ -340,18 +359,54 @@ dependencies = [
     let frameworks = &scan_output.detected_frameworks;
 
     // Verify frameworks detected across all 8 ecosystems
-    assert!(frameworks.contains(&"React".to_string()), "React detected from package.json");
-    assert!(frameworks.contains(&"Tauri".to_string()), "Tauri detected from package.json/Cargo.toml");
-    assert!(frameworks.contains(&"Tailwind CSS".to_string()), "Tailwind detected from package.json");
-    assert!(frameworks.contains(&"Axum".to_string()), "Axum detected from Cargo.toml");
-    assert!(frameworks.contains(&"Tokio".to_string()), "Tokio detected from Cargo.toml");
-    assert!(frameworks.contains(&"SQLite".to_string()), "SQLite detected from Cargo.toml");
-    assert!(frameworks.contains(&"FastAPI".to_string()), "FastAPI detected from pyproject.toml");
-    assert!(frameworks.contains(&"Django".to_string()), "Django detected from requirements.txt");
-    assert!(frameworks.contains(&"Gin".to_string()), "Gin detected from go.mod");
-    assert!(frameworks.contains(&"Spring Boot".to_string()), "Spring Boot detected from pom.xml");
-    assert!(frameworks.contains(&"Ruby on Rails".to_string()), "Rails detected from Gemfile");
-    assert!(frameworks.contains(&"Laravel".to_string()), "Laravel detected from composer.json");
+    assert!(
+        frameworks.contains(&"React".to_string()),
+        "React detected from package.json"
+    );
+    assert!(
+        frameworks.contains(&"Tauri".to_string()),
+        "Tauri detected from package.json/Cargo.toml"
+    );
+    assert!(
+        frameworks.contains(&"Tailwind CSS".to_string()),
+        "Tailwind detected from package.json"
+    );
+    assert!(
+        frameworks.contains(&"Axum".to_string()),
+        "Axum detected from Cargo.toml"
+    );
+    assert!(
+        frameworks.contains(&"Tokio".to_string()),
+        "Tokio detected from Cargo.toml"
+    );
+    assert!(
+        frameworks.contains(&"SQLite".to_string()),
+        "SQLite detected from Cargo.toml"
+    );
+    assert!(
+        frameworks.contains(&"FastAPI".to_string()),
+        "FastAPI detected from pyproject.toml"
+    );
+    assert!(
+        frameworks.contains(&"Django".to_string()),
+        "Django detected from requirements.txt"
+    );
+    assert!(
+        frameworks.contains(&"Gin".to_string()),
+        "Gin detected from go.mod"
+    );
+    assert!(
+        frameworks.contains(&"Spring Boot".to_string()),
+        "Spring Boot detected from pom.xml"
+    );
+    assert!(
+        frameworks.contains(&"Ruby on Rails".to_string()),
+        "Rails detected from Gemfile"
+    );
+    assert!(
+        frameworks.contains(&"Laravel".to_string()),
+        "Laravel detected from composer.json"
+    );
 
     assert!(scan_output.detected_dependencies.len() >= 10);
 }
@@ -369,7 +424,10 @@ fn test_malformed_manifest_resilience() {
 
     // Scanner must not crash or fail
     let scan_res = LocalRepoScanner::scan("test-repo-id", repo_dir.to_str().unwrap(), &[]);
-    assert!(scan_res.is_ok(), "Malformed manifests must be handled gracefully without crashing scanner");
+    assert!(
+        scan_res.is_ok(),
+        "Malformed manifests must be handled gracefully without crashing scanner"
+    );
 }
 
 #[test]
@@ -412,7 +470,10 @@ fn test_keyring_pat_storage_and_no_plaintext_leak() {
         .expect("Set secret failed");
 
     let status = CredentialStore::get_status().expect("Get status failed");
-    assert!(status.has_github_pat, "Status must report PAT is configured");
+    assert!(
+        status.has_github_pat,
+        "Status must report PAT is configured"
+    );
 
     // Verify serialized status has only booleans, zero secrets
     let json_status = serde_json::to_string(&status).expect("Serialize failed");
@@ -516,21 +577,24 @@ fn test_scan_persistence_and_due_scan_scheduling() {
     assert!(!findings.is_empty());
 
     // Verify proposals created for linked project
-    let proposals = list_proposals(db.connection(), Some(&project.id), None)
-        .expect("Query proposals failed");
+    let proposals =
+        list_proposals(db.connection(), Some(&project.id), None).expect("Query proposals failed");
     assert!(!proposals.is_empty());
     let first_prop = &proposals[0];
     assert_eq!(first_prop.status, "pending");
 
     // Test proposal review
-    let approved_prop = review_proposal(db.connection(), &first_prop.id, true)
-        .expect("Review proposal failed");
+    let approved_prop =
+        review_proposal(db.connection(), &first_prop.id, true).expect("Review proposal failed");
     assert_eq!(approved_prop.status, "approved");
     assert!(approved_prop.reviewed_at.is_some());
 
     // Due check: fresh scan means repo is no longer due!
     let due_after = list_due_repositories(db.connection()).expect("Query due failed");
-    assert!(due_after.is_empty(), "Scanned repository is not due within 24 hours");
+    assert!(
+        due_after.is_empty(),
+        "Scanned repository is not due within 24 hours"
+    );
 
     // Simulate time elapsed: update last_scanned_at to 2 days ago
     db.connection()
@@ -541,7 +605,11 @@ fn test_scan_persistence_and_due_scan_scheduling() {
         .expect("Update failed");
 
     let due_elapsed = list_due_repositories(db.connection()).expect("Query due failed");
-    assert_eq!(due_elapsed.len(), 1, "Repository scanned > 24 hours ago must be marked due");
+    assert_eq!(
+        due_elapsed.len(),
+        1,
+        "Repository scanned > 24 hours ago must be marked due"
+    );
 }
 
 #[test]
@@ -571,10 +639,16 @@ fn test_symlink_internal_cycle_prevention() {
 
     // Scan should terminate cleanly and NOT loop forever
     let scan_res = LocalRepoScanner::scan("test-repo-id", repo_dir.to_str().unwrap(), &[]);
-    assert!(scan_res.is_ok(), "Scanner must terminate cleanly without entering infinite symlink loop");
+    assert!(
+        scan_res.is_ok(),
+        "Scanner must terminate cleanly without entering infinite symlink loop"
+    );
     let output = scan_res.unwrap();
     // Only README.md and valid.rs counted
-    assert_eq!(output.file_count, 2, "Scanner must count each file once and skip cycling directories");
+    assert_eq!(
+        output.file_count, 2,
+        "Scanner must count each file once and skip cycling directories"
+    );
 }
 
 #[test]
@@ -595,13 +669,25 @@ fn test_extended_sensitive_exclusions_and_paths() {
     // Files inside sensitive directories
     fs::write(ssh_dir.join("id_rsa"), "ssh private key").unwrap();
     fs::write(ssh_dir.join("authorized_keys"), "keys").unwrap();
-    fs::write(aws_dir.join("credentials"), "[default]\naws_access_key_id=X").unwrap();
+    fs::write(
+        aws_dir.join("credentials"),
+        "[default]\naws_access_key_id=X",
+    )
+    .unwrap();
     fs::write(docker_dir.join("config.json"), "{\"auths\":{}}").unwrap();
 
     // Sensitive files in root
-    fs::write(repo_dir.join(".npmrc"), "//registry.npmjs.org/:_authToken=secret").unwrap();
+    fs::write(
+        repo_dir.join(".npmrc"),
+        "//registry.npmjs.org/:_authToken=secret",
+    )
+    .unwrap();
     fs::write(repo_dir.join(".pypirc"), "[pypi]\npassword=secret").unwrap();
-    fs::write(repo_dir.join(".git-credentials"), "https://user:pass@github.com").unwrap();
+    fs::write(
+        repo_dir.join(".git-credentials"),
+        "https://user:pass@github.com",
+    )
+    .unwrap();
     fs::write(repo_dir.join(".gitconfig"), "[user]\nname=me").unwrap();
     fs::write(repo_dir.join("server.crt"), "cert").unwrap();
     fs::write(repo_dir.join("ca.cer"), "cert").unwrap();
@@ -626,10 +712,16 @@ fn test_extended_sensitive_exclusions_and_paths() {
 fn test_sensitive_path_helper_unit_tests() {
     let root = Path::new("");
     assert!(is_sensitive_path(Path::new(".ssh/id_rsa"), root));
-    assert!(is_sensitive_path(Path::new("deep/.ssh/authorized_keys"), root));
+    assert!(is_sensitive_path(
+        Path::new("deep/.ssh/authorized_keys"),
+        root
+    ));
     assert!(is_sensitive_path(Path::new(".aws/credentials"), root));
     assert!(is_sensitive_path(Path::new(".docker/config.json"), root));
-    assert!(is_sensitive_path(Path::new("deep/folder/.docker/config.json"), root));
+    assert!(is_sensitive_path(
+        Path::new("deep/folder/.docker/config.json"),
+        root
+    ));
     assert!(is_sensitive_path(Path::new(".git-credentials"), root));
     assert!(is_sensitive_path(Path::new("nested/.npmrc"), root));
     assert!(is_sensitive_path(Path::new("nested/.pypirc"), root));
@@ -642,7 +734,16 @@ fn test_sensitive_path_helper_unit_tests() {
 
     // Also verify when full path is prefixed with a repository root
     let repo_root = Path::new("/tmp/test_workspace/project");
-    assert!(is_sensitive_path(Path::new("/tmp/test_workspace/project/.ssh/id_rsa"), repo_root));
-    assert!(is_sensitive_path(Path::new("/tmp/test_workspace/project/secrets/.env"), repo_root));
-    assert!(!is_sensitive_path(Path::new("/tmp/test_workspace/project/src/index.ts"), repo_root));
+    assert!(is_sensitive_path(
+        Path::new("/tmp/test_workspace/project/.ssh/id_rsa"),
+        repo_root
+    ));
+    assert!(is_sensitive_path(
+        Path::new("/tmp/test_workspace/project/secrets/.env"),
+        repo_root
+    ));
+    assert!(!is_sensitive_path(
+        Path::new("/tmp/test_workspace/project/src/index.ts"),
+        repo_root
+    ));
 }

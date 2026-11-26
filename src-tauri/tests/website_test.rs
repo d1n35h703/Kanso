@@ -19,7 +19,10 @@ fn test_url_validation_and_normalization() {
     assert_eq!(norm_http, "http://archlinux.org/");
 
     // Invalid URLs
-    assert!(validate_and_normalize_url("").is_err(), "Empty URL must fail");
+    assert!(
+        validate_and_normalize_url("").is_err(),
+        "Empty URL must fail"
+    );
     assert!(
         validate_and_normalize_url("javascript:alert(1)").is_err(),
         "Javascript protocol must be rejected"
@@ -64,7 +67,11 @@ fn test_website_crud_lifecycle_and_tombstones() {
         category_id: Some(custom_cat.id.clone()),
         is_favorite: Some(true),
         notes: Some("Excellent reference for lifetimes and concurrency".to_string()),
-        tags: Some(vec!["rust".to_string(), "docs".to_string(), "systems".to_string()]),
+        tags: Some(vec![
+            "rust".to_string(),
+            "docs".to_string(),
+            "systems".to_string(),
+        ]),
     };
 
     let site = create_website(db.connection_mut(), input).expect("Failed to create website");
@@ -85,7 +92,10 @@ fn test_website_crud_lifecycle_and_tombstones() {
         tags: None,
     };
     let dup_res = create_website(db.connection_mut(), dup_input);
-    assert!(dup_res.is_err(), "Duplicate normalized URL must be rejected");
+    assert!(
+        dup_res.is_err(),
+        "Duplicate normalized URL must be rejected"
+    );
 
     // 5. Query website by ID
     let fetched = get_website(db.connection(), &site.id)
@@ -106,10 +116,14 @@ fn test_website_crud_lifecycle_and_tombstones() {
         notes: Some("Updated note about async Rust".to_string()),
         tags: Some(vec!["rust".to_string(), "programming".to_string()]),
     };
-    let updated = update_website(db.connection_mut(), update_input).expect("Failed to update website");
+    let updated =
+        update_website(db.connection_mut(), update_input).expect("Failed to update website");
     assert_eq!(updated.title, "The Rust Book (2nd Edition)");
     assert_eq!(updated.tags, vec!["programming", "rust"]);
-    assert_eq!(updated.notes, Some("Updated note about async Rust".to_string()));
+    assert_eq!(
+        updated.notes,
+        Some("Updated note about async Rust".to_string())
+    );
 
     // 7. Filter and search
     // By query
@@ -187,7 +201,11 @@ fn test_website_persistence_across_restarts() {
             category_id: Some(custom_cat.id.clone()),
             is_favorite: Some(true),
             notes: Some("Essential source for upstream Linux".to_string()),
-            tags: Some(vec!["linux".to_string(), "kernel".to_string(), "os".to_string()]),
+            tags: Some(vec![
+                "linux".to_string(),
+                "kernel".to_string(),
+                "os".to_string(),
+            ]),
         };
 
         let site = create_website(db.connection_mut(), input).expect("Failed to create website");

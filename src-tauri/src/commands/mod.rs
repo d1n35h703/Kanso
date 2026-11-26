@@ -1,8 +1,10 @@
 pub mod ai;
+pub mod backup;
 pub mod database;
 pub mod ideas;
 pub mod media;
 pub mod projects;
 pub mod repositories;
+pub mod sync;
 pub mod system;
 pub mod websites;

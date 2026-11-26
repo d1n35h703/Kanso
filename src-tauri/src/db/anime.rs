@@ -4,7 +4,13 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-pub const VALID_ANIME_STATUSES: &[&str] = &["Plan to Watch", "Watching", "Completed", "Dropped", "On Hold"];
+pub const VALID_ANIME_STATUSES: &[&str] = &[
+    "Plan to Watch",
+    "Watching",
+    "Completed",
+    "Dropped",
+    "On Hold",
+];
 pub const VALID_ANIME_FORMATS: &[&str] = &["TV", "Movie", "OVA", "ONA", "Special"];
 pub const VALID_ANIME_SEASONS: &[&str] = &["Winter", "Spring", "Summer", "Fall"];
 
@@ -103,7 +109,11 @@ fn get_anime_tags(conn: &Connection, anime_id: &str) -> Result<Vec<String>, AppE
     Ok(tags)
 }
 
-fn sync_anime_tags(tx: &Connection, anime_id: &str, tags: &[String]) -> Result<Vec<String>, AppError> {
+fn sync_anime_tags(
+    tx: &Connection,
+    anime_id: &str,
+    tags: &[String],
+) -> Result<Vec<String>, AppError> {
     tx.execute("DELETE FROM anime_tags WHERE anime_id = ?1", [anime_id])?;
 
     let mut resolved_tags = Vec::new();
@@ -116,7 +126,11 @@ fn sync_anime_tags(tx: &Connection, anime_id: &str, tags: &[String]) -> Result<V
         }
 
         let tag_id: Option<String> = tx
-            .query_row("SELECT id FROM tags WHERE lower(name) = ?1", [&clean], |row| row.get(0))
+            .query_row(
+                "SELECT id FROM tags WHERE lower(name) = ?1",
+                [&clean],
+                |row| row.get(0),
+            )
             .optional()?;
 
         let tag_id = match tag_id {
@@ -239,10 +253,15 @@ pub fn get_anime(conn: &Connection, id: &str) -> Result<Option<AnimeRecord>, App
     }
 }
 
-pub fn create_anime(conn: &mut Connection, input: CreateAnimeInput) -> Result<AnimeRecord, AppError> {
+pub fn create_anime_in_tx(
+    conn: &Connection,
+    input: CreateAnimeInput,
+) -> Result<AnimeRecord, AppError> {
     let title = input.title.trim();
     if title.is_empty() {
-        return Err(AppError::Validation("Anime title cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Anime title cannot be empty".to_string(),
+        ));
     }
 
     let status = input.status.as_deref().unwrap_or("Plan to Watch");
@@ -272,12 +291,16 @@ pub fn create_anime(conn: &mut Connection, input: CreateAnimeInput) -> Result<An
 
     let watched = input.episodes_watched.unwrap_or(0);
     if watched < 0 {
-        return Err(AppError::Validation("Watched episodes cannot be negative".to_string()));
+        return Err(AppError::Validation(
+            "Watched episodes cannot be negative".to_string(),
+        ));
     }
 
     if let Some(total) = input.episodes_total {
         if total < 1 {
-            return Err(AppError::Validation("Total episodes must be at least 1 when specified".to_string()));
+            return Err(AppError::Validation(
+                "Total episodes must be at least 1 when specified".to_string(),
+            ));
         }
         if watched > total {
             return Err(AppError::Validation(format!(
@@ -289,17 +312,21 @@ pub fn create_anime(conn: &mut Connection, input: CreateAnimeInput) -> Result<An
 
     if let Some(r) = input.rating {
         if !(1..=10).contains(&r) {
-            return Err(AppError::Validation("Rating must be between 1 and 10".to_string()));
+            return Err(AppError::Validation(
+                "Rating must be between 1 and 10".to_string(),
+            ));
         }
     }
 
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
-    let is_fav = if input.is_favorite.unwrap_or(false) { 1 } else { 0 };
+    let is_fav = if input.is_favorite.unwrap_or(false) {
+        1
+    } else {
+        0
+    };
 
-    let tx = conn.transaction()?;
-
-    tx.execute(
+    conn.execute(
         "INSERT INTO anime (
             id, title, romaji_title, english_title, native_title,
             remote_artwork_url, local_artwork_path, artwork_provider,
@@ -331,20 +358,46 @@ pub fn create_anime(conn: &mut Connection, input: CreateAnimeInput) -> Result<An
     )?;
 
     if let Some(ref tags) = input.tags {
-        sync_anime_tags(&tx, &id, tags)?;
+        sync_anime_tags(conn, &id, tags)?;
     }
 
-    tx.commit()?;
-    get_anime(conn, &id)?.ok_or_else(|| AppError::System("Failed to load created anime".to_string()))
+    let record = get_anime(conn, &id)?
+        .ok_or_else(|| AppError::System("Failed to load created anime".to_string()))?;
+    let payload = serde_json::to_value(&record)
+        .map_err(|e| AppError::System(format!("Anime serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        conn,
+        "anime",
+        &record.id,
+        crate::db::sync_outbox::OutboxOperation::Create,
+        &payload,
+    )?;
+
+    Ok(record)
 }
 
-pub fn update_anime(conn: &mut Connection, input: UpdateAnimeInput) -> Result<AnimeRecord, AppError> {
+pub fn create_anime(
+    conn: &mut Connection,
+    input: CreateAnimeInput,
+) -> Result<AnimeRecord, AppError> {
+    let tx = conn.transaction()?;
+    let record = create_anime_in_tx(&tx, input)?;
+    tx.commit()?;
+    Ok(record)
+}
+
+pub fn update_anime(
+    conn: &mut Connection,
+    input: UpdateAnimeInput,
+) -> Result<AnimeRecord, AppError> {
     let existing = get_anime(conn, &input.id)?
         .ok_or_else(|| AppError::NotFound(format!("Anime {} not found", input.id)))?;
 
     let title = input.title.as_deref().unwrap_or(&existing.title).trim();
     if title.is_empty() {
-        return Err(AppError::Validation("Anime title cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Anime title cannot be empty".to_string(),
+        ));
     }
 
     let status = input.status.as_deref().unwrap_or(&existing.status);
@@ -375,13 +428,21 @@ pub fn update_anime(conn: &mut Connection, input: UpdateAnimeInput) -> Result<An
 
     let watched = input.episodes_watched.unwrap_or(existing.episodes_watched);
     if watched < 0 {
-        return Err(AppError::Validation("Watched episodes cannot be negative".to_string()));
+        return Err(AppError::Validation(
+            "Watched episodes cannot be negative".to_string(),
+        ));
     }
 
-    let total = if input.episodes_total.is_some() { input.episodes_total } else { existing.episodes_total };
+    let total = if input.episodes_total.is_some() {
+        input.episodes_total
+    } else {
+        existing.episodes_total
+    };
     if let Some(tot) = total {
         if tot < 1 {
-            return Err(AppError::Validation("Total episodes must be at least 1 when specified".to_string()));
+            return Err(AppError::Validation(
+                "Total episodes must be at least 1 when specified".to_string(),
+            ));
         }
         if watched > tot {
             return Err(AppError::Validation(format!(
@@ -394,11 +455,17 @@ pub fn update_anime(conn: &mut Connection, input: UpdateAnimeInput) -> Result<An
     let rating = input.rating.or(existing.rating);
     if let Some(r) = rating {
         if !(1..=10).contains(&r) {
-            return Err(AppError::Validation("Rating must be between 1 and 10".to_string()));
+            return Err(AppError::Validation(
+                "Rating must be between 1 and 10".to_string(),
+            ));
         }
     }
 
-    let is_fav = if input.is_favorite.unwrap_or(existing.is_favorite) { 1 } else { 0 };
+    let is_fav = if input.is_favorite.unwrap_or(existing.is_favorite) {
+        1
+    } else {
+        0
+    };
     let romaji = input.romaji_title.or(existing.romaji_title);
     let english = input.english_title.or(existing.english_title);
     let native = input.native_title.or(existing.native_title);
@@ -445,8 +512,20 @@ pub fn update_anime(conn: &mut Connection, input: UpdateAnimeInput) -> Result<An
         sync_anime_tags(&tx, &input.id, tags)?;
     }
 
+    let record = get_anime(&tx, &input.id)?
+        .ok_or_else(|| AppError::System("Failed to load updated anime".to_string()))?;
+    let payload = serde_json::to_value(&record)
+        .map_err(|e| AppError::System(format!("Anime serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        &tx,
+        "anime",
+        &record.id,
+        crate::db::sync_outbox::OutboxOperation::Update,
+        &payload,
+    )?;
+
     tx.commit()?;
-    get_anime(conn, &input.id)?.ok_or_else(|| AppError::System("Failed to load updated anime".to_string()))
+    Ok(record)
 }
 
 pub fn increment_anime_episode(conn: &mut Connection, id: &str) -> Result<AnimeRecord, AppError> {
@@ -486,16 +565,15 @@ pub fn increment_anime_episode(conn: &mut Connection, id: &str) -> Result<AnimeR
 }
 
 pub fn delete_anime(conn: &mut Connection, id: &str) -> Result<bool, AppError> {
+    let pre_snapshot = get_anime(conn, id)?;
     let tx = conn.transaction()?;
 
     let rows_affected = tx.execute("DELETE FROM anime WHERE id = ?1", [id])?;
     if rows_affected > 0 {
-        let tombstone_id = Uuid::new_v4().to_string();
-        let now = Utc::now().to_rfc3339();
-        tx.execute(
-            "INSERT INTO deletion_tombstones (id, entity_id, entity_type, deleted_at) VALUES (?1, ?2, 'anime', ?3)",
-            params![tombstone_id, id, now],
-        )?;
+        let pre_payload = pre_snapshot
+            .and_then(|a| serde_json::to_value(a).ok())
+            .unwrap_or(serde_json::json!({}));
+        crate::db::sync_outbox::record_delete_mutation_in_tx(&tx, "anime", id, &pre_payload)?;
     }
 
     tx.commit()?;

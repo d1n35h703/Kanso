@@ -100,7 +100,11 @@ fn get_book_tags(conn: &Connection, book_id: &str) -> Result<Vec<String>, AppErr
     Ok(tags)
 }
 
-fn sync_book_tags(tx: &Connection, book_id: &str, tags: &[String]) -> Result<Vec<String>, AppError> {
+fn sync_book_tags(
+    tx: &Connection,
+    book_id: &str,
+    tags: &[String],
+) -> Result<Vec<String>, AppError> {
     tx.execute("DELETE FROM book_tags WHERE book_id = ?1", [book_id])?;
 
     let mut resolved_tags = Vec::new();
@@ -113,7 +117,11 @@ fn sync_book_tags(tx: &Connection, book_id: &str, tags: &[String]) -> Result<Vec
         }
 
         let tag_id: Option<String> = tx
-            .query_row("SELECT id FROM tags WHERE lower(name) = ?1", [&clean], |row| row.get(0))
+            .query_row(
+                "SELECT id FROM tags WHERE lower(name) = ?1",
+                [&clean],
+                |row| row.get(0),
+            )
             .optional()?;
 
         let tag_id = match tag_id {
@@ -235,15 +243,22 @@ pub fn get_book(conn: &Connection, id: &str) -> Result<Option<BookRecord>, AppEr
     }
 }
 
-pub fn create_book(conn: &mut Connection, input: CreateBookInput) -> Result<BookRecord, AppError> {
+pub fn create_book_in_tx(
+    conn: &Connection,
+    input: CreateBookInput,
+) -> Result<BookRecord, AppError> {
     let title = input.title.trim();
     if title.is_empty() {
-        return Err(AppError::Validation("Book title cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Book title cannot be empty".to_string(),
+        ));
     }
 
     let authors = input.authors.trim();
     if authors.is_empty() {
-        return Err(AppError::Validation("Author(s) cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Author(s) cannot be empty".to_string(),
+        ));
     }
 
     let status = input.status.as_deref().unwrap_or("Want to Read");
@@ -256,12 +271,16 @@ pub fn create_book(conn: &mut Connection, input: CreateBookInput) -> Result<Book
 
     let current_page = input.current_page.unwrap_or(0);
     if current_page < 0 {
-        return Err(AppError::Validation("Current page cannot be negative".to_string()));
+        return Err(AppError::Validation(
+            "Current page cannot be negative".to_string(),
+        ));
     }
 
     if let Some(total) = input.page_count {
         if total < 1 {
-            return Err(AppError::Validation("Page count must be at least 1 when specified".to_string()));
+            return Err(AppError::Validation(
+                "Page count must be at least 1 when specified".to_string(),
+            ));
         }
         if current_page > total {
             return Err(AppError::Validation(format!(
@@ -273,17 +292,21 @@ pub fn create_book(conn: &mut Connection, input: CreateBookInput) -> Result<Book
 
     if let Some(r) = input.rating {
         if !(1..=10).contains(&r) {
-            return Err(AppError::Validation("Rating must be between 1 and 10".to_string()));
+            return Err(AppError::Validation(
+                "Rating must be between 1 and 10".to_string(),
+            ));
         }
     }
 
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
-    let is_fav = if input.is_favorite.unwrap_or(false) { 1 } else { 0 };
+    let is_fav = if input.is_favorite.unwrap_or(false) {
+        1
+    } else {
+        0
+    };
 
-    let tx = conn.transaction()?;
-
-    tx.execute(
+    conn.execute(
         "INSERT INTO books (
             id, title, subtitle, authors, publisher, publication_year,
             isbn10, isbn13, remote_artwork_url, local_artwork_path,
@@ -314,11 +337,29 @@ pub fn create_book(conn: &mut Connection, input: CreateBookInput) -> Result<Book
     )?;
 
     if let Some(ref tags) = input.tags {
-        sync_book_tags(&tx, &id, tags)?;
+        sync_book_tags(conn, &id, tags)?;
     }
 
+    let record = get_book(conn, &id)?
+        .ok_or_else(|| AppError::System("Failed to load created book".to_string()))?;
+    let payload = serde_json::to_value(&record)
+        .map_err(|e| AppError::System(format!("Book serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        conn,
+        "book",
+        &record.id,
+        crate::db::sync_outbox::OutboxOperation::Create,
+        &payload,
+    )?;
+
+    Ok(record)
+}
+
+pub fn create_book(conn: &mut Connection, input: CreateBookInput) -> Result<BookRecord, AppError> {
+    let tx = conn.transaction()?;
+    let record = create_book_in_tx(&tx, input)?;
     tx.commit()?;
-    get_book(conn, &id)?.ok_or_else(|| AppError::System("Failed to load created book".to_string()))
+    Ok(record)
 }
 
 pub fn update_book(conn: &mut Connection, input: UpdateBookInput) -> Result<BookRecord, AppError> {
@@ -327,12 +368,16 @@ pub fn update_book(conn: &mut Connection, input: UpdateBookInput) -> Result<Book
 
     let title = input.title.as_deref().unwrap_or(&existing.title).trim();
     if title.is_empty() {
-        return Err(AppError::Validation("Book title cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Book title cannot be empty".to_string(),
+        ));
     }
 
     let authors = input.authors.as_deref().unwrap_or(&existing.authors).trim();
     if authors.is_empty() {
-        return Err(AppError::Validation("Author(s) cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Author(s) cannot be empty".to_string(),
+        ));
     }
 
     let status = input.status.as_deref().unwrap_or(&existing.status);
@@ -345,13 +390,21 @@ pub fn update_book(conn: &mut Connection, input: UpdateBookInput) -> Result<Book
 
     let current_page = input.current_page.unwrap_or(existing.current_page);
     if current_page < 0 {
-        return Err(AppError::Validation("Current page cannot be negative".to_string()));
+        return Err(AppError::Validation(
+            "Current page cannot be negative".to_string(),
+        ));
     }
 
-    let page_count = if input.page_count.is_some() { input.page_count } else { existing.page_count };
+    let page_count = if input.page_count.is_some() {
+        input.page_count
+    } else {
+        existing.page_count
+    };
     if let Some(total) = page_count {
         if total < 1 {
-            return Err(AppError::Validation("Page count must be at least 1 when specified".to_string()));
+            return Err(AppError::Validation(
+                "Page count must be at least 1 when specified".to_string(),
+            ));
         }
         if current_page > total {
             return Err(AppError::Validation(format!(
@@ -364,11 +417,17 @@ pub fn update_book(conn: &mut Connection, input: UpdateBookInput) -> Result<Book
     let rating = input.rating.or(existing.rating);
     if let Some(r) = rating {
         if !(1..=10).contains(&r) {
-            return Err(AppError::Validation("Rating must be between 1 and 10".to_string()));
+            return Err(AppError::Validation(
+                "Rating must be between 1 and 10".to_string(),
+            ));
         }
     }
 
-    let is_fav = if input.is_favorite.unwrap_or(existing.is_favorite) { 1 } else { 0 };
+    let is_fav = if input.is_favorite.unwrap_or(existing.is_favorite) {
+        1
+    } else {
+        0
+    };
     let subtitle = input.subtitle.or(existing.subtitle);
     let publisher = input.publisher.or(existing.publisher);
     let publication_year = input.publication_year.or(existing.publication_year);
@@ -416,21 +475,32 @@ pub fn update_book(conn: &mut Connection, input: UpdateBookInput) -> Result<Book
         sync_book_tags(&tx, &input.id, tags)?;
     }
 
+    let record = get_book(&tx, &input.id)?
+        .ok_or_else(|| AppError::System("Failed to load updated book".to_string()))?;
+    let payload = serde_json::to_value(&record)
+        .map_err(|e| AppError::System(format!("Book serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        &tx,
+        "book",
+        &record.id,
+        crate::db::sync_outbox::OutboxOperation::Update,
+        &payload,
+    )?;
+
     tx.commit()?;
-    get_book(conn, &input.id)?.ok_or_else(|| AppError::System("Failed to load updated book".to_string()))
+    Ok(record)
 }
 
 pub fn delete_book(conn: &mut Connection, id: &str) -> Result<bool, AppError> {
+    let pre_snapshot = get_book(conn, id)?;
     let tx = conn.transaction()?;
 
     let rows_affected = tx.execute("DELETE FROM books WHERE id = ?1", [id])?;
     if rows_affected > 0 {
-        let tombstone_id = Uuid::new_v4().to_string();
-        let now = Utc::now().to_rfc3339();
-        tx.execute(
-            "INSERT INTO deletion_tombstones (id, entity_id, entity_type, deleted_at) VALUES (?1, ?2, 'book', ?3)",
-            params![tombstone_id, id, now],
-        )?;
+        let pre_payload = pre_snapshot
+            .and_then(|b| serde_json::to_value(b).ok())
+            .unwrap_or(serde_json::json!({}));
+        crate::db::sync_outbox::record_delete_mutation_in_tx(&tx, "book", id, &pre_payload)?;
     }
 
     tx.commit()?;

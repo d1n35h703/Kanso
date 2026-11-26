@@ -56,7 +56,11 @@ fn test_media_games_lifecycle_and_constraints() {
         rating: Some(10),
         is_favorite: Some(true),
         platform_ids: Some(vec!["plat_pc".to_string(), "plat_ps5".to_string()]),
-        tags: Some(vec!["rpg".to_string(), "souls".to_string(), "open-world".to_string()]),
+        tags: Some(vec![
+            "rpg".to_string(),
+            "souls".to_string(),
+            "open-world".to_string(),
+        ]),
         notes: Some("Defeated Malenia after 40 attempts".to_string()),
         ..Default::default()
     };
@@ -142,7 +146,10 @@ fn test_media_movies_lifecycle_and_top_ten_uniqueness() {
         ..Default::default()
     };
     let dup_res = create_movie(db.connection_mut(), dup_rank_input);
-    assert!(dup_res.is_err(), "Duplicate rank in same category must be rejected");
+    assert!(
+        dup_res.is_err(),
+        "Duplicate rank in same category must be rejected"
+    );
 
     // But rank #2 in 'scifi' succeeds
     let m2_input = CreateMovieInput {
@@ -190,8 +197,14 @@ fn test_media_series_progress_triggers_source_of_truth() {
     assert_eq!(series.watched_episodes, 0);
 
     // Add Season 1 with 9 episodes
-    let season1 = add_series_season(db.connection_mut(), &series.id, 1, Some("Season 1".to_string()), 9)
-        .expect("Failed to add season 1");
+    let season1 = add_series_season(
+        db.connection_mut(),
+        &series.id,
+        1,
+        Some("Season 1".to_string()),
+        9,
+    )
+    .expect("Failed to add season 1");
     assert_eq!(season1.episodes.len(), 9);
 
     // Verify series totals automatically updated by triggers
@@ -201,7 +214,8 @@ fn test_media_series_progress_triggers_source_of_truth() {
 
     // Toggle Episode 1 watched
     let ep1 = &season1.episodes[0];
-    let watched_ep = toggle_episode_watched(db.connection_mut(), &ep1.id, true).expect("Toggle failed");
+    let watched_ep =
+        toggle_episode_watched(db.connection_mut(), &ep1.id, true).expect("Toggle failed");
     assert!(watched_ep.is_watched);
 
     // Verify watched counter updated without silent divergence
@@ -234,7 +248,8 @@ fn test_media_anime_progress_and_quick_increment() {
         status: Some("Watching".to_string()),
         ..Default::default()
     };
-    let ongoing = create_anime(db.connection_mut(), ongoing_input).expect("Ongoing anime must succeed");
+    let ongoing =
+        create_anime(db.connection_mut(), ongoing_input).expect("Ongoing anime must succeed");
     assert_eq!(ongoing.episodes_total, None);
     assert_eq!(ongoing.episodes_watched, 1080);
 
@@ -266,7 +281,8 @@ fn test_media_anime_progress_and_quick_increment() {
     .expect("Frieren creation failed");
 
     // Quick increment from 27 to 28 -> should automatically transition to "Completed"
-    let completed = increment_anime_episode(db.connection_mut(), &frieren.id).expect("Increment failed");
+    let completed =
+        increment_anime_episode(db.connection_mut(), &frieren.id).expect("Increment failed");
     assert_eq!(completed.episodes_watched, 28);
     assert_eq!(completed.status, "Completed");
 }
@@ -285,7 +301,8 @@ fn test_media_books_progress_and_page_bounds() {
         status: Some("Reading".to_string()),
         ..Default::default()
     };
-    let unpaginated = create_book(db.connection_mut(), unknown_pages).expect("Unpaginated book must succeed");
+    let unpaginated =
+        create_book(db.connection_mut(), unknown_pages).expect("Unpaginated book must succeed");
     assert_eq!(unpaginated.page_count, None);
     assert_eq!(unpaginated.current_page, 50);
 
@@ -380,7 +397,11 @@ fn test_collections_polymorphic_referential_integrity() {
     // 4. Cascading cleanup when domain entity is deleted
     delete_game(db.connection_mut(), &game.id).expect("Delete game failed");
     let items_after_del = list_collection_items(db.connection(), &col.id).unwrap();
-    assert_eq!(items_after_del.len(), 1, "Deleted game must automatically be removed from collection");
+    assert_eq!(
+        items_after_del.len(),
+        1,
+        "Deleted game must automatically be removed from collection"
+    );
     assert_eq!(items_after_del[0].entity_id, movie.id);
 }
 

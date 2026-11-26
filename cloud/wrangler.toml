@@ -1,0 +1,10 @@
+name = "personal-hub-api"
+main = "src/index.ts"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "personal-hub-db"
+database_id = "775c2c2b-f60c-4915-b43f-dd7c13e1367a"
+migrations_dir = "migrations"

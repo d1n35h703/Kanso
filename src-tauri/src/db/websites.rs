@@ -101,7 +101,10 @@ pub fn validate_and_normalize_url(raw: &str) -> Result<(String, String), AppErro
     Ok((trimmed.to_string(), normalized_str))
 }
 
-pub fn create_website(conn: &mut Connection, input: CreateWebsiteInput) -> Result<Website, AppError> {
+pub fn create_website_in_tx(
+    conn: &Connection,
+    input: CreateWebsiteInput,
+) -> Result<Website, AppError> {
     let title = input.title.trim();
     if title.is_empty() {
         return Err(AppError::Validation("Title cannot be empty".to_string()));
@@ -127,11 +130,13 @@ pub fn create_website(conn: &mut Connection, input: CreateWebsiteInput) -> Resul
 
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
-    let is_fav = if input.is_favorite.unwrap_or(false) { 1 } else { 0 };
+    let is_fav = if input.is_favorite.unwrap_or(false) {
+        1
+    } else {
+        0
+    };
 
-    let tx = conn.transaction()?;
-
-    tx.execute(
+    conn.execute(
         r#"INSERT INTO websites (
             id, raw_url, normalized_url, title, description, favicon_url, category_id,
             is_favorite, is_archived, notes, created_at, updated_at
@@ -162,18 +167,18 @@ pub fn create_website(conn: &mut Connection, input: CreateWebsiteInput) -> Resul
             }
 
             let tag_id = Uuid::new_v4().to_string();
-            tx.execute(
+            conn.execute(
                 "INSERT OR IGNORE INTO tags (id, name, created_at) VALUES (?1, ?2, ?3)",
                 params![&tag_id, &clean_name, &now],
             )?;
 
-            let actual_tag_id: String = tx.query_row(
+            let actual_tag_id: String = conn.query_row(
                 "SELECT id FROM tags WHERE name = ?1",
                 [&clean_name],
                 |row| row.get(0),
             )?;
 
-            tx.execute(
+            conn.execute(
                 "INSERT OR IGNORE INTO website_tags (website_id, tag_id) VALUES (?1, ?2)",
                 params![&id, &actual_tag_id],
             )?;
@@ -182,8 +187,6 @@ pub fn create_website(conn: &mut Connection, input: CreateWebsiteInput) -> Resul
         }
     }
     resolved_tags.sort();
-
-    tx.commit()?;
 
     // Fetch category name
     let category_name: Option<String> = if let Some(cat_id) = &input.category_id {
@@ -197,7 +200,7 @@ pub fn create_website(conn: &mut Connection, input: CreateWebsiteInput) -> Resul
         None
     };
 
-    Ok(Website {
+    let website = Website {
         id,
         raw_url,
         normalized_url,
@@ -212,10 +215,35 @@ pub fn create_website(conn: &mut Connection, input: CreateWebsiteInput) -> Resul
         tags: resolved_tags,
         created_at: now.clone(),
         updated_at: now,
-    })
+    };
+
+    let payload = serde_json::to_value(&website)
+        .map_err(|e| AppError::System(format!("Website serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        conn,
+        "website",
+        &website.id,
+        crate::db::sync_outbox::OutboxOperation::Create,
+        &payload,
+    )?;
+
+    Ok(website)
 }
 
-pub fn update_website(conn: &mut Connection, input: UpdateWebsiteInput) -> Result<Website, AppError> {
+pub fn create_website(
+    conn: &mut Connection,
+    input: CreateWebsiteInput,
+) -> Result<Website, AppError> {
+    let tx = conn.transaction()?;
+    let website = create_website_in_tx(&tx, input)?;
+    tx.commit()?;
+    Ok(website)
+}
+
+pub fn update_website(
+    conn: &mut Connection,
+    input: UpdateWebsiteInput,
+) -> Result<Website, AppError> {
     let existing = get_website(conn, &input.id)?
         .ok_or_else(|| AppError::NotFound(format!("Website not found: {}", input.id)))?;
 
@@ -285,7 +313,10 @@ pub fn update_website(conn: &mut Connection, input: UpdateWebsiteInput) -> Resul
     // Update tags if provided
     let mut resolved_tags = existing.tags;
     if let Some(new_tags) = input.tags {
-        tx.execute("DELETE FROM website_tags WHERE website_id = ?1", [&input.id])?;
+        tx.execute(
+            "DELETE FROM website_tags WHERE website_id = ?1",
+            [&input.id],
+        )?;
         resolved_tags.clear();
 
         for tag_name in new_tags {
@@ -316,10 +347,8 @@ pub fn update_website(conn: &mut Connection, input: UpdateWebsiteInput) -> Resul
     }
     resolved_tags.sort();
 
-    tx.commit()?;
-
     let category_name: Option<String> = if let Some(cat_id) = &category_id {
-        conn.query_row(
+        tx.query_row(
             "SELECT name FROM website_categories WHERE id = ?1",
             [cat_id],
             |row| row.get(0),
@@ -329,7 +358,7 @@ pub fn update_website(conn: &mut Connection, input: UpdateWebsiteInput) -> Resul
         None
     };
 
-    Ok(Website {
+    let website = Website {
         id: input.id,
         raw_url,
         normalized_url,
@@ -344,21 +373,33 @@ pub fn update_website(conn: &mut Connection, input: UpdateWebsiteInput) -> Resul
         tags: resolved_tags,
         created_at: existing.created_at,
         updated_at: now,
-    })
+    };
+
+    let payload = serde_json::to_value(&website)
+        .map_err(|e| AppError::System(format!("Website serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        &tx,
+        "website",
+        &website.id,
+        crate::db::sync_outbox::OutboxOperation::Update,
+        &payload,
+    )?;
+
+    tx.commit()?;
+
+    Ok(website)
 }
 
 pub fn delete_website(conn: &mut Connection, id: &str) -> Result<bool, AppError> {
+    let pre_snapshot = get_website(conn, id)?;
     let tx = conn.transaction()?;
 
     let rows_affected = tx.execute("DELETE FROM websites WHERE id = ?1", [id])?;
     if rows_affected > 0 {
-        // Record deletion tombstone for future sync propagation
-        let tombstone_id = Uuid::new_v4().to_string();
-        let now = Utc::now().to_rfc3339();
-        tx.execute(
-            "INSERT INTO deletion_tombstones (id, entity_id, entity_type, deleted_at) VALUES (?1, ?2, 'website', ?3)",
-            params![&tombstone_id, id, &now],
-        )?;
+        let pre_payload = pre_snapshot
+            .and_then(|w| serde_json::to_value(w).ok())
+            .unwrap_or(serde_json::json!({}));
+        crate::db::sync_outbox::record_delete_mutation_in_tx(&tx, "website", id, &pre_payload)?;
     }
 
     tx.commit()?;
@@ -585,10 +626,16 @@ pub fn list_categories(conn: &Connection) -> Result<Vec<WebsiteCategory>, AppErr
     Ok(list)
 }
 
-pub fn create_category(conn: &mut Connection, name: &str, icon: Option<&str>) -> Result<WebsiteCategory, AppError> {
+pub fn create_category(
+    conn: &mut Connection,
+    name: &str,
+    icon: Option<&str>,
+) -> Result<WebsiteCategory, AppError> {
     let clean_name = name.trim();
     if clean_name.is_empty() {
-        return Err(AppError::Validation("Category name cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Category name cannot be empty".to_string(),
+        ));
     }
 
     let id = format!("cat_{}", Uuid::new_v4().simple());

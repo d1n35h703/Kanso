@@ -21,8 +21,7 @@ pub fn run() {
                 .app_data_dir()
                 .expect("Failed to resolve app data directory");
 
-            std::fs::create_dir_all(&app_data_dir)
-                .expect("Failed to create app data directory");
+            std::fs::create_dir_all(&app_data_dir).expect("Failed to create app data directory");
 
             let db_path = db::resolve_database_path(&app_data_dir);
             println!(
@@ -33,10 +32,14 @@ pub fn run() {
             let db_manager = DbManager::new(&db_path)
                 .expect("Failed to initialize SQLite database and run migrations");
 
+            let ollama = services::ai::OllamaService::default();
+            let ai_router = services::ai::AiRouter::new(ollama.clone());
+
             app.manage(AppState {
                 db: Mutex::new(db_manager),
                 db_path,
-                ollama: services::ai::OllamaService::default(),
+                ollama,
+                ai_router,
             });
 
             println!("[Tauri Setup] Phase 1 Desktop Foundation initialization complete");
@@ -100,6 +103,10 @@ pub fn run() {
             commands::media::update_book_cmd,
             commands::media::delete_book_cmd,
             commands::media::search_book_metadata_cmd,
+            commands::media::search_movie_metadata_cmd,
+            commands::media::search_series_metadata_cmd,
+            commands::media::search_game_metadata_cmd,
+            commands::media::download_and_cache_artwork_cmd,
             commands::projects::list_projects_cmd,
             commands::projects::get_project_cmd,
             commands::projects::create_project_cmd,
@@ -142,6 +149,11 @@ pub fn run() {
             commands::ai::check_ollama_status_cmd,
             commands::ai::generate_project_proposals_cmd,
             commands::ai::test_ai_inference_cmd,
+            commands::ai::get_ai_platform_status_cmd,
+            commands::ai::classify_text_sensitivity_cmd,
+            commands::ai::execute_routed_prompt_cmd,
+            commands::ai::generate_ai_action_proposal_cmd,
+            commands::ai::confirm_ai_action_proposal_cmd,
             commands::ideas::create_idea_cmd,
             commands::ideas::get_idea_cmd,
             commands::ideas::list_ideas_cmd,
@@ -153,6 +165,22 @@ pub fn run() {
             commands::ideas::review_idea_analysis_cmd,
             commands::ideas::compare_projects_cmd,
             commands::ideas::compare_project_against_all_cmd,
+            commands::sync::sync_now,
+            commands::sync::get_sync_status,
+            commands::sync::list_sync_inbox,
+            commands::sync::update_sync_inbox_item,
+            commands::sync::convert_capture_to_entity,
+            commands::sync::sync_entities_now,
+            commands::sync::list_sync_conflicts,
+            commands::sync::resolve_sync_conflict,
+            commands::sync::list_sync_outbox,
+            commands::backup::create_database_backup_cmd,
+            commands::backup::restore_database_from_backup_cmd,
+            commands::backup::export_full_library_json_cmd,
+            commands::backup::import_full_library_json_cmd,
+            commands::backup::export_library_csv_cmd,
+            commands::backup::import_library_csv_cmd,
+            commands::backup::run_database_integrity_check_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

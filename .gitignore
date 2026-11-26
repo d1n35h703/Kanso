@@ -32,6 +32,12 @@ data/
 *.key
 *.cert
 *.pfx
+**/.dev.vars
+cloud/.dev.vars
+**/.wrangler/
+cloud/.wrangler/
+*.bak
+*.backup
 
 # IDE & Editors
 .vscode/*
@@ -50,6 +56,8 @@ Thumbs.db
 coverage/
 playwright-report/
 test-results/
+__pycache__/
+*.pyc
 
 # Linux Packages & Release Artifacts
 *.deb

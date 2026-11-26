@@ -3,7 +3,6 @@ import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { AppShell } from "./components/layout/AppShell";
 import { Dashboard } from "./pages/Dashboard";
-import { ModuleShell } from "./pages/ModuleShell";
 import { WebsitesPage } from "./pages/WebsitesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { GamesPage } from "./pages/GamesPage";
@@ -12,10 +11,8 @@ import { SeriesPage } from "./pages/SeriesPage";
 import { AnimePage } from "./pages/AnimePage";
 import { BooksPage } from "./pages/BooksPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
-import {
-  Bot,
-  Inbox,
-} from "lucide-react";
+import { InboxPage } from "./pages/InboxPage";
+import { AiPage } from "./pages/AiPage";
 
 interface AppInfo {
   name: string;
@@ -149,37 +146,11 @@ export default function App() {
           />
           <Route
             path="/ai"
-            element={
-              <ModuleShell
-                title="AI Assistant Workspace"
-                description="Hybrid assistant utilizing local Ollama and zero-cost cloud LLMs with strict privacy gates."
-                phaseScheduled="Scheduled for Phase 8"
-                icon={Bot}
-                features={[
-                  "Intelligent routing between local Ollama and approved free cloud models",
-                  "Strict ₹0/month budget enforcement with queue-on-quota behaviour",
-                  "Privacy gate: explicit interactive consent required for private data",
-                  "Human-in-the-loop: AI produces structured proposals requiring confirmation",
-                ]}
-              />
-            }
+            element={<AiPage isTauriEnv={isTauriEnv} />}
           />
           <Route
             path="/inbox"
-            element={
-              <ModuleShell
-                title="Inbox & Remote Capture Review"
-                description="Review and approve captures arriving from the durable Telegram webhook while offline."
-                phaseScheduled="Scheduled for Phase 7"
-                icon={Inbox}
-                features={[
-                  "Durable cloud inbox surviving desktop shutdown periods",
-                  "Strict numeric Telegram user ID allowlist verification",
-                  "Review before library insertion: approve, edit, or reject",
-                  "Two-way synchronization with conflict preservation",
-                ]}
-              />
-            }
+            element={<InboxPage isTauriEnv={isTauriEnv} />}
           />
           <Route
             path="/settings"

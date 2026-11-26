@@ -56,7 +56,14 @@ impl GitHubService {
             .map_err(|e| AppError::System(format!("Failed to build HTTP client: {}", e)))
     }
 
+    #[allow(dead_code)]
     fn build_headers() -> Result<HeaderMap, AppError> {
+        Self::build_headers_with_optional_token(None)
+    }
+
+    fn build_headers_with_optional_token(
+        override_token: Option<&str>,
+    ) -> Result<HeaderMap, AppError> {
         let mut headers = HeaderMap::new();
         headers.insert(
             USER_AGENT,
@@ -67,7 +74,12 @@ impl GitHubService {
             HeaderValue::from_static("application/vnd.github.v3+json"),
         );
 
-        if let Ok(Some(pat)) = CredentialStore::get_secret(KEY_GITHUB_PAT) {
+        let token_opt = match override_token {
+            Some(t) => Some(t.to_string()),
+            None => CredentialStore::get_secret(KEY_GITHUB_PAT).ok().flatten(),
+        };
+
+        if let Some(pat) = token_opt {
             let token = pat.trim();
             if !token.is_empty() {
                 if let Ok(mut val) = HeaderValue::from_str(&format!("Bearer {}", token)) {
@@ -112,17 +124,58 @@ impl GitHubService {
         repo: &str,
         linked_projects: &[String],
     ) -> Result<RepoScanOutput, AppError> {
+        Self::scan_github_repository_with_options(
+            "https://api.github.com",
+            None,
+            repository_id,
+            owner,
+            repo,
+            linked_projects,
+        )
+        .await
+    }
+
+    pub async fn scan_github_repository_with_base_url(
+        base_url: &str,
+        repository_id: &str,
+        owner: &str,
+        repo: &str,
+        linked_projects: &[String],
+    ) -> Result<RepoScanOutput, AppError> {
+        Self::scan_github_repository_with_options(
+            base_url,
+            None,
+            repository_id,
+            owner,
+            repo,
+            linked_projects,
+        )
+        .await
+    }
+
+    pub async fn scan_github_repository_with_options(
+        base_url: &str,
+        override_token: Option<&str>,
+        repository_id: &str,
+        owner: &str,
+        repo: &str,
+        linked_projects: &[String],
+    ) -> Result<RepoScanOutput, AppError> {
         let client = Self::build_client()?;
-        let headers = Self::build_headers()?;
+        let headers = Self::build_headers_with_optional_token(override_token)?;
+
+        let clean_base = base_url.trim_end_matches('/');
 
         // 1. Fetch Repository Details
-        let repo_url = format!("https://api.github.com/repos/{}/{}", owner, repo);
+        let repo_url = format!("{}/repos/{}/{}", clean_base, owner, repo);
         let resp = client
             .get(&repo_url)
             .headers(headers.clone())
             .send()
             .await
-            .map_err(|e| AppError::System(format!("Network error fetching GitHub repository: {}", e)))?;
+            .map_err(|e| {
+                AppError::System(format!("Network error fetching GitHub repository: {}", e))
+            })?;
 
         Self::check_rate_limit(&resp)?;
 
@@ -142,23 +195,29 @@ impl GitHubService {
             )));
         }
 
-        let repo_data = resp
-            .json::<GitHubRepoResponse>()
-            .await
-            .map_err(|e| AppError::System(format!("Failed to parse GitHub repository response: {}", e)))?;
+        let repo_data = resp.json::<GitHubRepoResponse>().await.map_err(|e| {
+            AppError::System(format!("Failed to parse GitHub repository response: {}", e))
+        })?;
 
-        let default_branch = repo_data.default_branch.unwrap_or_else(|| "main".to_string());
+        let default_branch = repo_data
+            .default_branch
+            .unwrap_or_else(|| "main".to_string());
         let description = repo_data.description;
 
         // 2. Fetch Latest Commit
         let commit_url = format!(
-            "https://api.github.com/repos/{}/{}/commits/{}",
-            owner, repo, default_branch
+            "{}/repos/{}/{}/commits/{}",
+            clean_base, owner, repo, default_branch
         );
         let mut latest_commit_hash = None;
         let mut recent_commits = Vec::new();
 
-        if let Ok(c_resp) = client.get(&commit_url).headers(headers.clone()).send().await {
+        if let Ok(c_resp) = client
+            .get(&commit_url)
+            .headers(headers.clone())
+            .send()
+            .await
+        {
             if c_resp.status().is_success() {
                 if let Ok(c_data) = c_resp.json::<GitHubCommitResponse>().await {
                     latest_commit_hash = Some(c_data.sha.clone());
@@ -172,16 +231,27 @@ impl GitHubService {
                         author_name: author.name.unwrap_or_default(),
                         author_email: author.email.unwrap_or_default(),
                         date: author.date.unwrap_or_default(),
-                        message: c_data.commit.message.lines().next().unwrap_or("").to_string(),
+                        message: c_data
+                            .commit
+                            .message
+                            .lines()
+                            .next()
+                            .unwrap_or("")
+                            .to_string(),
                     });
                 }
             }
         }
 
         // 3. Fetch README
-        let readme_url = format!("https://api.github.com/repos/{}/{}/readme", owner, repo);
+        let readme_url = format!("{}/repos/{}/{}/readme", clean_base, owner, repo);
         let mut readme_summary = None;
-        if let Ok(rm_resp) = client.get(&readme_url).headers(headers.clone()).send().await {
+        if let Ok(rm_resp) = client
+            .get(&readme_url)
+            .headers(headers.clone())
+            .send()
+            .await
+        {
             if rm_resp.status().is_success() {
                 if let Ok(rm_data) = rm_resp.json::<GitHubReadmeResponse>().await {
                     if let Some(content_b64) = rm_data.content {
@@ -191,7 +261,9 @@ impl GitHubService {
                                 let lines: Vec<&str> = text
                                     .lines()
                                     .map(str::trim)
-                                    .filter(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with("!["))
+                                    .filter(|l| {
+                                        !l.is_empty() && !l.starts_with('#') && !l.starts_with("![")
+                                    })
                                     .take(3)
                                     .collect();
                                 if !lines.is_empty() {
@@ -273,7 +345,10 @@ impl GitHubService {
 
         // 6. Proposals
         let mut proposals = Vec::new();
-        let proposed_desc = description.clone().or_else(|| readme_summary.clone()).unwrap_or_default();
+        let proposed_desc = description
+            .clone()
+            .or_else(|| readme_summary.clone())
+            .unwrap_or_default();
         let tech_stack_str = detected_frameworks.join(", ");
 
         for pid in linked_projects {
@@ -285,7 +360,8 @@ impl GitHubService {
                     proposal_type: "tech_stack".into(),
                     current_value: None,
                     proposed_value: tech_stack_str.clone(),
-                    evidence_summary: "Derived from GitHub repository language and topic tags".into(),
+                    evidence_summary: "Derived from GitHub repository language and topic tags"
+                        .into(),
                 });
             }
 
@@ -297,7 +373,8 @@ impl GitHubService {
                     proposal_type: "description".into(),
                     current_value: None,
                     proposed_value: proposed_desc.clone(),
-                    evidence_summary: "Extracted from GitHub repository description / README".into(),
+                    evidence_summary: "Extracted from GitHub repository description / README"
+                        .into(),
                 });
             }
         }

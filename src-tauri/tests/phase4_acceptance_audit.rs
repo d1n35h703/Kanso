@@ -111,11 +111,15 @@ fn test_audit_1_v3_migration_fresh_and_upgrade_paths() {
 
     // 2. Initialize DbManager, which runs V3 migration on top of existing database
     {
-        let mut db_upgraded = DbManager::new(upgrade_path).expect("Upgrading existing database to V3 failed");
+        let mut db_upgraded =
+            DbManager::new(upgrade_path).expect("Upgrading existing database to V3 failed");
 
         // Verify existing V1/V2 records survived intact
         let existing_web = get_website(db_upgraded.connection(), "web-1").unwrap();
-        assert!(existing_web.is_some(), "Existing website record must survive V3 migration");
+        assert!(
+            existing_web.is_some(),
+            "Existing website record must survive V3 migration"
+        );
         let web_rec = existing_web.unwrap();
         assert_eq!(web_rec.title, "Example Audit");
         assert_eq!(web_rec.category_name, Some("Audit Category".to_string()));
@@ -143,7 +147,10 @@ fn test_audit_1_v3_migration_fresh_and_upgrade_paths() {
 
         // Verify platforms seeded
         let platforms = list_platforms(db_upgraded.connection()).unwrap();
-        assert!(platforms.len() >= 7, "Platforms dictionary must be populated upon upgrade");
+        assert!(
+            platforms.len() >= 7,
+            "Platforms dictionary must be populated upon upgrade"
+        );
 
         // Verify collections triggers work on upgraded database
         let col = create_collection(
@@ -154,7 +161,8 @@ fn test_audit_1_v3_migration_fresh_and_upgrade_paths() {
                 icon: None,
                 color: None,
             },
-        ).unwrap();
+        )
+        .unwrap();
         add_item_to_collection(db_upgraded.connection_mut(), &col.id, "website", "web-1").unwrap();
         let items = list_collection_items(db_upgraded.connection(), &col.id).unwrap();
         assert_eq!(items.len(), 1);
@@ -176,7 +184,8 @@ fn test_audit_2_top_ten_ranking_scope_and_uniqueness() {
             top_ten_rank: Some(1),
             ..Default::default()
         },
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(m1.top_ten_rank, Some(1));
 
     // 2. Movie Top 10 rank 1 in 'scifi' (different category -> allowed)
@@ -189,7 +198,8 @@ fn test_audit_2_top_ten_ranking_scope_and_uniqueness() {
             top_ten_rank: Some(1),
             ..Default::default()
         },
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(m2.top_ten_rank, Some(1));
 
     // 3. Duplicate rank 1 in 'global' -> MUST FAIL
@@ -203,7 +213,10 @@ fn test_audit_2_top_ten_ranking_scope_and_uniqueness() {
             ..Default::default()
         },
     );
-    assert!(dup_res.is_err(), "Duplicate Top 10 rank in the same category must be rejected by SQLite index");
+    assert!(
+        dup_res.is_err(),
+        "Duplicate Top 10 rank in the same category must be rejected by SQLite index"
+    );
 
     // 4. Multiple unranked movies (is_top_ten = 0, top_ten_rank IS NULL) -> allowed without collision
     let unranked1 = create_movie(
@@ -214,7 +227,8 @@ fn test_audit_2_top_ten_ranking_scope_and_uniqueness() {
             top_ten_rank: None,
             ..Default::default()
         },
-    ).unwrap();
+    )
+    .unwrap();
     let unranked2 = create_movie(
         db.connection_mut(),
         CreateMovieInput {
@@ -223,7 +237,8 @@ fn test_audit_2_top_ten_ranking_scope_and_uniqueness() {
             top_ten_rank: None,
             ..Default::default()
         },
-    ).unwrap();
+    )
+    .unwrap();
     assert!(unranked1.top_ten_rank.is_none());
     assert!(unranked2.top_ten_rank.is_none());
 }
@@ -241,12 +256,19 @@ fn test_audit_3_os_keyring_persistence_restart_and_no_plaintext() {
 
         // 3. Verify retrieval simulates app restart
         let retrieved_again = CredentialStore::get_secret(test_key).unwrap();
-        assert_eq!(retrieved_again, Some(test_secret.to_string()), "Secret must persist across simulated app restarts");
+        assert_eq!(
+            retrieved_again,
+            Some(test_secret.to_string()),
+            "Secret must persist across simulated app restarts"
+        );
 
         // 4. Cleanup test credential
         CredentialStore::delete_secret(test_key).unwrap();
         let after_delete = CredentialStore::get_secret(test_key).unwrap();
-        assert_eq!(after_delete, None, "Secret must be removed from keyring after deletion");
+        assert_eq!(
+            after_delete, None,
+            "Secret must be removed from keyring after deletion"
+        );
     }
 
     // 5. Verify SQLite database contains NO secrets or credentials tables
@@ -265,7 +287,10 @@ fn test_audit_3_os_keyring_persistence_restart_and_no_plaintext() {
 
     for t in &tables {
         assert!(
-            !t.contains("secret") && !t.contains("token") && !t.contains("credential") && !t.contains("keyring"),
+            !t.contains("secret")
+                && !t.contains("token")
+                && !t.contains("credential")
+                && !t.contains("keyring"),
             "Database must not contain tables named after secrets/credentials: found '{}'",
             t
         );
@@ -294,7 +319,8 @@ fn test_audit_4_media_full_workflows_and_triggers() {
             tags: Some(vec!["metroidvania".to_string(), "indie".to_string()]),
             ..Default::default()
         },
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(game.title, "Hollow Knight");
     assert_eq!(game.hours_played, 45.5);
 
@@ -308,7 +334,8 @@ fn test_audit_4_media_full_workflows_and_triggers() {
             status: Some("Completed".to_string()),
             ..Default::default()
         },
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(updated_game.hours_played, 52.0);
     assert_eq!(updated_game.status, "Completed");
 
@@ -324,32 +351,52 @@ fn test_audit_4_media_full_workflows_and_triggers() {
             total_seasons: Some(1),
             ..Default::default()
         },
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(series.total_episodes, 0);
     assert_eq!(series.watched_episodes, 0);
 
     // Add season 1 with 3 episodes
-    add_series_season(db.connection_mut(), &series.id, 1, Some("Season 1".to_string()), 3).unwrap();
+    add_series_season(
+        db.connection_mut(),
+        &series.id,
+        1,
+        Some("Season 1".to_string()),
+        3,
+    )
+    .unwrap();
     let s_after_add = get_series(db.connection(), &series.id).unwrap().unwrap();
-    assert_eq!(s_after_add.total_episodes, 3, "Trigger must sync total_episodes to 3");
+    assert_eq!(
+        s_after_add.total_episodes, 3,
+        "Trigger must sync total_episodes to 3"
+    );
     assert_eq!(s_after_add.watched_episodes, 0);
 
     // Toggle episode 1 to watched
     let ep1 = &s_after_add.seasons[0].episodes[0];
     toggle_episode_watched(db.connection_mut(), &ep1.id, true).unwrap();
     let s_after_watch1 = get_series(db.connection(), &series.id).unwrap().unwrap();
-    assert_eq!(s_after_watch1.watched_episodes, 1, "Trigger must increment watched_episodes to 1");
+    assert_eq!(
+        s_after_watch1.watched_episodes, 1,
+        "Trigger must increment watched_episodes to 1"
+    );
 
     // Toggle episode 2 to watched
     let ep2 = &s_after_add.seasons[0].episodes[1];
     toggle_episode_watched(db.connection_mut(), &ep2.id, true).unwrap();
     let s_after_watch2 = get_series(db.connection(), &series.id).unwrap().unwrap();
-    assert_eq!(s_after_watch2.watched_episodes, 2, "Trigger must increment watched_episodes to 2");
+    assert_eq!(
+        s_after_watch2.watched_episodes, 2,
+        "Trigger must increment watched_episodes to 2"
+    );
 
     // Unwatch episode 1
     toggle_episode_watched(db.connection_mut(), &ep1.id, false).unwrap();
     let s_after_unwatch = get_series(db.connection(), &series.id).unwrap().unwrap();
-    assert_eq!(s_after_unwatch.watched_episodes, 1, "Trigger must decrement watched_episodes to 1");
+    assert_eq!(
+        s_after_unwatch.watched_episodes, 1,
+        "Trigger must decrement watched_episodes to 1"
+    );
 
     // ------------------------------------------------------------------------
     // 3. Anime Workflow & Quick Increment
@@ -366,7 +413,8 @@ fn test_audit_4_media_full_workflows_and_triggers() {
             status: Some("Watching".to_string()),
             ..Default::default()
         },
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(anime.episodes_watched, 5);
 
     // Increment anime episode
@@ -386,7 +434,8 @@ fn test_audit_4_media_full_workflows_and_triggers() {
             status: Some("Reading".to_string()),
             ..Default::default()
         },
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(book.current_page, 100);
 
     // Negative test: current_page > page_count must fail
@@ -400,7 +449,10 @@ fn test_audit_4_media_full_workflows_and_triggers() {
             ..Default::default()
         },
     );
-    assert!(invalid_book.is_err(), "current_page > page_count must be rejected by CHECK constraint");
+    assert!(
+        invalid_book.is_err(),
+        "current_page > page_count must be rejected by CHECK constraint"
+    );
 
     // ------------------------------------------------------------------------
     // 5. Cross-Media Collections & Cascading Delete
@@ -413,7 +465,8 @@ fn test_audit_4_media_full_workflows_and_triggers() {
             icon: None,
             color: None,
         },
-    ).unwrap();
+    )
+    .unwrap();
 
     add_item_to_collection(db.connection_mut(), &col.id, "game", &game.id).unwrap();
     add_item_to_collection(db.connection_mut(), &col.id, "series", &series.id).unwrap();
@@ -421,17 +474,29 @@ fn test_audit_4_media_full_workflows_and_triggers() {
     add_item_to_collection(db.connection_mut(), &col.id, "book", &book.id).unwrap();
 
     let col_items = list_collection_items(db.connection(), &col.id).unwrap();
-    assert_eq!(col_items.len(), 4, "Collection must contain all 4 media items");
+    assert_eq!(
+        col_items.len(),
+        4,
+        "Collection must contain all 4 media items"
+    );
 
     // Delete game -> check trigger removed item from collection
     delete_game(db.connection_mut(), &game.id).unwrap();
     let col_after_game_del = list_collection_items(db.connection(), &col.id).unwrap();
-    assert_eq!(col_after_game_del.len(), 3, "Deleted game must automatically be removed from collection");
+    assert_eq!(
+        col_after_game_del.len(),
+        3,
+        "Deleted game must automatically be removed from collection"
+    );
 
     // Delete series -> check trigger removed item from collection
     delete_series(db.connection_mut(), &series.id).unwrap();
     let col_after_series_del = list_collection_items(db.connection(), &col.id).unwrap();
-    assert_eq!(col_after_series_del.len(), 2, "Deleted series must automatically be removed from collection");
+    assert_eq!(
+        col_after_series_del.len(),
+        2,
+        "Deleted series must automatically be removed from collection"
+    );
 
     // ------------------------------------------------------------------------
     // 6. Websites and Dashboard Compatibility
@@ -448,7 +513,8 @@ fn test_audit_4_media_full_workflows_and_triggers() {
             notes: None,
             tags: None,
         },
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(web.normalized_url, "https://tauri.app/");
     let sites = list_websites(db.connection(), Default::default()).unwrap();
     assert!(!sites.is_empty(), "Websites module must remain functional");

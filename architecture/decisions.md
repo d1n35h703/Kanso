@@ -67,6 +67,55 @@
   5. Read-only GitHub REST API inspection using rate-limit-aware requests with optional PAT stored exclusively in the OS Keyring.
   6. Repository scans generate `profile_update_proposals` in `pending` status; changes are preview-first and require owner approval before mutating project profiles.
 
+### ADR 007: Cloudflare Telegram Ingress & Simplified Durable-Watermark Synchronization Architecture (Phase 6 Stage 6.2)
+- **Status:** CONFIRMED (Approved by Owner on 2026-11-18).
+- **Context:** Telegram capture requires durable ingress while the laptop is offline without exceeding the strict ₹0/month budget or compromising local data sovereignty. Prior distributed-consensus drafts (leases, epoch fencing, recovery envelopes) introduced excessive complexity for a single-user system.
+- **Decision:**
+  1. **Transient Bridge vs Permanent Source of Truth:** Cloudflare Workers + D1 act strictly as a temporary capture bridge. The laptop's local SQLite database is the permanent source of truth and library storage. Cloud capture history is never permanent.
+  2. **Generic Capture Schema:** `captures (seq INTEGER PRIMARY KEY AUTOINCREMENT, source, external_id, payload, received_at, confirmed_at)` with `UNIQUE(source, external_id)`. Telegram is the initial adapter; future mobile apps share the identical generic API (`POST /api/v1/captures`).
+  3. **Strict Edge Security:** Edge webhook secret verification (`X-Telegram-Bot-Api-Secret-Token`) before parsing or DB access; numeric owner ID allowlist (`String(from.id) === env.TELEGRAM_OWNER_ID`) returning `403 Forbidden` on mismatch.
+  4. **Pull & Local Commit Durability:** Desktop pulls `WHERE seq > :after ORDER BY seq ASC LIMIT :limit`. Local SQLite transaction (`BEGIN IMMEDIATE`) commits captures into `sync_inbox` (`ON CONFLICT(source, external_id) DO NOTHING`, preserving owner review status and notes) and advances local watermark in `sync_state` before confirmation.
+  5. **Durable High-Water Mark & Confirmation:** Confirmation updates `consumer_watermarks.durable_upto` via `MAX(durable_upto, :confirmed_seq)` inside `env.DB.batch()`. Sequence validity is checked against `bridge_metadata.last_issued_seq` (updated atomically via trigger on insert), ensuring capture pruning never breaks confirmation retries.
+  6. **7-Day Retention & 30-Day Dedup Memory:** Pending captures are never auto-deleted. Confirmed captures are pruned after 7 days. `source_dedup_log` retains deduplication memory for 30 days (30x Telegram's 24h ceiling).
+  7. **OS-Level Cross-Process Synchronization:** Desktop synchronization is serialized via an OS-level advisory file lock (`flock` on `$APP_DATA/sync.lock`), guaranteeing kernel-level mutual exclusion across processes with automatic cleanup on crash. Zero server-side leases.
+  8. **Zero Cloud Cost:** Operates strictly within Cloudflare Free tier (<1,000 req/day, <10 MB storage), guaranteeing ₹0/month cost with zero paid fallback.
+- **Stage Implementation Milestones:**
+  - **Stage A (Isolated Local Cloudflare Worker & D1 Ingress):** COMPLETED & VERIFIED (2026-11-18). All 12 D1 integration test scenarios (D1-01 through D1-12) passing under `@cloudflare/vitest-pool-workers`.
+  - **Stage B (Desktop Synchronization Adapter & SQLite Durability):** **OWNER ACCEPTED** (2026-11-18). Verified outcomes:
+    - Genuine subprocess-based Linux `flock` contention and lock release after process termination.
+    - Rust synchronization client integration with a running local Cloudflare Worker and local D1.
+    - Successful ingestion, pull, local SQLite commit, cloud confirmation, and duplicate-pull triage preservation.
+    - WAL mode and per-connection `PRAGMA synchronous=FULL` enforcement.
+    - V5 migration verification for both fresh and existing V1–V4 databases.
+    - Final reported test results: Rust 61/61, Cloud D1 12/12, frontend 30/30, and both typechecks passing.
+  - **Stage C (Desktop Capture Review and Approval UI & Conversion):** **OWNER ACCEPTED** (2026-11-18). Verified and accepted outcomes:
+    - Interactive desktop acceptance check completed: capture inbox, review workflow, approval, entity conversion across all 8 library types, duplicate prevention, rejection handling, and local SQLite persistence behave as expected.
+    - V6 migration adding `converted_entity_type` and `converted_entity_id` tracking with index.
+    - Rust atomic conversion engine (`convert_capture`) supporting all 8 library entity types (Websites, Projects, Ideas, Games, Movies, Series, Anime, Books) delegating to domain service transactions with duplicate conversion guards and coherent review state transitions (must be approved before conversion, rejected captures blocked, failed conversions preserve approved state).
+    - Tauri IPC commands `update_sync_inbox_item` and `convert_capture_to_entity` integrated and exposed.
+    - Complete React UI in `src/pages/InboxPage.tsx` with bridge watermark metrics, pending counters, multi-status filters, rich capture cards, detail modal with tag editing/notes, reject/approve actions, pre-filled conversion dialogs, and instant "Sync Now" trigger.
+    - Full test suite: 74 Rust desktop tests (including 21 sync integration tests covering all 8 entity conversions and simulated rollback), 12 Cloudflare D1 tests, 40 Frontend vitest tests, and both typecheck commands passing cleanly.
+  - **Stage D (Remote Cloudflare Infrastructure & Live Telegram Ingress):** COMPLETED, VERIFIED & ACCEPTED (2026-11-24). Live Telegram webhook updates verified, remote D1 deduplication confirmed, end-to-end pull and atomic conversion to Website entity verified, and production watermarks advanced cleanly.
+
+### ADR 008: Bi-Directional Entity Synchronization & Conflict Resolution Protocol (Phase 7)
+- **Status:** CONFIRMED (Approved in principle by Owner on 2026-11-24).
+- **Context:** ADR 007 established a durable one-way capture ingress bridge from Telegram/external sources to the desktop Inbox. Phase 7 requires multi-device bi-directional replication of permanent library entities (Websites, Projects, Ideas, Games, Movies, Series, Anime, Books) and robust conflict resolution, while strictly adhering to local data sovereignty, offline-first operation, zero silent data loss, and the ₹0/month cloud budget.
+- **Relationship to ADR 007 (Amendment & Extension):**
+  - **Does Not Supersede ADR 007:** ADR 008 amends and extends ADR 007. The Phase 6 capture ingress pipeline is completely preserved and frozen.
+  - **Capture Ingress vs Replicated Entity Channel Separation:** Raw captures (Telegram, mobile shortcuts) remain strictly isolated in D1 `captures` and desktop `sync_inbox` in `pending_review` status. They are *never* replicated as entities across devices until the owner explicitly approves and converts them into library entities. Replicated entity synchronization operates through distinct, isolated D1 tables (`entity_states`, `entity_mutations`, `device_cursors`) and desktop tables (`sync_outbox`, `entity_sync_state`, `sync_conflicts`).
+  - **Unchanged Responsibilities:** Cloudflare Workers edge authentication (`SYNC_BEARER_TOKEN`), Telegram numeric owner allowlist (`403 Forbidden` on mismatch), desktop OS-level cross-process locking (`flock` on `sync.lock`), and local SQLite durability (`PRAGMA synchronous = FULL` in WAL mode) remain foundational and untouched.
+  - **Cloudflare D1 Gained Responsibilities:** D1 gains an append-only entity mutation log (`entity_mutations`) with monotonic server-assigned sequencing (`mutation_seq`), a current-state cache (`entity_states`) with optimistic concurrency checks (`base_version`), and per-device pull tracking (`device_cursors`).
+  - **Backward Compatibility:** `GET /api/v1/sync/pull` preserves full Phase 6 compatibility when queried without `mutations_after`. `POST /api/v1/sync/confirm` similarly retains compatibility with capture watermarks while supporting dual confirmation for entity mutations.
+- **Decision:**
+  1. **Local SQLite Authority & Offline-First:** Local SQLite remains the permanent, authoritative source of truth. All domain reads and writes function 100% offline. The cloud D1 database is an ephemeral synchronization bridge; if destroyed, the desktop can fully rebuild remote state from local SQLite.
+  2. **Auxiliary Metadata Schema (`entity_sync_state`):** To avoid destructive schema modifications across all 8 existing domain tables, replication metadata is stored in an auxiliary table `entity_sync_state (entity_type, entity_id, version, updated_by_device, sync_hash, last_synced_at, is_deleted)`.
+  3. **Atomic Local Outbox (`sync_outbox`):** Every domain creation, update, or deletion commits its domain row, increments its version in `entity_sync_state`, and writes a pending mutation to `sync_outbox` within a single atomic `BEGIN IMMEDIATE` transaction. Offline edits queue safely on disk across reboots.
+  4. **Optimistic Concurrency & No Silent Last-Write-Wins (LWW):** Full entity snapshots are used for deterministic synchronization, but **never** as unconditional Last-Write-Wins overrides. Pushes (`POST /api/v1/sync/push`) submit `base_version` and `mutation_id`. If `base_version < server.current_version` and content hashes differ, D1 rejects the mutation with `409 Conflict` and returns the remote snapshot.
+  5. **Conflict Preservation & Triage UI:** Conflicting mutations are never discarded. The local engine persists both local and remote snapshots into `sync_conflicts` with key-by-key field differences. A dedicated "Conflicts" tab inside the existing Inbox surfaces visual side-by-side diffs allowing the owner to Keep Local, Accept Remote, or perform an interactive Field-by-Field Merge.
+  6. **Anti-Resurrection Tombstones:** Entity deletions write tombstones locally to `deletion_tombstones` and replicate `is_deleted = 1` mutations. D1 retains tombstone records indefinitely (or minimum 90 days), rejecting updates from stale offline devices with `409 Conflict (entity_deleted)` to prevent zombie resurrection.
+  7. **Strict ₹0/Month Budget:** Operations run strictly within Cloudflare Free Tier quotas. Batched sync cycles (every 15 min or on manual trigger) generate <200 requests/day (<0.2% of daily quota) and utilize <25 MB of D1 storage (<0.5% of 5 GB). Quota exhaustion (HTTP 429/507) defers sync safely without dropping local outbox items.
+  8. **Infrastructure Scope Boundary:** All replication routes reside exclusively on the dedicated `personal-hub-api` Worker and `personal-hub-db` D1 database. The owner's separate portfolio Worker `dineshdibbada` is strictly out of scope.
+
 ## Proposed technical decisions
 
 -   Rust owns privileged operations and durable local writes.

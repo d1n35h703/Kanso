@@ -89,8 +89,14 @@ fn test_project_crud_slug_and_validation() {
     let mut db = DbManager::new(temp.path()).expect("DB init failed");
 
     // Slug generation unit test
-    assert_eq!(generate_slug("Personal Desktop Hub"), "personal-desktop-hub");
-    assert_eq!(generate_slug("My @ Awesome # Project!"), "my-awesome-project");
+    assert_eq!(
+        generate_slug("Personal Desktop Hub"),
+        "personal-desktop-hub"
+    );
+    assert_eq!(
+        generate_slug("My @ Awesome # Project!"),
+        "my-awesome-project"
+    );
 
     // Create project 1
     let project = create_project(
@@ -647,8 +653,7 @@ fn test_project_cascade_deletion_collections_and_tombstones() {
     .expect("Create link failed");
 
     // Delete the project
-    let deleted =
-        delete_project(db.connection_mut(), &project.id).expect("Delete project failed");
+    let deleted = delete_project(db.connection_mut(), &project.id).expect("Delete project failed");
     assert!(deleted);
 
     // Verify project is gone
@@ -656,8 +661,7 @@ fn test_project_cascade_deletion_collections_and_tombstones() {
     assert!(check_project.is_none());
 
     // Verify cascade deletion of children
-    let check_milestones =
-        list_milestones(db.connection(), &project.id).expect("Query failed");
+    let check_milestones = list_milestones(db.connection(), &project.id).expect("Query failed");
     assert!(check_milestones.is_empty());
 
     let check_tasks = list_tasks(db.connection(), &project.id).expect("Query failed");

@@ -17,19 +17,34 @@ pub fn create_idea_cmd(
     state: State<'_, AppState>,
     input: CreateIdeaInput,
 ) -> Result<IdeaRecord, String> {
-    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
-    create_idea(db.connection_mut(), input).map_err(|e| e.to_string())
+    let mut db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
+    let tx = db
+        .connection_mut()
+        .transaction()
+        .map_err(|e| e.to_string())?;
+    let record = create_idea(&tx, input).map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(record)
 }
 
 #[tauri::command]
 pub fn get_idea_cmd(state: State<'_, AppState>, id: String) -> Result<Option<IdeaRecord>, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     get_idea(db.connection(), &id).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn list_ideas_cmd(state: State<'_, AppState>) -> Result<Vec<IdeaRecord>, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     list_ideas(db.connection()).map_err(|e| e.to_string())
 }
 
@@ -38,14 +53,32 @@ pub fn update_idea_cmd(
     state: State<'_, AppState>,
     input: UpdateIdeaInput,
 ) -> Result<IdeaRecord, String> {
-    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
-    update_idea(db.connection_mut(), input).map_err(|e| e.to_string())
+    let mut db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
+    let tx = db
+        .connection_mut()
+        .transaction()
+        .map_err(|e| e.to_string())?;
+    let record = update_idea(&tx, input).map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(record)
 }
 
 #[tauri::command]
 pub fn delete_idea_cmd(state: State<'_, AppState>, id: String) -> Result<bool, String> {
-    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
-    delete_idea(db.connection_mut(), &id).map_err(|e| e.to_string())
+    let mut db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
+    let tx = db
+        .connection_mut()
+        .transaction()
+        .map_err(|e| e.to_string())?;
+    let success = delete_idea(&tx, &id).map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(success)
 }
 
 // ============================================================================
@@ -60,11 +93,15 @@ pub async fn analyze_idea_overlap_cmd(
 ) -> Result<IdeaAnalysisRecord, String> {
     // 1. Fetch idea and existing projects
     let (idea, projects) = {
-        let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        let db = state
+            .db
+            .lock()
+            .map_err(|_| "Database lock poisoned".to_string())?;
         let id_rec = get_idea(db.connection(), &idea_id)
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("Idea not found: {}", idea_id))?;
-        let projs = list_projects(db.connection(), ProjectFilter::default()).map_err(|e| e.to_string())?;
+        let projs =
+            list_projects(db.connection(), ProjectFilter::default()).map_err(|e| e.to_string())?;
         (id_rec, projs)
     };
 
@@ -79,7 +116,10 @@ pub async fn analyze_idea_overlap_cmd(
     .map_err(|e| e.to_string())?;
 
     // 3. Persist analysis record
-    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let mut db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     save_idea_analysis(db.connection_mut(), analysis_input).map_err(|e| e.to_string())
 }
 
@@ -88,7 +128,10 @@ pub fn get_latest_idea_analysis_cmd(
     state: State<'_, AppState>,
     idea_id: String,
 ) -> Result<Option<IdeaAnalysisRecord>, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     get_latest_idea_analysis(db.connection(), &idea_id).map_err(|e| e.to_string())
 }
 
@@ -97,7 +140,10 @@ pub fn list_idea_analyses_cmd(
     state: State<'_, AppState>,
     idea_id: String,
 ) -> Result<Vec<IdeaAnalysisRecord>, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     list_idea_analyses(db.connection(), &idea_id).map_err(|e| e.to_string())
 }
 
@@ -107,7 +153,10 @@ pub fn review_idea_analysis_cmd(
     analysis_id: String,
     status: String,
 ) -> Result<IdeaAnalysisRecord, String> {
-    let mut db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let mut db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
     review_idea_analysis(db.connection_mut(), &analysis_id, &status).map_err(|e| e.to_string())
 }
 
@@ -121,7 +170,10 @@ pub fn compare_projects_cmd(
     project_a_id: String,
     project_b_id: String,
 ) -> Result<ProjectComparisonResult, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
 
     let a_detail = get_project_detail(db.connection(), &project_a_id)
         .map_err(|e| e.to_string())?
@@ -142,13 +194,17 @@ pub fn compare_project_against_all_cmd(
     state: State<'_, AppState>,
     project_id: String,
 ) -> Result<Vec<ProjectComparisonResult>, String> {
-    let db = state.db.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
 
     let target = get_project_detail(db.connection(), &project_id)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| format!("Project not found: {}", project_id))?;
 
-    let all_projects = list_projects(db.connection(), ProjectFilter::default()).map_err(|e| e.to_string())?;
+    let all_projects =
+        list_projects(db.connection(), ProjectFilter::default()).map_err(|e| e.to_string())?;
 
     let mut comparisons = Vec::new();
     for other in all_projects {
@@ -158,7 +214,11 @@ pub fn compare_project_against_all_cmd(
     }
 
     // Sort by similarity descending
-    comparisons.sort_by(|a, b| b.similarity_score.partial_cmp(&a.similarity_score).unwrap_or(std::cmp::Ordering::Equal));
+    comparisons.sort_by(|a, b| {
+        b.similarity_score
+            .partial_cmp(&a.similarity_score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
 
     Ok(comparisons)
 }

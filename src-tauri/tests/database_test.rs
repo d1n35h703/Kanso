@@ -49,7 +49,10 @@ fn test_event_recording_and_persistence() {
     {
         let db = DbManager::new(path).expect("Failed to re-open DbManager");
         let count = db.count_events().expect("Failed to count events");
-        assert_eq!(count, 1, "Event count must persist across re-opening database");
+        assert_eq!(
+            count, 1,
+            "Event count must persist across re-opening database"
+        );
 
         let events = db.list_events(10).expect("Failed to list events");
         assert_eq!(events.len(), 1);
@@ -61,7 +64,10 @@ fn test_event_recording_and_persistence() {
 
         // Verify session count incremented on second open
         let sessions = db.count_sessions().expect("Failed to count sessions");
-        assert_eq!(sessions, 2, "Session count must increment on subsequent startup");
+        assert_eq!(
+            sessions, 2,
+            "Session count must increment on subsequent startup"
+        );
     }
 }
 

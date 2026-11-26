@@ -1,6 +1,7 @@
 use crate::services::ai::{
-    GeneratedProposal, InferenceRequest, InferenceResponse, OllamaStatus, ProposalEngine,
-    ProposalGenerationInput,
+    AiProposalAction, AssistantEngine, ConfirmedActionResult, GeneratedProposal, InferenceRequest,
+    InferenceResponse, OllamaStatus, PlatformAiStatus, PrivacyAnalysis, PrivacyGate,
+    ProposalEngine, ProposalGenerationInput, RoutedInferenceResult,
 };
 use crate::state::AppState;
 use tauri::State;
@@ -40,4 +41,63 @@ pub async fn test_ai_inference_cmd(
     };
 
     state.ollama.generate(req).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn get_ai_platform_status_cmd(
+    state: State<'_, AppState>,
+) -> Result<PlatformAiStatus, String> {
+    Ok(state.ai_router.get_platform_status().await)
+}
+
+#[tauri::command]
+pub fn classify_text_sensitivity_cmd(text: String) -> Result<PrivacyAnalysis, String> {
+    Ok(PrivacyGate::analyze(&text))
+}
+
+#[tauri::command]
+pub async fn execute_routed_prompt_cmd(
+    state: State<'_, AppState>,
+    prompt: String,
+    user_consent_for_cloud: Option<bool>,
+    preferred_provider: Option<String>,
+) -> Result<RoutedInferenceResult, String> {
+    state
+        .ai_router
+        .execute(
+            &prompt,
+            None,
+            user_consent_for_cloud.unwrap_or(false),
+            preferred_provider.as_deref(),
+        )
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn generate_ai_action_proposal_cmd(
+    state: State<'_, AppState>,
+    prompt: String,
+    user_consent_for_cloud: Option<bool>,
+) -> Result<AiProposalAction, String> {
+    let (proposal, _) = AssistantEngine::generate_proposal(
+        &state.ai_router,
+        &prompt,
+        user_consent_for_cloud.unwrap_or(false),
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+
+    Ok(proposal)
+}
+
+#[tauri::command]
+pub fn confirm_ai_action_proposal_cmd(
+    state: State<'_, AppState>,
+    proposal: AiProposalAction,
+) -> Result<ConfirmedActionResult, String> {
+    let mut db = state.db.lock().map_err(|e| e.to_string())?;
+    let conn = db.connection_mut();
+
+    AssistantEngine::apply_confirmed_proposal(conn, &proposal).map_err(|e| e.to_string())
 }

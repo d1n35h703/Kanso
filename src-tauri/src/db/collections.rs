@@ -105,7 +105,9 @@ pub fn create_collection(
 ) -> Result<CollectionRecord, AppError> {
     let name = input.name.trim();
     if name.is_empty() {
-        return Err(AppError::Validation("Collection name cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Collection name cannot be empty".to_string(),
+        ));
     }
 
     let id = Uuid::new_v4().to_string();
@@ -125,7 +127,8 @@ pub fn create_collection(
         ],
     )?;
 
-    get_collection(conn, &id)?.ok_or_else(|| AppError::System("Failed to load created collection".to_string()))
+    get_collection(conn, &id)?
+        .ok_or_else(|| AppError::System("Failed to load created collection".to_string()))
 }
 
 pub fn update_collection(
@@ -137,7 +140,9 @@ pub fn update_collection(
 
     let name = input.name.as_deref().unwrap_or(&existing.name).trim();
     if name.is_empty() {
-        return Err(AppError::Validation("Collection name cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Collection name cannot be empty".to_string(),
+        ));
     }
 
     let description = input.description.or(existing.description);
@@ -152,7 +157,8 @@ pub fn update_collection(
         params![name, description, icon, color, now, input.id],
     )?;
 
-    get_collection(conn, &input.id)?.ok_or_else(|| AppError::System("Failed to load updated collection".to_string()))
+    get_collection(conn, &input.id)?
+        .ok_or_else(|| AppError::System("Failed to load updated collection".to_string()))
 }
 
 pub fn delete_collection(conn: &mut Connection, id: &str) -> Result<bool, AppError> {
@@ -184,7 +190,12 @@ pub fn verify_entity_exists(
         "anime" => "SELECT 1 FROM anime WHERE id = ?1",
         "book" => "SELECT 1 FROM books WHERE id = ?1",
         "website" => "SELECT 1 FROM websites WHERE id = ?1",
-        _ => return Err(AppError::Validation(format!("Unsupported entity type: {}", entity_type))),
+        _ => {
+            return Err(AppError::Validation(format!(
+                "Unsupported entity type: {}",
+                entity_type
+            )))
+        }
     };
 
     let exists: Option<i64> = conn
@@ -212,10 +223,17 @@ pub fn add_item_to_collection(
 
     // 1. Verify collection exists
     let col_exists: Option<i64> = tx
-        .query_row("SELECT 1 FROM collections WHERE id = ?1", [collection_id], |r| r.get(0))
+        .query_row(
+            "SELECT 1 FROM collections WHERE id = ?1",
+            [collection_id],
+            |r| r.get(0),
+        )
         .optional()?;
     if col_exists.is_none() {
-        return Err(AppError::NotFound(format!("Collection {} not found", collection_id)));
+        return Err(AppError::NotFound(format!(
+            "Collection {} not found",
+            collection_id
+        )));
     }
 
     // 2. Transactionally verify referenced entity exists in its domain table

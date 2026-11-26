@@ -5,9 +5,7 @@ use personal_desktop_hub_lib::db::projects::{
     create_milestone, create_project, create_task, get_project_detail, list_tasks, toggle_task,
     CreateMilestoneInput, CreateProjectInput, CreateTaskInput,
 };
-use personal_desktop_hub_lib::db::repositories::{
-    register_repository, RegisterRepositoryInput,
-};
+use personal_desktop_hub_lib::db::repositories::{register_repository, RegisterRepositoryInput};
 use personal_desktop_hub_lib::db::DbManager;
 use personal_desktop_hub_lib::services::ai::{OllamaService, OverlapEngine};
 use personal_desktop_hub_lib::services::repo_scanner::LocalRepoScanner;
@@ -118,17 +116,22 @@ fn test_phase5_workflow_1_repository_discovery_and_safe_scanning() {
     assert_eq!(registered.repo_type, "local");
 
     // 2. Scan repository using LocalRepoScanner
-    let scan_output = LocalRepoScanner::scan(
-        &registered.id,
-        &registered.local_path.unwrap(),
-        &[],
-    )
-    .unwrap();
+    let scan_output =
+        LocalRepoScanner::scan(&registered.id, &registered.local_path.unwrap(), &[]).unwrap();
 
     // 3. Verify extracted metadata
-    assert!(scan_output.detected_languages.iter().any(|l| l.language == "Rust"));
-    assert!(scan_output.detected_dependencies.iter().any(|d| d.name == "axum"));
-    assert!(scan_output.readme_summary.unwrap().contains("backend microservice"));
+    assert!(scan_output
+        .detected_languages
+        .iter()
+        .any(|l| l.language == "Rust"));
+    assert!(scan_output
+        .detected_dependencies
+        .iter()
+        .any(|d| d.name == "axum"));
+    assert!(scan_output
+        .readme_summary
+        .unwrap()
+        .contains("backend microservice"));
     assert!(scan_output.commit_hash.is_some());
 
     // 4. Verify sensitive .env file was NOT parsed or included in findings
@@ -156,7 +159,9 @@ fn test_phase5_workflow_2_idea_lifecycle_and_overlap_review() {
             category: Some("software".into()),
             status: Some("current".into()),
             tech_stack: Some("Rust, Tauri, React, SQLite".into()),
-            description: Some("Offline-first desktop hub for media, catalog, and project intelligence".into()),
+            description: Some(
+                "Offline-first desktop hub for media, catalog, and project intelligence".into(),
+            ),
             ..Default::default()
         },
     )
@@ -167,7 +172,9 @@ fn test_phase5_workflow_2_idea_lifecycle_and_overlap_review() {
         db.connection(),
         CreateIdeaInput {
             title: None,
-            raw_input: "Add an offline RSS news feed reader to the desktop hub using Rust and React.".into(),
+            raw_input:
+                "Add an offline RSS news feed reader to the desktop hub using Rust and React."
+                    .into(),
             summary: Some("Desktop news reader".into()),
             problem_statement: Some("Consolidating technical RSS feeds in hub".into()),
             target_audience: Some("Desktop users".into()),
@@ -204,14 +211,15 @@ fn test_phase5_workflow_2_idea_lifecycle_and_overlap_review() {
         "Expected architectural recommendation ('feature' or 'extend'), got: {}",
         analysis_res.recommendation
     );
-    assert_eq!(analysis_res.primary_matched_project_id.as_deref(), Some(project.id.as_str()));
+    assert_eq!(
+        analysis_res.primary_matched_project_id.as_deref(),
+        Some(project.id.as_str())
+    );
 
     // 5. Persist analysis in database
-    let saved_analysis = personal_desktop_hub_lib::db::ideas::save_idea_analysis(
-        db.connection_mut(),
-        analysis_res,
-    )
-    .unwrap();
+    let saved_analysis =
+        personal_desktop_hub_lib::db::ideas::save_idea_analysis(db.connection_mut(), analysis_res)
+            .unwrap();
     assert_eq!(saved_analysis.status, "pending");
 
     // Verify parent idea transitioned to 'analyzed'
@@ -219,11 +227,13 @@ fn test_phase5_workflow_2_idea_lifecycle_and_overlap_review() {
     assert_eq!(reloaded_idea.status, "analyzed");
 
     // 6. Review decision: Accept recommendation
-    let reviewed = review_idea_analysis(db.connection_mut(), &saved_analysis.id, "accepted").unwrap();
+    let reviewed =
+        review_idea_analysis(db.connection_mut(), &saved_analysis.id, "accepted").unwrap();
     assert_eq!(reviewed.status, "accepted");
 
     // 7. Review transition: Dismiss
-    let dismissed = review_idea_analysis(db.connection_mut(), &saved_analysis.id, "dismissed").unwrap();
+    let dismissed =
+        review_idea_analysis(db.connection_mut(), &saved_analysis.id, "dismissed").unwrap();
     assert_eq!(dismissed.status, "dismissed");
 }
 
@@ -258,7 +268,9 @@ fn test_phase5_workflow_3_project_intelligence_cross_comparison() {
             status: Some("future".into()),
             tech_stack: Some("Python, FastAPI, Docker, PostgreSQL".into()),
             description: Some("Real-time cryptocurrency portfolio alerts and webhooks".into()),
-            problem_statement: Some("High frequency price tracking across centralized exchanges".into()),
+            problem_statement: Some(
+                "High frequency price tracking across centralized exchanges".into(),
+            ),
             goals: Some("Real-time arbitrage notification".into()),
             ..Default::default()
         },
@@ -269,7 +281,9 @@ fn test_phase5_workflow_3_project_intelligence_cross_comparison() {
     let comparison = OverlapEngine::compare_projects(&p_a, &p_b);
 
     // Verify shared tech is detected (Docker)
-    assert!(comparison.shared_technologies.contains(&"docker".to_string()));
+    assert!(comparison
+        .shared_technologies
+        .contains(&"docker".to_string()));
 
     // Verify that shared tech alone is NOT treated as proof of duplicate functionality
     // Recommendation should be 'independent' because problem domains and architectures are orthogonal
@@ -346,7 +360,9 @@ fn test_phase5_workflow_4_project_management_tasks_and_progress_recalculation() 
     assert_eq!(updated_task1.status, "done");
 
     // 5. Verify SQLite trigger auto-recalculated project progress percentage to 50.0%
-    let detail = get_project_detail(db.connection(), &project.id).unwrap().unwrap();
+    let detail = get_project_detail(db.connection(), &project.id)
+        .unwrap()
+        .unwrap();
     assert_eq!(detail.project.progress_percentage, 50.0);
 
     // 6. Verify task list reflects updated state

@@ -11,7 +11,7 @@ pub const DEFAULT_OLLAMA_ENDPOINT: &str = "http://127.0.0.1:11434";
 pub const DEFAULT_OLLAMA_MODEL: &str = "qwen3.5:0.8b";
 pub const DEFAULT_MIN_MEMORY_MB: u64 = 1024; // 1 GB safety buffer
 pub const DEFAULT_CONTEXT_TOKENS: u32 = 4096;
-pub const DEFAULT_TIMEOUT_SECS: u64 = 30;
+pub const DEFAULT_TIMEOUT_SECS: u64 = 60;
 
 #[derive(Clone)]
 pub struct OllamaService {
@@ -65,7 +65,11 @@ struct OllamaGenerateResponseBody {
 
 impl Default for OllamaService {
     fn default() -> Self {
-        Self::new(DEFAULT_OLLAMA_ENDPOINT, DEFAULT_OLLAMA_MODEL, DEFAULT_MIN_MEMORY_MB)
+        Self::new(
+            DEFAULT_OLLAMA_ENDPOINT,
+            DEFAULT_OLLAMA_MODEL,
+            DEFAULT_MIN_MEMORY_MB,
+        )
     }
 }
 
@@ -134,7 +138,10 @@ impl OllamaService {
                     memory_sufficient,
                     installed_models: vec![],
                     endpoint: self.endpoint.clone(),
-                    error_message: Some(format!("Ollama daemon unreachable at {}: {}", self.endpoint, e)),
+                    error_message: Some(format!(
+                        "Ollama daemon unreachable at {}: {}",
+                        self.endpoint, e
+                    )),
                 }
             }
         };
@@ -148,7 +155,10 @@ impl OllamaService {
                 memory_sufficient,
                 installed_models: vec![],
                 endpoint: self.endpoint.clone(),
-                error_message: Some(format!("Ollama HTTP returned error status: {}", resp.status())),
+                error_message: Some(format!(
+                    "Ollama HTTP returned error status: {}",
+                    resp.status()
+                )),
             };
         }
 

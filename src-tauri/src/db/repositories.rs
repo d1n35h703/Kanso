@@ -94,7 +94,9 @@ pub fn register_repository(
 ) -> Result<RepositoryRecord, AppError> {
     let name = input.name.trim();
     if name.is_empty() {
-        return Err(AppError::Validation("Repository name cannot be empty".into()));
+        return Err(AppError::Validation(
+            "Repository name cannot be empty".into(),
+        ));
     }
 
     let repo_type = input.repo_type.trim().to_lowercase();
@@ -116,7 +118,9 @@ pub fn register_repository(
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .ok_or_else(|| AppError::Validation("local_path is required for local repositories".into()))?;
+                .ok_or_else(|| {
+                    AppError::Validation("local_path is required for local repositories".into())
+                })?;
             (Some(path.to_string()), None, None)
         }
         "github" => {
@@ -125,13 +129,17 @@ pub fn register_repository(
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .ok_or_else(|| AppError::Validation("github_owner is required for github repositories".into()))?;
+                .ok_or_else(|| {
+                    AppError::Validation("github_owner is required for github repositories".into())
+                })?;
             let repo = input
                 .github_repo
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .ok_or_else(|| AppError::Validation("github_repo is required for github repositories".into()))?;
+                .ok_or_else(|| {
+                    AppError::Validation("github_repo is required for github repositories".into())
+                })?;
             (None, Some(owner.to_string()), Some(repo.to_string()))
         }
         _ => unreachable!(),
@@ -393,9 +401,8 @@ pub fn get_linked_projects(
     conn: &Connection,
     repository_id: &str,
 ) -> Result<Vec<String>, AppError> {
-    let mut stmt = conn.prepare(
-        "SELECT project_id FROM project_repositories WHERE repository_id = ?1",
-    )?;
+    let mut stmt =
+        conn.prepare("SELECT project_id FROM project_repositories WHERE repository_id = ?1")?;
     let rows = stmt.query_map([repository_id], |row| row.get(0))?;
     let mut pids = Vec::new();
     for p in rows {

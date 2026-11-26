@@ -2,7 +2,9 @@ use crate::db::websites::{
     CreateWebsiteInput, Tag, UpdateWebsiteInput, Website, WebsiteCategory, WebsiteFilter,
 };
 use crate::error::AppError;
-use crate::metadata::{ExtractedWebsiteMetadata, HeuristicMetadataProvider, WebsiteMetadataProvider};
+use crate::metadata::{
+    ExtractedWebsiteMetadata, HeuristicMetadataProvider, WebsiteMetadataProvider,
+};
 use crate::state::AppState;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;

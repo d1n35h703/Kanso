@@ -15,7 +15,8 @@ fn test_phase3_step6_end_to_end_verification() {
 
     // STEP 6.1: Adding a website persists through Rust and SQLite
     {
-        let mut db = DbManager::new(&db_path).expect("Failed to initialize DbManager for Session 1");
+        let mut db =
+            DbManager::new(&db_path).expect("Failed to initialize DbManager for Session 1");
 
         let cat = create_category(db.connection_mut(), "Productivity Tools", Some("zap"))
             .expect("Failed to create custom category");
@@ -28,7 +29,11 @@ fn test_phase3_step6_end_to_end_verification() {
             category_id: Some(category_id.clone()),
             is_favorite: Some(true),
             notes: Some("Read community discussion regarding systems programming".to_string()),
-            tags: Some(vec!["news".to_string(), "tech".to_string(), "systems".to_string()]),
+            tags: Some(vec![
+                "news".to_string(),
+                "tech".to_string(),
+                "systems".to_string(),
+            ]),
         };
 
         let site = create_website(db.connection_mut(), input)
@@ -36,7 +41,10 @@ fn test_phase3_step6_end_to_end_verification() {
         created_site_id = site.id.clone();
 
         assert_eq!(site.title, "Hacker News Discussion");
-        assert_eq!(site.normalized_url, "https://news.ycombinator.com/item?id=123");
+        assert_eq!(
+            site.normalized_url,
+            "https://news.ycombinator.com/item?id=123"
+        );
         assert!(site.is_favorite);
         assert_eq!(site.tags, vec!["news", "systems", "tech"]);
     } // Session 1 terminates; database connection closed
@@ -73,10 +81,16 @@ fn test_phase3_step6_end_to_end_verification() {
             .expect("Editing website must persist to SQLite");
 
         assert_eq!(updated.title, "Hacker News - High Quality Thread");
-        assert_eq!(updated.description, Some("Updated description with community takeaways".to_string()));
+        assert_eq!(
+            updated.description,
+            Some("Updated description with community takeaways".to_string())
+        );
         assert!(!updated.is_favorite);
         assert_eq!(updated.tags, vec!["news", "systems"]);
-        assert_eq!(updated.notes, Some("Follow up on references next week".to_string()));
+        assert_eq!(
+            updated.notes,
+            Some("Follow up on references next week".to_string())
+        );
     }
 
     // STEP 6.3: Duplicate URLs are rejected
@@ -140,7 +154,10 @@ fn test_phase3_step6_end_to_end_verification() {
                 |row| row.get(0),
             )
             .expect("Junction count failed");
-        assert_eq!(tag_junction_count, 0, "Cascading delete must clean up website_tags");
+        assert_eq!(
+            tag_junction_count, 0,
+            "Cascading delete must clean up website_tags"
+        );
     }
 
     // STEP 6.5 (Final check): Application restart preserves tombstone and category
@@ -155,7 +172,10 @@ fn test_phase3_step6_end_to_end_verification() {
                 |row| row.get(0),
             )
             .expect("Tombstone check failed");
-        assert_eq!(tombstone_count, 1, "Tombstone must survive application restart");
+        assert_eq!(
+            tombstone_count, 1,
+            "Tombstone must survive application restart"
+        );
 
         let category_count: i64 = db
             .connection()
@@ -165,6 +185,9 @@ fn test_phase3_step6_end_to_end_verification() {
                 |row| row.get(0),
             )
             .expect("Category check failed");
-        assert_eq!(category_count, 1, "Custom category must survive application restart");
+        assert_eq!(
+            category_count, 1,
+            "Custom category must survive application restart"
+        );
     }
 }

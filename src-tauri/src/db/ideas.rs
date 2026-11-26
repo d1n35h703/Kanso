@@ -5,7 +5,12 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub const VALID_IDEA_STATUSES: &[&str] = &[
-    "captured", "refining", "analyzed", "converted", "archived", "discarded",
+    "captured",
+    "refining",
+    "analyzed",
+    "converted",
+    "archived",
+    "discarded",
 ];
 
 pub const VALID_RECOMMENDATIONS: &[&str] = &[
@@ -106,10 +111,15 @@ pub struct ProjectComparisonResult {
 // Ideas Repository Functions
 // ============================================================================
 
-pub fn create_idea(conn: &Connection, input: CreateIdeaInput) -> Result<IdeaRecord, AppError> {
+pub fn create_idea_in_tx(
+    conn: &Connection,
+    input: CreateIdeaInput,
+) -> Result<IdeaRecord, AppError> {
     let raw = input.raw_input.trim();
     if raw.is_empty() {
-        return Err(AppError::Validation("Idea raw input cannot be empty".into()));
+        return Err(AppError::Validation(
+            "Idea raw input cannot be empty".into(),
+        ));
     }
 
     let title = match input.title {
@@ -149,7 +159,7 @@ pub fn create_idea(conn: &Connection, input: CreateIdeaInput) -> Result<IdeaReco
         ],
     )?;
 
-    Ok(IdeaRecord {
+    let idea = IdeaRecord {
         id,
         title,
         raw_input: raw.to_string(),
@@ -161,7 +171,33 @@ pub fn create_idea(conn: &Connection, input: CreateIdeaInput) -> Result<IdeaReco
         is_favorite: false,
         created_at: now.clone(),
         updated_at: now,
-    })
+    };
+
+    let payload = serde_json::to_value(&idea)
+        .map_err(|e| AppError::System(format!("Idea serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        conn,
+        "idea",
+        &idea.id,
+        crate::db::sync_outbox::OutboxOperation::Create,
+        &payload,
+    )?;
+
+    Ok(idea)
+}
+
+pub fn create_idea(conn: &Connection, input: CreateIdeaInput) -> Result<IdeaRecord, AppError> {
+    conn.execute_batch("SAVEPOINT sp_create_idea;")?;
+    match create_idea_in_tx(conn, input) {
+        Ok(record) => {
+            conn.execute_batch("RELEASE sp_create_idea;")?;
+            Ok(record)
+        }
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK TO sp_create_idea; RELEASE sp_create_idea;");
+            Err(e)
+        }
+    }
 }
 
 pub fn get_idea(conn: &Connection, id: &str) -> Result<Option<IdeaRecord>, AppError> {
@@ -229,7 +265,10 @@ pub fn list_ideas(conn: &Connection) -> Result<Vec<IdeaRecord>, AppError> {
     Ok(list)
 }
 
-pub fn update_idea(conn: &Connection, input: UpdateIdeaInput) -> Result<IdeaRecord, AppError> {
+pub fn update_idea_in_tx(
+    conn: &Connection,
+    input: UpdateIdeaInput,
+) -> Result<IdeaRecord, AppError> {
     let mut idea = get_idea(conn, &input.id)?
         .ok_or_else(|| AppError::NotFound(format!("Idea not found: {}", input.id)))?;
 
@@ -283,12 +322,57 @@ pub fn update_idea(conn: &Connection, input: UpdateIdeaInput) -> Result<IdeaReco
         ],
     )?;
 
+    let payload = serde_json::to_value(&idea)
+        .map_err(|e| AppError::System(format!("Idea serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        conn,
+        "idea",
+        &idea.id,
+        crate::db::sync_outbox::OutboxOperation::Update,
+        &payload,
+    )?;
+
     Ok(idea)
 }
 
-pub fn delete_idea(conn: &Connection, id: &str) -> Result<bool, AppError> {
+pub fn update_idea(conn: &Connection, input: UpdateIdeaInput) -> Result<IdeaRecord, AppError> {
+    conn.execute_batch("SAVEPOINT sp_update_idea;")?;
+    match update_idea_in_tx(conn, input) {
+        Ok(record) => {
+            conn.execute_batch("RELEASE sp_update_idea;")?;
+            Ok(record)
+        }
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK TO sp_update_idea; RELEASE sp_update_idea;");
+            Err(e)
+        }
+    }
+}
+
+pub fn delete_idea_in_tx(conn: &Connection, id: &str) -> Result<bool, AppError> {
+    let pre_snapshot = get_idea(conn, id)?;
     let affected = conn.execute("DELETE FROM ideas WHERE id = ?1", params![id])?;
+    if affected > 0 {
+        let pre_payload = pre_snapshot
+            .and_then(|i| serde_json::to_value(i).ok())
+            .unwrap_or(serde_json::json!({}));
+        crate::db::sync_outbox::record_delete_mutation_in_tx(conn, "idea", id, &pre_payload)?;
+    }
     Ok(affected > 0)
+}
+
+pub fn delete_idea(conn: &Connection, id: &str) -> Result<bool, AppError> {
+    conn.execute_batch("SAVEPOINT sp_delete_idea;")?;
+    match delete_idea_in_tx(conn, id) {
+        Ok(res) => {
+            conn.execute_batch("RELEASE sp_delete_idea;")?;
+            Ok(res)
+        }
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK TO sp_delete_idea; RELEASE sp_delete_idea;");
+            Err(e)
+        }
+    }
 }
 
 // ============================================================================
@@ -451,7 +535,10 @@ pub fn review_idea_analysis(
     )?;
 
     if rows_affected == 0 {
-        return Err(AppError::NotFound(format!("Analysis not found: {}", analysis_id)));
+        return Err(AppError::NotFound(format!(
+            "Analysis not found: {}",
+            analysis_id
+        )));
     }
 
     conn.query_row(

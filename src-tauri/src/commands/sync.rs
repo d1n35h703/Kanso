@@ -1,0 +1,202 @@
+use crate::credentials::{CredentialStore, KEY_SYNC_BEARER_TOKEN, KEY_SYNC_BRIDGE_URL};
+use crate::db::sync_outbox::OutboxMutationRecord;
+use crate::error::AppError;
+use crate::services::sync::{
+    ActiveConflictRecord, ConflictResolutionResult, ConvertCaptureResult, EntitySyncSummary,
+    ResolveConflictInput, SyncClient, SyncEngine, SyncInboxItem, SyncStateInfo, SyncSummary,
+};
+use crate::state::AppState;
+use std::path::PathBuf;
+use tauri::State;
+
+fn resolve_lock_path(db_path: &PathBuf) -> PathBuf {
+    if let Some(parent) = db_path.parent() {
+        parent.join("sync.lock")
+    } else {
+        PathBuf::from("sync.lock")
+    }
+}
+
+fn resolve_sync_credentials(
+    override_url: Option<String>,
+    override_token: Option<String>,
+) -> (String, String) {
+    let bridge_url = override_url
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| std::env::var("SYNC_BRIDGE_URL").ok())
+        .or_else(|| {
+            CredentialStore::get_secret(KEY_SYNC_BRIDGE_URL)
+                .ok()
+                .flatten()
+        })
+        .unwrap_or_else(|| "http://localhost:8787".to_string());
+
+    let bearer_token = override_token
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| std::env::var("SYNC_BEARER_TOKEN").ok())
+        .or_else(|| {
+            CredentialStore::get_secret(KEY_SYNC_BEARER_TOKEN)
+                .ok()
+                .flatten()
+        })
+        .unwrap_or_default();
+
+    (bridge_url, bearer_token)
+}
+
+#[tauri::command]
+pub async fn sync_now(
+    override_url: Option<String>,
+    override_token: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<SyncSummary, AppError> {
+    let (bridge_url, bearer_token) = resolve_sync_credentials(override_url, override_token);
+    let lock_path = resolve_lock_path(&state.db_path);
+
+    let client = SyncClient::new(bridge_url, bearer_token, Some("laptop-main".into()));
+    let engine = SyncEngine::new(client, lock_path);
+
+    let summary = engine
+        .sync_cycle(&state.db, 50, 20)
+        .await
+        .map_err(|e| AppError::System(format!("Sync error: {}", e)))?;
+
+    Ok(summary)
+}
+
+#[tauri::command]
+pub fn get_sync_status(state: State<'_, AppState>) -> Result<SyncStateInfo, AppError> {
+    let lock_path = resolve_lock_path(&state.db_path);
+    let client = SyncClient::new("http://localhost:8787".into(), "".into(), None);
+    let engine = SyncEngine::new(client, lock_path);
+
+    let db_guard = state.db.lock().map_err(|_| AppError::LockPoisoned)?;
+    let info = engine
+        .get_status_info(db_guard.connection())
+        .map_err(AppError::Database)?;
+
+    Ok(info)
+}
+
+#[tauri::command]
+pub fn list_sync_inbox(
+    review_status: Option<String>,
+    limit: Option<usize>,
+    state: State<'_, AppState>,
+) -> Result<Vec<SyncInboxItem>, AppError> {
+    let db_guard = state.db.lock().map_err(|_| AppError::LockPoisoned)?;
+    let items = SyncEngine::list_inbox(
+        db_guard.connection(),
+        review_status.as_deref(),
+        limit.unwrap_or(50),
+    )
+    .map_err(AppError::Database)?;
+
+    Ok(items)
+}
+
+#[tauri::command]
+pub fn update_sync_inbox_item(
+    source: String,
+    external_id: String,
+    review_status: String,
+    user_notes: Option<String>,
+    user_tags: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<bool, AppError> {
+    let db_guard = state.db.lock().map_err(|_| AppError::LockPoisoned)?;
+    SyncEngine::update_inbox_review(
+        db_guard.connection(),
+        &source,
+        &external_id,
+        &review_status,
+        user_notes.as_deref(),
+        user_tags.as_deref(),
+    )
+}
+
+#[tauri::command]
+pub fn convert_capture_to_entity(
+    source: String,
+    external_id: String,
+    entity_type: String,
+    entity_data: serde_json::Value,
+    user_notes: Option<String>,
+    user_tags: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ConvertCaptureResult, AppError> {
+    let mut db_guard = state.db.lock().map_err(|_| AppError::LockPoisoned)?;
+    SyncEngine::convert_capture(
+        db_guard.connection_mut(),
+        &source,
+        &external_id,
+        &entity_type,
+        entity_data,
+        user_notes.as_deref(),
+        user_tags.as_deref(),
+    )
+}
+
+#[tauri::command]
+pub async fn sync_entities_now(
+    override_url: Option<String>,
+    override_token: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<EntitySyncSummary, AppError> {
+    let (bridge_url, bearer_token) = resolve_sync_credentials(override_url, override_token);
+    let lock_path = resolve_lock_path(&state.db_path);
+
+    let client = SyncClient::new(bridge_url, bearer_token, None);
+    let engine = SyncEngine::new(client, lock_path);
+
+    let summary = engine
+        .sync_entities_cycle(&state.db)
+        .await
+        .map_err(|e| AppError::System(format!("Entity sync error: {}", e)))?;
+
+    Ok(summary)
+}
+
+#[tauri::command]
+pub fn list_sync_conflicts(
+    state: State<'_, AppState>,
+) -> Result<Vec<ActiveConflictRecord>, AppError> {
+    let db_guard = state.db.lock().map_err(|_| AppError::LockPoisoned)?;
+    let conflicts =
+        SyncEngine::list_active_conflicts(db_guard.connection()).map_err(AppError::Database)?;
+    Ok(conflicts)
+}
+
+#[tauri::command]
+pub fn list_sync_outbox(
+    status: Option<String>,
+    limit: Option<usize>,
+    state: State<'_, AppState>,
+) -> Result<Vec<OutboxMutationRecord>, AppError> {
+    let db_guard = state.db.lock().map_err(|_| AppError::LockPoisoned)?;
+    let items =
+        crate::db::sync_outbox::list_outbox(db_guard.connection(), status.as_deref(), limit)?;
+    Ok(items)
+}
+
+#[tauri::command]
+pub fn resolve_sync_conflict(
+    input: ResolveConflictInput,
+    state: State<'_, AppState>,
+) -> Result<ConflictResolutionResult, AppError> {
+    let mut db_guard = state.db.lock().map_err(|_| AppError::LockPoisoned)?;
+    let conn = db_guard.connection_mut();
+    conn.execute_batch("SAVEPOINT sp_resolve_sync_conflict;")?;
+    match crate::services::sync::resolve_conflict_in_tx(conn, input) {
+        Ok(result) => {
+            conn.execute_batch("RELEASE sp_resolve_sync_conflict;")?;
+            Ok(result)
+        }
+        Err(e) => {
+            let _ = conn.execute_batch(
+                "ROLLBACK TO sp_resolve_sync_conflict; RELEASE sp_resolve_sync_conflict;",
+            );
+            Err(e)
+        }
+    }
+}

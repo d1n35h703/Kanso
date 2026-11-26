@@ -139,7 +139,11 @@ fn get_game_tags(conn: &Connection, game_id: &str) -> Result<Vec<String>, AppErr
     Ok(tags)
 }
 
-fn sync_game_tags(tx: &Connection, game_id: &str, tags: &[String]) -> Result<Vec<String>, AppError> {
+fn sync_game_tags(
+    tx: &Connection,
+    game_id: &str,
+    tags: &[String],
+) -> Result<Vec<String>, AppError> {
     tx.execute("DELETE FROM game_tags WHERE game_id = ?1", [game_id])?;
 
     let mut resolved_tags = Vec::new();
@@ -152,7 +156,11 @@ fn sync_game_tags(tx: &Connection, game_id: &str, tags: &[String]) -> Result<Vec
         }
 
         let tag_id: Option<String> = tx
-            .query_row("SELECT id FROM tags WHERE lower(name) = ?1", [&clean], |row| row.get(0))
+            .query_row(
+                "SELECT id FROM tags WHERE lower(name) = ?1",
+                [&clean],
+                |row| row.get(0),
+            )
             .optional()?;
 
         let tag_id = match tag_id {
@@ -181,7 +189,11 @@ fn sync_game_tags(tx: &Connection, game_id: &str, tags: &[String]) -> Result<Vec
     Ok(resolved_tags)
 }
 
-fn sync_game_platforms(tx: &Connection, game_id: &str, platform_ids: &[String]) -> Result<(), AppError> {
+fn sync_game_platforms(
+    tx: &Connection,
+    game_id: &str,
+    platform_ids: &[String],
+) -> Result<(), AppError> {
     tx.execute("DELETE FROM game_platforms WHERE game_id = ?1", [game_id])?;
     for pid in platform_ids {
         let clean = pid.trim();
@@ -274,10 +286,15 @@ pub fn get_game(conn: &Connection, id: &str) -> Result<Option<GameRecord>, AppEr
     }
 }
 
-pub fn create_game(conn: &mut Connection, input: CreateGameInput) -> Result<GameRecord, AppError> {
+pub fn create_game_in_tx(
+    conn: &Connection,
+    input: CreateGameInput,
+) -> Result<GameRecord, AppError> {
     let title = input.title.trim();
     if title.is_empty() {
-        return Err(AppError::Validation("Game title cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Game title cannot be empty".to_string(),
+        ));
     }
 
     let status = input.status.as_deref().unwrap_or("Backlog");
@@ -298,22 +315,28 @@ pub fn create_game(conn: &mut Connection, input: CreateGameInput) -> Result<Game
 
     let hours = input.hours_played.unwrap_or(0.0);
     if hours < 0.0 {
-        return Err(AppError::Validation("Hours played cannot be negative".to_string()));
+        return Err(AppError::Validation(
+            "Hours played cannot be negative".to_string(),
+        ));
     }
 
     if let Some(r) = input.rating {
         if !(1..=10).contains(&r) {
-            return Err(AppError::Validation("Rating must be between 1 and 10".to_string()));
+            return Err(AppError::Validation(
+                "Rating must be between 1 and 10".to_string(),
+            ));
         }
     }
 
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
-    let is_fav = if input.is_favorite.unwrap_or(false) { 1 } else { 0 };
+    let is_fav = if input.is_favorite.unwrap_or(false) {
+        1
+    } else {
+        0
+    };
 
-    let tx = conn.transaction()?;
-
-    tx.execute(
+    conn.execute(
         "INSERT INTO games (
             id, title, remote_artwork_url, local_artwork_path, artwork_provider,
             developer, publisher, release_year, status, completion_percentage,
@@ -338,15 +361,33 @@ pub fn create_game(conn: &mut Connection, input: CreateGameInput) -> Result<Game
     )?;
 
     if let Some(ref pids) = input.platform_ids {
-        sync_game_platforms(&tx, &id, pids)?;
+        sync_game_platforms(conn, &id, pids)?;
     }
 
     if let Some(ref tags) = input.tags {
-        sync_game_tags(&tx, &id, tags)?;
+        sync_game_tags(conn, &id, tags)?;
     }
 
+    let record = get_game(conn, &id)?
+        .ok_or_else(|| AppError::System("Failed to load created game".to_string()))?;
+    let payload = serde_json::to_value(&record)
+        .map_err(|e| AppError::System(format!("Game serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        conn,
+        "game",
+        &record.id,
+        crate::db::sync_outbox::OutboxOperation::Create,
+        &payload,
+    )?;
+
+    Ok(record)
+}
+
+pub fn create_game(conn: &mut Connection, input: CreateGameInput) -> Result<GameRecord, AppError> {
+    let tx = conn.transaction()?;
+    let record = create_game_in_tx(&tx, input)?;
     tx.commit()?;
-    get_game(conn, &id)?.ok_or_else(|| AppError::System("Failed to load created game".to_string()))
+    Ok(record)
 }
 
 pub fn update_game(conn: &mut Connection, input: UpdateGameInput) -> Result<GameRecord, AppError> {
@@ -355,7 +396,9 @@ pub fn update_game(conn: &mut Connection, input: UpdateGameInput) -> Result<Game
 
     let title = input.title.as_deref().unwrap_or(&existing.title).trim();
     if title.is_empty() {
-        return Err(AppError::Validation("Game title cannot be empty".to_string()));
+        return Err(AppError::Validation(
+            "Game title cannot be empty".to_string(),
+        ));
     }
 
     let status = input.status.as_deref().unwrap_or(&existing.status);
@@ -366,7 +409,9 @@ pub fn update_game(conn: &mut Connection, input: UpdateGameInput) -> Result<Game
         )));
     }
 
-    let completion = input.completion_percentage.unwrap_or(existing.completion_percentage);
+    let completion = input
+        .completion_percentage
+        .unwrap_or(existing.completion_percentage);
     if !(0.0..=100.0).contains(&completion) {
         return Err(AppError::Validation(format!(
             "Completion percentage must be between 0.0 and 100.0, got {}",
@@ -376,17 +421,25 @@ pub fn update_game(conn: &mut Connection, input: UpdateGameInput) -> Result<Game
 
     let hours = input.hours_played.unwrap_or(existing.hours_played);
     if hours < 0.0 {
-        return Err(AppError::Validation("Hours played cannot be negative".to_string()));
+        return Err(AppError::Validation(
+            "Hours played cannot be negative".to_string(),
+        ));
     }
 
     let rating = input.rating.or(existing.rating);
     if let Some(r) = rating {
         if !(1..=10).contains(&r) {
-            return Err(AppError::Validation("Rating must be between 1 and 10".to_string()));
+            return Err(AppError::Validation(
+                "Rating must be between 1 and 10".to_string(),
+            ));
         }
     }
 
-    let is_fav = if input.is_favorite.unwrap_or(existing.is_favorite) { 1 } else { 0 };
+    let is_fav = if input.is_favorite.unwrap_or(existing.is_favorite) {
+        1
+    } else {
+        0
+    };
     let remote_artwork = input.remote_artwork_url.or(existing.remote_artwork_url);
     let developer = input.developer.or(existing.developer);
     let publisher = input.publisher.or(existing.publisher);
@@ -427,21 +480,32 @@ pub fn update_game(conn: &mut Connection, input: UpdateGameInput) -> Result<Game
         sync_game_tags(&tx, &input.id, tags)?;
     }
 
+    let record = get_game(&tx, &input.id)?
+        .ok_or_else(|| AppError::System("Failed to load updated game".to_string()))?;
+    let payload = serde_json::to_value(&record)
+        .map_err(|e| AppError::System(format!("Game serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        &tx,
+        "game",
+        &record.id,
+        crate::db::sync_outbox::OutboxOperation::Update,
+        &payload,
+    )?;
+
     tx.commit()?;
-    get_game(conn, &input.id)?.ok_or_else(|| AppError::System("Failed to load updated game".to_string()))
+    Ok(record)
 }
 
 pub fn delete_game(conn: &mut Connection, id: &str) -> Result<bool, AppError> {
+    let pre_snapshot = get_game(conn, id)?;
     let tx = conn.transaction()?;
 
     let rows_affected = tx.execute("DELETE FROM games WHERE id = ?1", [id])?;
     if rows_affected > 0 {
-        let tombstone_id = Uuid::new_v4().to_string();
-        let now = Utc::now().to_rfc3339();
-        tx.execute(
-            "INSERT INTO deletion_tombstones (id, entity_id, entity_type, deleted_at) VALUES (?1, ?2, 'game', ?3)",
-            params![tombstone_id, id, now],
-        )?;
+        let pre_payload = pre_snapshot
+            .and_then(|g| serde_json::to_value(g).ok())
+            .unwrap_or(serde_json::json!({}));
+        crate::db::sync_outbox::record_delete_mutation_in_tx(&tx, "game", id, &pre_payload)?;
     }
 
     tx.commit()?;

@@ -137,7 +137,11 @@ fn test_deterministic_tokenization_and_jaccard_similarity() {
 
     // Verify Jaccard similarity is positive and bounded
     let sim = OverlapEngine::jaccard_similarity(&tokens1, &tokens2);
-    assert!(sim > 0.20 && sim < 1.0, "Shared keywords must yield positive similarity: {}", sim);
+    assert!(
+        sim > 0.20 && sim < 1.0,
+        "Shared keywords must yield positive similarity: {}",
+        sim
+    );
 
     // Identical sets
     assert_eq!(OverlapEngine::jaccard_similarity(&tokens1, &tokens1), 1.0);
@@ -168,9 +172,10 @@ fn test_overlap_engine_deterministic_recommendations() {
         )
         .unwrap();
 
-        let analysis_brief = OverlapEngine::analyze_idea_overlap(&ollama, &brief_idea, &projects, false)
-            .await
-            .unwrap();
+        let analysis_brief =
+            OverlapEngine::analyze_idea_overlap(&ollama, &brief_idea, &projects, false)
+                .await
+                .unwrap();
         assert_eq!(analysis_brief.recommendation, "need_info");
 
         // 2. Test "feature" for strong overlap with active "Personal Desktop Hub"
@@ -186,9 +191,10 @@ fn test_overlap_engine_deterministic_recommendations() {
         )
         .unwrap();
 
-        let analysis_feature = OverlapEngine::analyze_idea_overlap(&ollama, &feature_idea, &projects, false)
-            .await
-            .unwrap();
+        let analysis_feature =
+            OverlapEngine::analyze_idea_overlap(&ollama, &feature_idea, &projects, false)
+                .await
+                .unwrap();
         assert_eq!(analysis_feature.recommendation, "feature");
         assert_eq!(
             analysis_feature.primary_matched_project_id.as_deref(),
@@ -209,9 +215,10 @@ fn test_overlap_engine_deterministic_recommendations() {
         )
         .unwrap();
 
-        let analysis_merge = OverlapEngine::analyze_idea_overlap(&ollama, &merge_idea, &projects, false)
-            .await
-            .unwrap();
+        let analysis_merge =
+            OverlapEngine::analyze_idea_overlap(&ollama, &merge_idea, &projects, false)
+                .await
+                .unwrap();
         assert_eq!(analysis_merge.recommendation, "merge");
         assert_eq!(
             analysis_merge.primary_matched_project_id.as_deref(),
@@ -231,9 +238,10 @@ fn test_overlap_engine_deterministic_recommendations() {
         )
         .unwrap();
 
-        let analysis_standalone = OverlapEngine::analyze_idea_overlap(&ollama, &standalone_idea, &projects, false)
-            .await
-            .unwrap();
+        let analysis_standalone =
+            OverlapEngine::analyze_idea_overlap(&ollama, &standalone_idea, &projects, false)
+                .await
+                .unwrap();
         assert_eq!(analysis_standalone.recommendation, "standalone");
         assert!(analysis_standalone.primary_matched_project_id.is_none());
     });
@@ -278,7 +286,9 @@ fn test_analysis_persistence_and_review_workflow() {
         assert_eq!(refreshed_idea.status, "analyzed");
 
         // Fetch latest analysis
-        let latest = get_latest_idea_analysis(db.connection(), &idea.id).unwrap().unwrap();
+        let latest = get_latest_idea_analysis(db.connection(), &idea.id)
+            .unwrap()
+            .unwrap();
         assert_eq!(latest.id, saved.id);
 
         // Review analysis: accept recommendation

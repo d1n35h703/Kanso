@@ -67,3 +67,16 @@ Use `SDLC | Phase N | Progress: X% | Task: ...`. Report phase progress and overa
 
 ## 10. Definition of done
 A task is done only when its acceptance criteria are met, code is integrated, relevant tests pass, docs are updated, no known critical issue remains, and the completion report is truthful. A phase cannot close while required gates are failing.
+
+## 11. GitHub Workflow & Remote Backup Rules
+Every agent interacting with Git or GitHub remotes must adhere to the following workflow instructions:
+1. **Task-Scoped Diff Review:** Review `git status` and `git diff` before staging. Stage only files intentionally created or modified for the scoped task. Never run blanket `git add .` or stage uninspected files.
+2. **Safe Scoped Verification:** Execute the relevant typecheck, unit, and integration tests before committing. Never commit code that breaks builds or fails test suites.
+3. **Strict Secret & Data Scan:**
+   - Verify that `.env`, `cloud/.dev.vars`, private keys, certificates, SQLite databases (`*.db`, `*.sqlite`), backups (`*.bak`), and build archives (`*.tar.gz`) are strictly ignored and not staged.
+   - Run a secret pattern scan before committing.
+   - Secrets must remain in the OS Keyring (`ksecretd`), never in git.
+4. **Private Remote Verification:** Pushes are permitted only to verified private repositories (e.g., `d1n35h703/personal-desktop-hub`). Never push to a public repository without explicit owner consent.
+5. **WIP Branch Discipline:** If a task cannot be completed cleanly or tests fail at the end of a session, commit with a clear `WIP:` prefix and push to a descriptive topic branch (`wip/<feature-name>`), never to `main`.
+6. **No Force Pushing:** Never use `git push --force` or `git push --force-with-lease` on `main`. All history must be append-only and linear or clean merges.
+

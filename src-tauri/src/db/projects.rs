@@ -4,7 +4,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-pub const VALID_PROJECT_STATUSES: &[&str] = &["current", "future", "completed", "paused", "archived"];
+pub const VALID_PROJECT_STATUSES: &[&str] =
+    &["current", "future", "completed", "paused", "archived"];
 pub const VALID_PROJECT_CATEGORIES: &[&str] = &[
     "software", "tool", "library", "research", "infra", "personal", "other",
 ];
@@ -14,7 +15,13 @@ pub const VALID_TASK_STATUSES: &[&str] = &["todo", "in_progress", "done", "cance
 pub const VALID_TASK_PRIORITIES: &[&str] = &["low", "medium", "high"];
 
 pub const VALID_MILESTONE_STATUSES: &[&str] = &["pending", "in_progress", "completed", "cancelled"];
-pub const VALID_NOTE_TYPES: &[&str] = &["general", "architecture", "meeting", "scratchpad", "decision"];
+pub const VALID_NOTE_TYPES: &[&str] = &[
+    "general",
+    "architecture",
+    "meeting",
+    "scratchpad",
+    "decision",
+];
 pub const VALID_LINK_TYPES: &[&str] = &["doc", "repo", "demo", "design", "issue", "other"];
 
 // ============================================================================
@@ -258,8 +265,8 @@ pub fn generate_slug(title: &str) -> String {
 // Projects Repository Functions
 // ============================================================================
 
-pub fn create_project(
-    conn: &mut Connection,
+pub fn create_project_in_tx(
+    conn: &Connection,
     input: CreateProjectInput,
 ) -> Result<ProjectRecord, AppError> {
     if input.title.trim().is_empty() {
@@ -273,12 +280,18 @@ pub fn create_project(
 
     let category = input.category.unwrap_or_else(|| "software".to_string());
     if !VALID_PROJECT_CATEGORIES.contains(&category.as_str()) {
-        return Err(AppError::Validation(format!("Invalid category: {}", category)));
+        return Err(AppError::Validation(format!(
+            "Invalid category: {}",
+            category
+        )));
     }
 
     let priority = input.priority.unwrap_or_else(|| "medium".to_string());
     if !VALID_PROJECT_PRIORITIES.contains(&priority.as_str()) {
-        return Err(AppError::Validation(format!("Invalid priority: {}", priority)));
+        return Err(AppError::Validation(format!(
+            "Invalid priority: {}",
+            priority
+        )));
     }
 
     let base_slug = match input.slug {
@@ -303,11 +316,13 @@ pub fn create_project(
 
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
-    let is_fav = if input.is_favorite.unwrap_or(false) { 1 } else { 0 };
+    let is_fav = if input.is_favorite.unwrap_or(false) {
+        1
+    } else {
+        0
+    };
 
-    let tx = conn.transaction()?;
-
-    tx.execute(
+    conn.execute(
         r#"
         INSERT INTO projects (
             id, title, slug, description, problem_statement, goals,
@@ -350,15 +365,18 @@ pub fn create_project(
             if t_clean.is_empty() {
                 continue;
             }
-            let tag_id: String = match tx.query_row(
-                "SELECT id FROM tags WHERE name = ?1 COLLATE NOCASE",
-                [&t_clean],
-                |row| row.get(0),
-            ).optional()? {
+            let tag_id: String = match conn
+                .query_row(
+                    "SELECT id FROM tags WHERE name = ?1 COLLATE NOCASE",
+                    [&t_clean],
+                    |row| row.get(0),
+                )
+                .optional()?
+            {
                 Some(existing_id) => existing_id,
                 None => {
                     let new_id = Uuid::new_v4().to_string();
-                    tx.execute(
+                    conn.execute(
                         "INSERT INTO tags (id, name, created_at) VALUES (?1, ?2, ?3)",
                         params![new_id, t_clean, now],
                     )?;
@@ -366,7 +384,7 @@ pub fn create_project(
                 }
             };
 
-            tx.execute(
+            conn.execute(
                 "INSERT OR IGNORE INTO project_tags (project_id, tag_id) VALUES (?1, ?2)",
                 params![id, tag_id],
             )?;
@@ -374,9 +392,28 @@ pub fn create_project(
         }
     }
 
-    tx.commit()?;
+    let record = get_project_record(conn, &id)?;
+    let payload = serde_json::to_value(&record)
+        .map_err(|e| AppError::System(format!("Project serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        conn,
+        "project",
+        &record.id,
+        crate::db::sync_outbox::OutboxOperation::Create,
+        &payload,
+    )?;
 
-    get_project_record(conn, &id)
+    Ok(record)
+}
+
+pub fn create_project(
+    conn: &mut Connection,
+    input: CreateProjectInput,
+) -> Result<ProjectRecord, AppError> {
+    let tx = conn.transaction()?;
+    let record = create_project_in_tx(&tx, input)?;
+    tx.commit()?;
+    Ok(record)
 }
 
 pub fn update_project(
@@ -413,7 +450,10 @@ pub fn update_project(
 
     let category = input.category.unwrap_or(existing.category);
     if !VALID_PROJECT_CATEGORIES.contains(&category.as_str()) {
-        return Err(AppError::Validation(format!("Invalid category: {}", category)));
+        return Err(AppError::Validation(format!(
+            "Invalid category: {}",
+            category
+        )));
     }
 
     let status = input.status.unwrap_or(existing.status);
@@ -423,7 +463,10 @@ pub fn update_project(
 
     let priority = input.priority.unwrap_or(existing.priority);
     if !VALID_PROJECT_PRIORITIES.contains(&priority.as_str()) {
-        return Err(AppError::Validation(format!("Invalid priority: {}", priority)));
+        return Err(AppError::Validation(format!(
+            "Invalid priority: {}",
+            priority
+        )));
     }
 
     let description = input.description.or(existing.description);
@@ -470,17 +513,23 @@ pub fn update_project(
     )?;
 
     if let Some(tags) = input.tags {
-        tx.execute("DELETE FROM project_tags WHERE project_id = ?1", [&input.id])?;
+        tx.execute(
+            "DELETE FROM project_tags WHERE project_id = ?1",
+            [&input.id],
+        )?;
         for t in tags {
             let t_clean = t.trim().to_lowercase();
             if t_clean.is_empty() {
                 continue;
             }
-            let tag_id: String = match tx.query_row(
-                "SELECT id FROM tags WHERE name = ?1 COLLATE NOCASE",
-                [&t_clean],
-                |row| row.get(0),
-            ).optional()? {
+            let tag_id: String = match tx
+                .query_row(
+                    "SELECT id FROM tags WHERE name = ?1 COLLATE NOCASE",
+                    [&t_clean],
+                    |row| row.get(0),
+                )
+                .optional()?
+            {
                 Some(existing_id) => existing_id,
                 None => {
                     let new_id = Uuid::new_v4().to_string();
@@ -498,13 +547,33 @@ pub fn update_project(
         }
     }
 
+    let record = get_project_record(&tx, &input.id)?;
+    let payload = serde_json::to_value(&record)
+        .map_err(|e| AppError::System(format!("Project serialization failed: {}", e)))?;
+    crate::db::sync_outbox::record_mutation_in_tx(
+        &tx,
+        "project",
+        &record.id,
+        crate::db::sync_outbox::OutboxOperation::Update,
+        &payload,
+    )?;
+
     tx.commit()?;
 
-    get_project_record(conn, &input.id)
+    Ok(record)
 }
 
 pub fn delete_project(conn: &mut Connection, id: &str) -> Result<bool, AppError> {
-    let affected = conn.execute("DELETE FROM projects WHERE id = ?1", [id])?;
+    let pre_snapshot = get_project(conn, id)?;
+    let tx = conn.transaction()?;
+    let affected = tx.execute("DELETE FROM projects WHERE id = ?1", [id])?;
+    if affected > 0 {
+        let pre_payload = pre_snapshot
+            .and_then(|p| serde_json::to_value(p).ok())
+            .unwrap_or(serde_json::json!({}));
+        crate::db::sync_outbox::record_delete_mutation_in_tx(&tx, "project", id, &pre_payload)?;
+    }
+    tx.commit()?;
     Ok(affected > 0)
 }
 
@@ -520,32 +589,35 @@ pub fn get_project_record(conn: &Connection, id: &str) -> Result<ProjectRecord, 
         "#,
     )?;
 
-    let project = stmt.query_row([id], |row| {
-        Ok(ProjectRecord {
-            id: row.get(0)?,
-            title: row.get(1)?,
-            slug: row.get(2)?,
-            description: row.get(3)?,
-            problem_statement: row.get(4)?,
-            goals: row.get(5)?,
-            category: row.get(6)?,
-            status: row.get(7)?,
-            priority: row.get(8)?,
-            start_date: row.get(9)?,
-            target_date: row.get(10)?,
-            completion_date: row.get(11)?,
-            tech_stack: row.get(12)?,
-            architecture_notes: row.get(13)?,
-            documentation_url: row.get(14)?,
-            is_favorite: row.get::<_, i64>(15)? == 1,
-            progress_percentage: row.get(16)?,
-            tags: Vec::new(),
-            created_at: row.get(17)?,
-            updated_at: row.get(18)?,
+    let project = stmt
+        .query_row([id], |row| {
+            Ok(ProjectRecord {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                slug: row.get(2)?,
+                description: row.get(3)?,
+                problem_statement: row.get(4)?,
+                goals: row.get(5)?,
+                category: row.get(6)?,
+                status: row.get(7)?,
+                priority: row.get(8)?,
+                start_date: row.get(9)?,
+                target_date: row.get(10)?,
+                completion_date: row.get(11)?,
+                tech_stack: row.get(12)?,
+                architecture_notes: row.get(13)?,
+                documentation_url: row.get(14)?,
+                is_favorite: row.get::<_, i64>(15)? == 1,
+                progress_percentage: row.get(16)?,
+                tags: Vec::new(),
+                created_at: row.get(17)?,
+                updated_at: row.get(18)?,
+            })
         })
-    }).optional()?;
+        .optional()?;
 
-    let mut record = project.ok_or_else(|| AppError::NotFound(format!("Project not found: {}", id)))?;
+    let mut record =
+        project.ok_or_else(|| AppError::NotFound(format!("Project not found: {}", id)))?;
 
     // Load tags
     let mut tag_stmt = conn.prepare(
@@ -573,7 +645,10 @@ pub fn get_project(conn: &Connection, id: &str) -> Result<Option<ProjectRecord>,
     }
 }
 
-pub fn get_project_detail(conn: &Connection, id: &str) -> Result<Option<ProjectDetailRecord>, AppError> {
+pub fn get_project_detail(
+    conn: &Connection,
+    id: &str,
+) -> Result<Option<ProjectDetailRecord>, AppError> {
     let project = match get_project_record(conn, id) {
         Ok(p) => p,
         Err(AppError::NotFound(_)) => return Ok(None),
@@ -715,16 +790,25 @@ pub fn create_milestone(
     input: CreateMilestoneInput,
 ) -> Result<ProjectMilestoneRecord, AppError> {
     if input.title.trim().is_empty() {
-        return Err(AppError::Validation("Milestone title cannot be empty".into()));
+        return Err(AppError::Validation(
+            "Milestone title cannot be empty".into(),
+        ));
     }
     let status = input.status.unwrap_or_else(|| "pending".to_string());
     if !VALID_MILESTONE_STATUSES.contains(&status.as_str()) {
-        return Err(AppError::Validation(format!("Invalid milestone status: {}", status)));
+        return Err(AppError::Validation(format!(
+            "Invalid milestone status: {}",
+            status
+        )));
     }
 
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
-    let completed_at = if status == "completed" { Some(now.clone()) } else { None };
+    let completed_at = if status == "completed" {
+        Some(now.clone())
+    } else {
+        None
+    };
 
     conn.execute(
         r#"
@@ -757,12 +841,17 @@ pub fn update_milestone(
 
     let title = input.title.unwrap_or(existing.title);
     if title.trim().is_empty() {
-        return Err(AppError::Validation("Milestone title cannot be empty".into()));
+        return Err(AppError::Validation(
+            "Milestone title cannot be empty".into(),
+        ));
     }
 
     let status = input.status.unwrap_or(existing.status);
     if !VALID_MILESTONE_STATUSES.contains(&status.as_str()) {
-        return Err(AppError::Validation(format!("Invalid milestone status: {}", status)));
+        return Err(AppError::Validation(format!(
+            "Invalid milestone status: {}",
+            status
+        )));
     }
 
     let completed_at = match status.as_str() {
@@ -836,10 +925,14 @@ pub fn get_milestone(conn: &Connection, id: &str) -> Result<ProjectMilestoneReco
             created_at: row.get(8)?,
             updated_at: row.get(9)?,
         })
-    }).map_err(|e| AppError::NotFound(format!("Milestone not found: {}: {}", id, e)))
+    })
+    .map_err(|e| AppError::NotFound(format!("Milestone not found: {}: {}", id, e)))
 }
 
-pub fn list_milestones(conn: &Connection, project_id: &str) -> Result<Vec<ProjectMilestoneRecord>, AppError> {
+pub fn list_milestones(
+    conn: &Connection,
+    project_id: &str,
+) -> Result<Vec<ProjectMilestoneRecord>, AppError> {
     let mut stmt = conn.prepare(
         r#"
         SELECT
@@ -888,24 +981,37 @@ pub fn list_milestones(conn: &Connection, project_id: &str) -> Result<Vec<Projec
 // Tasks Repository Functions
 // ============================================================================
 
-pub fn create_task(conn: &Connection, input: CreateTaskInput) -> Result<ProjectTaskRecord, AppError> {
+pub fn create_task(
+    conn: &Connection,
+    input: CreateTaskInput,
+) -> Result<ProjectTaskRecord, AppError> {
     if input.title.trim().is_empty() {
         return Err(AppError::Validation("Task title cannot be empty".into()));
     }
 
     let status = input.status.unwrap_or_else(|| "todo".to_string());
     if !VALID_TASK_STATUSES.contains(&status.as_str()) {
-        return Err(AppError::Validation(format!("Invalid task status: {}", status)));
+        return Err(AppError::Validation(format!(
+            "Invalid task status: {}",
+            status
+        )));
     }
 
     let priority = input.priority.unwrap_or_else(|| "medium".to_string());
     if !VALID_TASK_PRIORITIES.contains(&priority.as_str()) {
-        return Err(AppError::Validation(format!("Invalid task priority: {}", priority)));
+        return Err(AppError::Validation(format!(
+            "Invalid task priority: {}",
+            priority
+        )));
     }
 
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
-    let completed_at = if status == "done" { Some(now.clone()) } else { None };
+    let completed_at = if status == "done" {
+        Some(now.clone())
+    } else {
+        None
+    };
 
     conn.execute(
         r#"
@@ -933,7 +1039,10 @@ pub fn create_task(conn: &Connection, input: CreateTaskInput) -> Result<ProjectT
     get_task(conn, &id)
 }
 
-pub fn update_task(conn: &Connection, input: UpdateTaskInput) -> Result<ProjectTaskRecord, AppError> {
+pub fn update_task(
+    conn: &Connection,
+    input: UpdateTaskInput,
+) -> Result<ProjectTaskRecord, AppError> {
     let existing = get_task(conn, &input.id)?;
     let now = Utc::now().to_rfc3339();
 
@@ -944,12 +1053,18 @@ pub fn update_task(conn: &Connection, input: UpdateTaskInput) -> Result<ProjectT
 
     let status = input.status.unwrap_or(existing.status);
     if !VALID_TASK_STATUSES.contains(&status.as_str()) {
-        return Err(AppError::Validation(format!("Invalid task status: {}", status)));
+        return Err(AppError::Validation(format!(
+            "Invalid task status: {}",
+            status
+        )));
     }
 
     let priority = input.priority.unwrap_or(existing.priority);
     if !VALID_TASK_PRIORITIES.contains(&priority.as_str()) {
-        return Err(AppError::Validation(format!("Invalid task priority: {}", priority)));
+        return Err(AppError::Validation(format!(
+            "Invalid task priority: {}",
+            priority
+        )));
     }
 
     let completed_at = match status.as_str() {
@@ -989,7 +1104,11 @@ pub fn update_task(conn: &Connection, input: UpdateTaskInput) -> Result<ProjectT
     get_task(conn, &input.id)
 }
 
-pub fn toggle_task(conn: &Connection, task_id: &str, is_done: bool) -> Result<ProjectTaskRecord, AppError> {
+pub fn toggle_task(
+    conn: &Connection,
+    task_id: &str,
+    is_done: bool,
+) -> Result<ProjectTaskRecord, AppError> {
     let now = Utc::now().to_rfc3339();
     let status = if is_done { "done" } else { "todo" };
     let completed_at = if is_done { Some(now.clone()) } else { None };
@@ -1033,7 +1152,8 @@ pub fn get_task(conn: &Connection, id: &str) -> Result<ProjectTaskRecord, AppErr
             created_at: row.get(11)?,
             updated_at: row.get(12)?,
         })
-    }).map_err(|e| AppError::NotFound(format!("Task not found: {}: {}", id, e)))
+    })
+    .map_err(|e| AppError::NotFound(format!("Task not found: {}: {}", id, e)))
 }
 
 pub fn list_tasks(conn: &Connection, project_id: &str) -> Result<Vec<ProjectTaskRecord>, AppError> {
@@ -1077,14 +1197,20 @@ pub fn list_tasks(conn: &Connection, project_id: &str) -> Result<Vec<ProjectTask
 // Notes Repository Functions
 // ============================================================================
 
-pub fn create_note(conn: &Connection, input: CreateNoteInput) -> Result<ProjectNoteRecord, AppError> {
+pub fn create_note(
+    conn: &Connection,
+    input: CreateNoteInput,
+) -> Result<ProjectNoteRecord, AppError> {
     if input.title.trim().is_empty() {
         return Err(AppError::Validation("Note title cannot be empty".into()));
     }
 
     let note_type = input.note_type.unwrap_or_else(|| "general".to_string());
     if !VALID_NOTE_TYPES.contains(&note_type.as_str()) {
-        return Err(AppError::Validation(format!("Invalid note type: {}", note_type)));
+        return Err(AppError::Validation(format!(
+            "Invalid note type: {}",
+            note_type
+        )));
     }
 
     let id = Uuid::new_v4().to_string();
@@ -1101,7 +1227,10 @@ pub fn create_note(conn: &Connection, input: CreateNoteInput) -> Result<ProjectN
     get_note(conn, &id)
 }
 
-pub fn update_note(conn: &Connection, input: UpdateNoteInput) -> Result<ProjectNoteRecord, AppError> {
+pub fn update_note(
+    conn: &Connection,
+    input: UpdateNoteInput,
+) -> Result<ProjectNoteRecord, AppError> {
     let existing = get_note(conn, &input.id)?;
     let now = Utc::now().to_rfc3339();
 
@@ -1113,7 +1242,10 @@ pub fn update_note(conn: &Connection, input: UpdateNoteInput) -> Result<ProjectN
     let content = input.content.unwrap_or(existing.content);
     let note_type = input.note_type.unwrap_or(existing.note_type);
     if !VALID_NOTE_TYPES.contains(&note_type.as_str()) {
-        return Err(AppError::Validation(format!("Invalid note type: {}", note_type)));
+        return Err(AppError::Validation(format!(
+            "Invalid note type: {}",
+            note_type
+        )));
     }
 
     conn.execute(
@@ -1144,7 +1276,8 @@ pub fn get_note(conn: &Connection, id: &str) -> Result<ProjectNoteRecord, AppErr
             created_at: row.get(5)?,
             updated_at: row.get(6)?,
         })
-    }).map_err(|e| AppError::NotFound(format!("Note not found: {}: {}", id, e)))
+    })
+    .map_err(|e| AppError::NotFound(format!("Note not found: {}: {}", id, e)))
 }
 
 pub fn list_notes(conn: &Connection, project_id: &str) -> Result<Vec<ProjectNoteRecord>, AppError> {
@@ -1175,7 +1308,10 @@ pub fn list_notes(conn: &Connection, project_id: &str) -> Result<Vec<ProjectNote
 // Links Repository Functions
 // ============================================================================
 
-pub fn create_link(conn: &Connection, input: CreateLinkInput) -> Result<ProjectLinkRecord, AppError> {
+pub fn create_link(
+    conn: &Connection,
+    input: CreateLinkInput,
+) -> Result<ProjectLinkRecord, AppError> {
     if input.label.trim().is_empty() {
         return Err(AppError::Validation("Link label cannot be empty".into()));
     }
@@ -1185,7 +1321,10 @@ pub fn create_link(conn: &Connection, input: CreateLinkInput) -> Result<ProjectL
 
     let link_type = input.link_type.unwrap_or_else(|| "doc".to_string());
     if !VALID_LINK_TYPES.contains(&link_type.as_str()) {
-        return Err(AppError::Validation(format!("Invalid link type: {}", link_type)));
+        return Err(AppError::Validation(format!(
+            "Invalid link type: {}",
+            link_type
+        )));
     }
 
     let id = Uuid::new_v4().to_string();

@@ -15,7 +15,13 @@ impl HeuristicEngine {
         let dep_lower: Vec<String> = dependencies.iter().map(|d| d.to_lowercase()).collect();
 
         // 1. Desktop Application
-        if fw_lower.iter().any(|f| f.contains("tauri") || f.contains("electron") || f.contains("gtk") || f.contains("qt") || f.contains("iced")) {
+        if fw_lower.iter().any(|f| {
+            f.contains("tauri")
+                || f.contains("electron")
+                || f.contains("gtk")
+                || f.contains("qt")
+                || f.contains("iced")
+        }) {
             return ("desktop".to_string(), 0.95);
         }
 
@@ -49,12 +55,21 @@ impl HeuristicEngine {
         }
 
         // 4. CLI Tool
-        if dep_lower.iter().any(|d| d.contains("clap") || d.contains("structopt") || d.contains("click") || d.contains("cobra")) {
+        if dep_lower.iter().any(|d| {
+            d.contains("clap")
+                || d.contains("structopt")
+                || d.contains("click")
+                || d.contains("cobra")
+        }) {
             return ("cli_tool".to_string(), 0.85);
         }
 
         // 5. Library / Package
-        if languages.iter().any(|l| l.language == "Rust" || l.language == "Go" || l.language == "TypeScript") && frameworks.is_empty() {
+        if languages
+            .iter()
+            .any(|l| l.language == "Rust" || l.language == "Go" || l.language == "TypeScript")
+            && frameworks.is_empty()
+        {
             return ("library".to_string(), 0.75);
         }
 
@@ -75,7 +90,10 @@ impl HeuristicEngine {
             }
         }
 
-        let primary_lang = languages.first().map(|l| l.language.as_str()).unwrap_or("Software");
+        let primary_lang = languages
+            .first()
+            .map(|l| l.language.as_str())
+            .unwrap_or("Software");
         if !frameworks.is_empty() {
             format!(
                 "{} project built with {} and {}.",
@@ -141,7 +159,11 @@ impl HeuristicEngine {
         }
 
         // 4. Milestone Progress Proposal
-        let (category, _) = Self::infer_category(&input.detected_languages, &input.detected_frameworks, &input.detected_dependencies);
+        let (category, _) = Self::infer_category(
+            &input.detected_languages,
+            &input.detected_frameworks,
+            &input.detected_dependencies,
+        );
         let milestones_suggestion = match category.as_str() {
             "desktop" => "1. Architecture & Native Bridge, 2. UI Layout & State System, 3. Native Integration & Verification, 4. Release Packaging",
             "backend_api" => "1. Database Schema & Migrations, 2. REST/RPC Route Handlers, 3. Authentication & Security Middleware, 4. Integration Tests & API Docs",
@@ -168,19 +190,43 @@ impl HeuristicEngine {
     ) -> ProposalValidationResult {
         let mut errors = Vec::new();
 
-        let valid_types = ["tech_stack", "capabilities", "description", "milestone_progress"];
+        let valid_types = [
+            "tech_stack",
+            "capabilities",
+            "description",
+            "milestone_progress",
+        ];
         if !valid_types.contains(&proposal.proposal_type.as_str()) {
-            errors.push(format!("Invalid proposal type '{}'", proposal.proposal_type));
+            errors.push(format!(
+                "Invalid proposal type '{}'",
+                proposal.proposal_type
+            ));
         }
 
         if proposal.proposed_value.trim().is_empty() {
             errors.push("Proposed value cannot be empty".to_string());
         }
 
-        // Security check: reject shell injection or script tags
+        // Security check: reject shell injection, script tags, SQL injection, and prompt injection payloads
         let lower = proposal.proposed_value.to_lowercase();
-        if lower.contains("<script") || lower.contains("javascript:") || lower.contains("rm -rf") || lower.contains("curl ") || lower.contains("| sh") {
-            errors.push("Dangerous payload or script pattern detected in proposed value".to_string());
+        if lower.contains("<script")
+            || lower.contains("javascript:")
+            || lower.contains("rm -rf")
+            || lower.contains("curl ")
+            || lower.contains("| sh")
+            || lower.contains("drop table")
+            || lower.contains("delete from")
+            || lower.contains("ignore previous instructions")
+            || lower.contains("disregard instructions")
+            || lower.contains("system prompt:")
+            || lower.contains("jailbreak")
+            || lower.contains("eval(")
+            || lower.contains("exec(")
+        {
+            errors.push(
+                "Dangerous payload, prompt injection pattern, or unauthorized script detected in proposed value"
+                    .to_string(),
+            );
         }
 
         // Grounding check for tech_stack: reject if claim contains completely unsubstantiated technologies
@@ -198,14 +244,26 @@ impl HeuristicEngine {
             for token in tokens {
                 let token_lower = token.to_lowercase();
                 // ignore percentage numbers or noise
-                if token_lower.starts_with('(') || token_lower.ends_with(')') || token_lower.ends_with('%') {
+                if token_lower.starts_with('(')
+                    || token_lower.ends_with(')')
+                    || token_lower.ends_with('%')
+                {
                     continue;
                 }
                 total_checked += 1;
 
-                let in_frameworks = evidence.detected_frameworks.iter().any(|f| f.to_lowercase().contains(&token_lower));
-                let in_languages = evidence.detected_languages.iter().any(|l| l.language.to_lowercase().contains(&token_lower));
-                let in_deps = evidence.detected_dependencies.iter().any(|d| d.to_lowercase().contains(&token_lower));
+                let in_frameworks = evidence
+                    .detected_frameworks
+                    .iter()
+                    .any(|f| f.to_lowercase().contains(&token_lower));
+                let in_languages = evidence
+                    .detected_languages
+                    .iter()
+                    .any(|l| l.language.to_lowercase().contains(&token_lower));
+                let in_deps = evidence
+                    .detected_dependencies
+                    .iter()
+                    .any(|d| d.to_lowercase().contains(&token_lower));
 
                 if in_frameworks || in_languages || in_deps {
                     substantiated += 1;

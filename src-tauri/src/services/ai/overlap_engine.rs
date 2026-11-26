@@ -1,6 +1,4 @@
-use crate::db::ideas::{
-    IdeaRecord, ProjectComparisonResult, SaveIdeaAnalysisInput,
-};
+use crate::db::ideas::{IdeaRecord, ProjectComparisonResult, SaveIdeaAnalysisInput};
 use crate::db::projects::ProjectRecord;
 use crate::error::AppError;
 use crate::services::ai::ollama::OllamaService;
@@ -11,24 +9,167 @@ use std::collections::HashSet;
 pub struct OverlapEngine;
 
 const STOP_WORDS: &[&str] = &[
-    "a", "about", "above", "after", "again", "all", "am", "an", "and", "any", "are", "as", "at",
-    "be", "because", "been", "before", "being", "below", "between", "both", "but", "by", "could",
-    "did", "do", "does", "doing", "down", "during", "each", "few", "for", "from", "further", "had",
-    "has", "have", "having", "he", "her", "here", "hers", "herself", "him", "himself", "his", "how",
-    "i", "if", "in", "into", "is", "it", "its", "itself", "just", "me", "more", "most", "my",
-    "myself", "no", "nor", "not", "of", "off", "on", "once", "only", "or", "other", "our", "ours",
-    "ourselves", "out", "over", "own", "same", "she", "should", "so", "some", "such", "than", "that",
-    "the", "their", "theirs", "them", "themselves", "then", "there", "these", "they", "this",
-    "those", "through", "to", "too", "under", "until", "up", "very", "was", "we", "were", "what",
-    "when", "where", "which", "while", "who", "whom", "why", "with", "would", "you", "your",
-    "yours", "yourself", "yourselves", "app", "application", "project", "build", "create", "tool",
-    "system", "want", "like", "need",
+    "a",
+    "about",
+    "above",
+    "after",
+    "again",
+    "all",
+    "am",
+    "an",
+    "and",
+    "any",
+    "are",
+    "as",
+    "at",
+    "be",
+    "because",
+    "been",
+    "before",
+    "being",
+    "below",
+    "between",
+    "both",
+    "but",
+    "by",
+    "could",
+    "did",
+    "do",
+    "does",
+    "doing",
+    "down",
+    "during",
+    "each",
+    "few",
+    "for",
+    "from",
+    "further",
+    "had",
+    "has",
+    "have",
+    "having",
+    "he",
+    "her",
+    "here",
+    "hers",
+    "herself",
+    "him",
+    "himself",
+    "his",
+    "how",
+    "i",
+    "if",
+    "in",
+    "into",
+    "is",
+    "it",
+    "its",
+    "itself",
+    "just",
+    "me",
+    "more",
+    "most",
+    "my",
+    "myself",
+    "no",
+    "nor",
+    "not",
+    "of",
+    "off",
+    "on",
+    "once",
+    "only",
+    "or",
+    "other",
+    "our",
+    "ours",
+    "ourselves",
+    "out",
+    "over",
+    "own",
+    "same",
+    "she",
+    "should",
+    "so",
+    "some",
+    "such",
+    "than",
+    "that",
+    "the",
+    "their",
+    "theirs",
+    "them",
+    "themselves",
+    "then",
+    "there",
+    "these",
+    "they",
+    "this",
+    "those",
+    "through",
+    "to",
+    "too",
+    "under",
+    "until",
+    "up",
+    "very",
+    "was",
+    "we",
+    "were",
+    "what",
+    "when",
+    "where",
+    "which",
+    "while",
+    "who",
+    "whom",
+    "why",
+    "with",
+    "would",
+    "you",
+    "your",
+    "yours",
+    "yourself",
+    "yourselves",
+    "app",
+    "application",
+    "project",
+    "build",
+    "create",
+    "tool",
+    "system",
+    "want",
+    "like",
+    "need",
 ];
 
 const KNOWN_TECHS: &[&str] = &[
-    "rust", "tauri", "react", "sqlite", "python", "fastapi", "typescript", "javascript",
-    "go", "gin", "docker", "vue", "postgres", "postgresql", "axum", "actix", "tokio",
-    "tailwind", "css", "html", "next", "vite", "nodejs", "node", "redis", "mongodb",
+    "rust",
+    "tauri",
+    "react",
+    "sqlite",
+    "python",
+    "fastapi",
+    "typescript",
+    "javascript",
+    "go",
+    "gin",
+    "docker",
+    "vue",
+    "postgres",
+    "postgresql",
+    "axum",
+    "actix",
+    "tokio",
+    "tailwind",
+    "css",
+    "html",
+    "next",
+    "vite",
+    "nodejs",
+    "node",
+    "redis",
+    "mongodb",
 ];
 
 #[derive(Debug, Deserialize)]
@@ -164,7 +305,9 @@ impl OverlapEngine {
         if allow_ai {
             let status = ollama.check_status().await;
             if status.available && status.model_installed && status.memory_sufficient {
-                if let Ok(semantic_res) = Self::run_semantic_analysis(ollama, idea, &scored_projects).await {
+                if let Ok(semantic_res) =
+                    Self::run_semantic_analysis(ollama, idea, &scored_projects).await
+                {
                     return Ok(semantic_res);
                 }
             }
@@ -225,8 +368,12 @@ impl OverlapEngine {
             )
         };
 
-        let matched_features_json = serde_json::to_string(&top_shared).unwrap_or_else(|_| "[]".to_string());
-        let primary_matched_project_id = if recommendation != "standalone" && recommendation != "need_info" && recommendation != "save_for_later" {
+        let matched_features_json =
+            serde_json::to_string(&top_shared).unwrap_or_else(|_| "[]".to_string());
+        let primary_matched_project_id = if recommendation != "standalone"
+            && recommendation != "need_info"
+            && recommendation != "save_for_later"
+        {
             top_project.map(|p| p.id.clone())
         } else {
             None
@@ -299,7 +446,11 @@ Output strict JSON in this exact structure:
             idea.raw_input,
             idea.summary.as_deref().unwrap_or("None"),
             idea.problem_statement.as_deref().unwrap_or("None"),
-            if top_candidates.is_empty() { "No existing projects found.".to_string() } else { top_candidates.join("\n\n") }
+            if top_candidates.is_empty() {
+                "No existing projects found.".to_string()
+            } else {
+                top_candidates.join("\n\n")
+            }
         );
 
         let system_prompt = "You are an expert technical architect and project intelligence engine in a local personal desktop hub. Analyze the user's idea against existing projects and recommend one of the 7 exact actions: standalone, feature, extend, merge, reuse, save_for_later, need_info. Output strictly valid JSON matching the schema.";
@@ -328,14 +479,18 @@ Output strict JSON in this exact structure:
             _ => "standalone",
         };
 
-        let primary_id = if valid_rec != "standalone" && valid_rec != "need_info" && valid_rec != "save_for_later" {
+        let primary_id = if valid_rec != "standalone"
+            && valid_rec != "need_info"
+            && valid_rec != "save_for_later"
+        {
             candidates.first().map(|(p, _, _)| p.id.clone())
         } else {
             None
         };
 
         let det_score = candidates.first().map(|(_, s, _)| *s).unwrap_or(0.0);
-        let matched_json = serde_json::to_string(&parsed.matched_features).unwrap_or_else(|_| "[]".to_string());
+        let matched_json =
+            serde_json::to_string(&parsed.matched_features).unwrap_or_else(|_| "[]".to_string());
 
         Ok(SaveIdeaAnalysisInput {
             idea_id: idea.id.clone(),
@@ -388,7 +543,8 @@ Output strict JSON in this exact structure:
         let tech_sim = Self::jaccard_similarity(&tech_a, &tech_b);
 
         let shared_technologies: Vec<String> = tech_a.intersection(&tech_b).cloned().collect();
-        let overlapping_keywords: Vec<String> = tokens_a.intersection(&tokens_b).cloned().take(10).collect();
+        let overlapping_keywords: Vec<String> =
+            tokens_a.intersection(&tokens_b).cloned().take(10).collect();
 
         let mut shared_capabilities = Vec::new();
         if tech_a.contains("tauri") && tech_b.contains("tauri") {

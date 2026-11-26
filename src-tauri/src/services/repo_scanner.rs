@@ -89,13 +89,7 @@ const EXCLUDED_DIRS: &[&str] = &[
     ".gnupg",
 ];
 
-const SENSITIVE_PREFIXES: &[&str] = &[
-    ".env",
-    "id_rsa",
-    "id_dsa",
-    "id_ecdsa",
-    "id_ed25519",
-];
+const SENSITIVE_PREFIXES: &[&str] = &[".env", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"];
 
 const SENSITIVE_EXACT: &[&str] = &[
     "credentials.json",
@@ -116,16 +110,7 @@ const SENSITIVE_EXACT: &[&str] = &[
 ];
 
 const SENSITIVE_EXTENSIONS: &[&str] = &[
-    "key",
-    "pem",
-    "p12",
-    "pfx",
-    "pkcs12",
-    "kdbx",
-    "crt",
-    "cer",
-    "der",
-    "ovpn",
+    "key", "pem", "p12", "pfx", "pkcs12", "kdbx", "crt", "cer", "der", "ovpn",
 ];
 
 pub fn is_excluded_dir(dir_name: &str) -> bool {
@@ -288,7 +273,12 @@ impl LocalRepoScanner {
             }
         }
 
-        Ok((current_commit, current_branch, default_branch, recent_commits))
+        Ok((
+            current_commit,
+            current_branch,
+            default_branch,
+            recent_commits,
+        ))
     }
 
     /// Performs the complete secure read-only scan of a local repository.
@@ -333,7 +323,8 @@ impl LocalRepoScanner {
         let mut manifest_descriptions = Vec::new();
 
         for (manifest_type, path) in &found_manifests {
-            let (deps, frameworks, desc) = Self::parse_manifest(manifest_type, path, &canonical_root)?;
+            let (deps, frameworks, desc) =
+                Self::parse_manifest(manifest_type, path, &canonical_root)?;
             detected_dependencies.extend(deps);
             detected_frameworks.extend(frameworks);
             if let Some(d) = desc {
@@ -347,7 +338,10 @@ impl LocalRepoScanner {
         if detected_languages.iter().any(|l| l.language == "Rust") {
             detected_frameworks.insert("Rust".to_string());
         }
-        if detected_languages.iter().any(|l| l.language == "TypeScript") {
+        if detected_languages
+            .iter()
+            .any(|l| l.language == "TypeScript")
+        {
             detected_frameworks.insert("TypeScript".to_string());
         }
         if detected_languages.iter().any(|l| l.language == "Python") {
@@ -377,7 +371,9 @@ impl LocalRepoScanner {
         let mut inferred_capabilities = Vec::new();
         for f in &detected_frameworks {
             match f.as_str() {
-                "Tauri" => inferred_capabilities.push("Desktop Application (Cross-Platform)".into()),
+                "Tauri" => {
+                    inferred_capabilities.push("Desktop Application (Cross-Platform)".into())
+                }
                 "React" => inferred_capabilities.push("Interactive Web/Desktop UI".into()),
                 "Axum" | "Actix Web" | "Rocket" | "Express" | "FastAPI" | "Django" | "Gin" => {
                     inferred_capabilities.push("HTTP Web API Backend".into())
@@ -385,7 +381,9 @@ impl LocalRepoScanner {
                 "SQLite" | "rusqlite" | "SQLx" | "Diesel" | "SQLAlchemy" => {
                     inferred_capabilities.push("Relational SQL Persistence".into())
                 }
-                "Tailwind CSS" => inferred_capabilities.push("Modern Design System & Styling".into()),
+                "Tailwind CSS" => {
+                    inferred_capabilities.push("Modern Design System & Styling".into())
+                }
                 "Tokio" => inferred_capabilities.push("Asynchronous Multi-threaded Runtime".into()),
                 _ => {}
             }
@@ -483,7 +481,8 @@ impl LocalRepoScanner {
                     proposal_type: "capabilities".into(),
                     current_value: None,
                     proposed_value: inferred_capabilities.join(", "),
-                    evidence_summary: "Inferred from detected frameworks and runtime libraries".into(),
+                    evidence_summary: "Inferred from detected frameworks and runtime libraries"
+                        .into(),
                 });
             }
         }
@@ -804,7 +803,11 @@ impl LocalRepoScanner {
                         if let Some(deps) = proj.get("dependencies").and_then(|d| d.as_array()) {
                             for dep_val in deps {
                                 if let Some(s) = dep_val.as_str() {
-                                    let pkg_name = s.split(&['=', '>', '<', '~', ';'][..]).next().unwrap_or("").trim();
+                                    let pkg_name = s
+                                        .split(&['=', '>', '<', '~', ';'][..])
+                                        .next()
+                                        .unwrap_or("")
+                                        .trim();
                                     if !pkg_name.is_empty() {
                                         dependencies.push(DependencyInfo {
                                             name: pkg_name.to_string(),
@@ -820,7 +823,10 @@ impl LocalRepoScanner {
                     }
                     if let Some(poetry) = v.get("tool").and_then(|t| t.get("poetry")) {
                         if description.is_none() {
-                            description = poetry.get("description").and_then(|d| d.as_str()).map(String::from);
+                            description = poetry
+                                .get("description")
+                                .and_then(|d| d.as_str())
+                                .map(String::from);
                         }
                         if let Some(deps) = poetry.get("dependencies").and_then(|d| d.as_table()) {
                             for (pkg, _) in deps {
@@ -842,7 +848,11 @@ impl LocalRepoScanner {
                     if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with('-') {
                         continue;
                     }
-                    let pkg_name = trimmed.split(&['=', '>', '<', '~', ';'][..]).next().unwrap_or("").trim();
+                    let pkg_name = trimmed
+                        .split(&['=', '>', '<', '~', ';'][..])
+                        .next()
+                        .unwrap_or("")
+                        .trim();
                     if !pkg_name.is_empty() {
                         dependencies.push(DependencyInfo {
                             name: pkg_name.to_string(),
@@ -874,7 +884,11 @@ impl LocalRepoScanner {
                         let parts: Vec<&str> = entry.split_whitespace().collect();
                         if !parts.is_empty() {
                             let pkg = parts[0];
-                            let ver = if parts.len() > 1 { Some(parts[1].to_string()) } else { None };
+                            let ver = if parts.len() > 1 {
+                                Some(parts[1].to_string())
+                            } else {
+                                None
+                            };
                             dependencies.push(DependencyInfo {
                                 name: pkg.to_string(),
                                 version: ver,
@@ -896,7 +910,8 @@ impl LocalRepoScanner {
                     } else if trimmed.contains("</dependencies>") {
                         in_dependencies = false;
                     } else if in_dependencies {
-                        if trimmed.starts_with("<artifactId>") && trimmed.ends_with("</artifactId>") {
+                        if trimmed.starts_with("<artifactId>") && trimmed.ends_with("</artifactId>")
+                        {
                             let current_artifact = trimmed
                                 .replace("<artifactId>", "")
                                 .replace("</artifactId>", "")
@@ -961,33 +976,75 @@ impl LocalRepoScanner {
 
     fn check_js_framework(pkg: &str, frameworks: &mut HashSet<String>) {
         match pkg {
-            "react" | "react-dom" => { frameworks.insert("React".into()); }
-            "@tauri-apps/api" => { frameworks.insert("Tauri".into()); }
-            "next" => { frameworks.insert("Next.js".into()); }
-            "vue" => { frameworks.insert("Vue".into()); }
-            "svelte" => { frameworks.insert("Svelte".into()); }
-            "express" => { frameworks.insert("Express".into()); }
-            "fastify" => { frameworks.insert("Fastify".into()); }
-            "tailwindcss" => { frameworks.insert("Tailwind CSS".into()); }
-            "vite" => { frameworks.insert("Vite".into()); }
-            "electron" => { frameworks.insert("Electron".into()); }
-            "vitest" => { frameworks.insert("Vitest".into()); }
-            "jest" => { frameworks.insert("Jest".into()); }
+            "react" | "react-dom" => {
+                frameworks.insert("React".into());
+            }
+            "@tauri-apps/api" => {
+                frameworks.insert("Tauri".into());
+            }
+            "next" => {
+                frameworks.insert("Next.js".into());
+            }
+            "vue" => {
+                frameworks.insert("Vue".into());
+            }
+            "svelte" => {
+                frameworks.insert("Svelte".into());
+            }
+            "express" => {
+                frameworks.insert("Express".into());
+            }
+            "fastify" => {
+                frameworks.insert("Fastify".into());
+            }
+            "tailwindcss" => {
+                frameworks.insert("Tailwind CSS".into());
+            }
+            "vite" => {
+                frameworks.insert("Vite".into());
+            }
+            "electron" => {
+                frameworks.insert("Electron".into());
+            }
+            "vitest" => {
+                frameworks.insert("Vitest".into());
+            }
+            "jest" => {
+                frameworks.insert("Jest".into());
+            }
             _ => {}
         }
     }
 
     fn check_rust_framework(pkg: &str, frameworks: &mut HashSet<String>) {
         match pkg {
-            "tauri" => { frameworks.insert("Tauri".into()); }
-            "axum" => { frameworks.insert("Axum".into()); }
-            "actix-web" => { frameworks.insert("Actix Web".into()); }
-            "rocket" => { frameworks.insert("Rocket".into()); }
-            "tokio" => { frameworks.insert("Tokio".into()); }
-            "rusqlite" | "sqlite" => { frameworks.insert("SQLite".into()); }
-            "diesel" => { frameworks.insert("Diesel".into()); }
-            "sqlx" => { frameworks.insert("SQLx".into()); }
-            "serde" => { frameworks.insert("Serde".into()); }
+            "tauri" => {
+                frameworks.insert("Tauri".into());
+            }
+            "axum" => {
+                frameworks.insert("Axum".into());
+            }
+            "actix-web" => {
+                frameworks.insert("Actix Web".into());
+            }
+            "rocket" => {
+                frameworks.insert("Rocket".into());
+            }
+            "tokio" => {
+                frameworks.insert("Tokio".into());
+            }
+            "rusqlite" | "sqlite" => {
+                frameworks.insert("SQLite".into());
+            }
+            "diesel" => {
+                frameworks.insert("Diesel".into());
+            }
+            "sqlx" => {
+                frameworks.insert("SQLx".into());
+            }
+            "serde" => {
+                frameworks.insert("Serde".into());
+            }
             _ => {}
         }
     }
@@ -995,14 +1052,30 @@ impl LocalRepoScanner {
     fn check_python_framework(pkg: &str, frameworks: &mut HashSet<String>) {
         let lower = pkg.to_lowercase();
         match lower.as_str() {
-            "django" => { frameworks.insert("Django".into()); }
-            "fastapi" => { frameworks.insert("FastAPI".into()); }
-            "flask" => { frameworks.insert("Flask".into()); }
-            "sqlalchemy" => { frameworks.insert("SQLAlchemy".into()); }
-            "pydantic" => { frameworks.insert("Pydantic".into()); }
-            "torch" | "pytorch" => { frameworks.insert("PyTorch".into()); }
-            "tensorflow" => { frameworks.insert("TensorFlow".into()); }
-            "pandas" => { frameworks.insert("Pandas".into()); }
+            "django" => {
+                frameworks.insert("Django".into());
+            }
+            "fastapi" => {
+                frameworks.insert("FastAPI".into());
+            }
+            "flask" => {
+                frameworks.insert("Flask".into());
+            }
+            "sqlalchemy" => {
+                frameworks.insert("SQLAlchemy".into());
+            }
+            "pydantic" => {
+                frameworks.insert("Pydantic".into());
+            }
+            "torch" | "pytorch" => {
+                frameworks.insert("PyTorch".into());
+            }
+            "tensorflow" => {
+                frameworks.insert("TensorFlow".into());
+            }
+            "pandas" => {
+                frameworks.insert("Pandas".into());
+            }
             _ => {}
         }
     }
@@ -1030,9 +1103,15 @@ impl LocalRepoScanner {
 
     fn check_ruby_framework(pkg: &str, frameworks: &mut HashSet<String>) {
         match pkg {
-            "rails" => { frameworks.insert("Ruby on Rails".into()); }
-            "sinatra" => { frameworks.insert("Sinatra".into()); }
-            "sidekiq" => { frameworks.insert("Sidekiq".into()); }
+            "rails" => {
+                frameworks.insert("Ruby on Rails".into());
+            }
+            "sinatra" => {
+                frameworks.insert("Sinatra".into());
+            }
+            "sidekiq" => {
+                frameworks.insert("Sidekiq".into());
+            }
             _ => {}
         }
     }

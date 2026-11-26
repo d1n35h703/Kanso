@@ -1,9 +1,7 @@
 use crate::error::AppError;
 use crate::services::ai::heuristics::HeuristicEngine;
 use crate::services::ai::ollama::OllamaService;
-use crate::services::ai::types::{
-    GeneratedProposal, InferenceRequest, ProposalGenerationInput,
-};
+use crate::services::ai::types::{GeneratedProposal, InferenceRequest, ProposalGenerationInput};
 use serde::Deserialize;
 
 pub struct ProposalEngine;
@@ -90,9 +88,18 @@ Output JSON in this exact structure:
             input.repo_name,
             languages.join(", "),
             input.detected_frameworks.join(", "),
-            input.detected_dependencies.iter().take(20).cloned().collect::<Vec<_>>().join(", "),
+            input
+                .detected_dependencies
+                .iter()
+                .take(20)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", "),
             input.inferred_capabilities.join(", "),
-            input.readme_summary.as_deref().unwrap_or("No documentation")
+            input
+                .readme_summary
+                .as_deref()
+                .unwrap_or("No documentation")
         )
     }
 
@@ -113,7 +120,8 @@ Output JSON in this exact structure:
                 evidence_summary: format!(
                     "[Provenance: local_model ({})] {}",
                     DEFAULT_OLLAMA_MODEL_STR,
-                    item.evidence_summary.unwrap_or_else(|| "Generated from repository evidence".to_string())
+                    item.evidence_summary
+                        .unwrap_or_else(|| "Generated from repository evidence".to_string())
                 ),
                 provenance: "local_model".to_string(),
                 confidence: 0.90,

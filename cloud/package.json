@@ -1,0 +1,23 @@
+{
+  "name": "personal-hub-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.6.4",
+    "@cloudflare/workers-types": "^4.20250204.0",
+    "typescript": "^5.7.3",
+    "vitest": "2.1.8",
+    "wrangler": "^3.109.2"
+  },
+  "allowScripts": {
+    "workerd@1.20250204.0": true,
+    "workerd@1.20250718.0": true,
+    "esbuild@0.17.19": true,
+    "esbuild@0.21.5": true
+  }
+}
