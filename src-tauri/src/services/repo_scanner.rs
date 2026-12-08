@@ -539,20 +539,28 @@ impl LocalRepoScanner {
 
             let path = entry.path();
             let file_name = entry.file_name().to_string_lossy().to_string();
+            let file_type = match entry.file_type() {
+                Ok(ft) => ft,
+                Err(_) => continue,
+            };
 
-            // 1. Symlink escape & sensitive-target check
-            if entry.file_type().map(|ft| ft.is_symlink()).unwrap_or(false) {
-                if let Ok(resolved) = fs::canonicalize(&path) {
-                    if !resolved.starts_with(canonical_root)
-                        || is_sensitive_path(&resolved, canonical_root)
-                    {
-                        // Skip symlink escaping root OR pointing to a sensitive file (e.g. .env, secrets)
-                        continue;
-                    }
-                } else {
+            // 1. Symlink escape & sensitive-target check (only canonicalize symlinks!)
+            let (is_dir, resolved_dir) = if file_type.is_symlink() {
+                let resolved = match fs::canonicalize(&path) {
+                    Ok(r) => r,
+                    Err(_) => continue,
+                };
+                if !resolved.starts_with(canonical_root)
+                    || is_sensitive_path(&resolved, canonical_root)
+                {
+                    // Skip symlink escaping root OR pointing to a sensitive file (e.g. .env, secrets)
                     continue;
                 }
-            }
+                let target_is_dir = resolved.is_dir();
+                (target_is_dir, Some(resolved))
+            } else {
+                (file_type.is_dir(), None)
+            };
 
             // 2. Sensitive path exclusion (checks both directory components and file name relative to root)
             if is_sensitive_path(&path, canonical_root) {
@@ -560,26 +568,20 @@ impl LocalRepoScanner {
             }
 
             // 3. Directory traversal
-            if path.is_dir() {
+            if is_dir {
                 if is_excluded_dir(&file_name) {
                     continue;
                 }
-                let canonical_target = match fs::canonicalize(&path) {
-                    Ok(c) => c,
-                    Err(_) => continue,
-                };
-                if !canonical_target.starts_with(canonical_root) {
-                    // Escaped approved root via directory symlink
-                    continue;
-                }
-                if !visited_dirs.insert(canonical_target.clone()) {
+                // Non-symlink children of a canonical directory are already canonical and inside canonical_root
+                let next_dir = resolved_dir.unwrap_or(path);
+                if !visited_dirs.insert(next_dir.clone()) {
                     // Prevent recursive symlink cycle or duplicate directory traversal!
                     continue;
                 }
 
                 Self::traverse_directory(
                     canonical_root,
-                    &canonical_target,
+                    &next_dir,
                     depth + 1,
                     file_count,
                     loc_estimate,

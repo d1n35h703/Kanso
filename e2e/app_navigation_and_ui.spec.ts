@@ -236,6 +236,17 @@ const mockIpcHandler = `
             pending_review_count: 1,
             total_inbox_count: 1
           };
+        case "sync_now":
+          return {
+            status: "up_to_date",
+            pulled_count: 0,
+            inserted_count: 0,
+            duplicates_count: 0,
+            previous_watermark: 142,
+            new_watermark: 142,
+            pages_processed: 1,
+            error_message: null
+          };
         case "get_ai_platform_status_cmd":
           return {
             ollama_available: true,
@@ -256,7 +267,14 @@ const mockIpcHandler = `
           return {
             has_tmdb: false,
             has_steam: false,
-            has_igdb: false
+            has_igdb: false,
+            has_openrouter_api_key: false
+          };
+        case "get_openrouter_config_cmd":
+          return {
+            has_api_key: false,
+            model: "openrouter/free",
+            auto_sort_on_sync: true
           };
         case "list_collections_cmd":
           return [];
@@ -314,30 +332,29 @@ test.describe("Personal Desktop Hub — Playwright E2E UI & Navigation Verificat
     await expect(page.locator("aside")).toBeVisible();
 
     // Verify TopBar metrics
-    await expect(page.getByText("Arch Linux • Wayland").first()).toBeVisible();
-    await expect(page.locator("text=SQLite WAL (#42)").first()).toBeVisible();
+    await expect(page.locator("text=Local Ready").first()).toBeVisible();
 
     // Verify Dashboard configurable widgets
-    await expect(page.locator("text=Persistence Engine")).toBeVisible();
-    await expect(page.locator("text=Security Perimeter")).toBeVisible();
-    await expect(page.locator("text=Target Environment")).toBeVisible();
-    await expect(page.locator("text=Durable Sync Bridge")).toBeVisible();
+    await expect(page.locator("text=Storage").first()).toBeVisible();
+    await expect(page.locator("text=Privacy").first()).toBeVisible();
+    await expect(page.locator("text=System").first()).toBeVisible();
+    await expect(page.locator("text=Sync").first()).toBeVisible();
   });
 
   test("2. Complete Navigation: Traverse all 10 domain routes via sidebar", async ({ page }) => {
     await page.goto("/");
 
     const routesToTest = [
-      { name: "Games", to: "/games", title: "Games Catalog & Progress" },
-      { name: "Movies", to: "/movies", title: "Movies & Watchlist" },
-      { name: "Series", to: "/series", title: "Series & Episode Tracker" },
-      { name: "Anime", to: "/anime", title: "Anime & Season Progress" },
-      { name: "Books", to: "/books", title: "Books & Reading Lists" },
-      { name: "Websites", to: "/websites", title: "Websites & Bookmarks" },
-      { name: "Projects", to: "/projects", title: "Projects & Ideas Intelligence" },
-      { name: "AI Assistant", to: "/ai", title: "AI Assistant Workspace" },
-      { name: "Inbox", to: "/inbox", title: "Inbox & Capture Review" },
-      { name: "Settings", to: "/settings", title: "System Settings & Storage" },
+      { name: "Games", to: "/games", title: "Games" },
+      { name: "Movies", to: "/movies", title: "Movies" },
+      { name: "Series", to: "/series", title: "Series" },
+      { name: "Anime", to: "/anime", title: "Anime" },
+      { name: "Books", to: "/books", title: "Books" },
+      { name: "Websites", to: "/websites", title: "Websites" },
+      { name: "Projects", to: "/projects", title: "Projects" },
+      { name: "AI Assistant", to: "/ai", title: "AI Assistant" },
+      { name: "Inbox", to: "/inbox", title: "Inbox" },
+      { name: "Settings", to: "/settings", title: "Settings" },
     ];
 
     for (const route of routesToTest) {
@@ -357,7 +374,7 @@ test.describe("Personal Desktop Hub — Playwright E2E UI & Navigation Verificat
     await page.goto("/");
 
     // Click Search / Command Palette trigger button in TopBar
-    const searchTrigger = page.locator('button:has-text("Search or type Ctrl+K")');
+    const searchTrigger = page.locator('button:has-text("Search...")');
     await expect(searchTrigger).toBeVisible();
     await searchTrigger.click();
 
@@ -373,7 +390,7 @@ test.describe("Personal Desktop Hub — Playwright E2E UI & Navigation Verificat
   test("4. Capture Inbox: Interactive tab switching (Messages vs Sync Conflicts)", async ({ page }) => {
     await page.goto("#/inbox");
 
-    await expect(page.locator("header h2")).toHaveText("Inbox & Capture Review");
+    await expect(page.locator("header h2")).toHaveText("Inbox");
     await expect(page.locator("text=Waiting:")).toBeVisible();
     await expect(page.locator('button:has-text("History")')).toBeVisible();
 
@@ -390,11 +407,11 @@ test.describe("Personal Desktop Hub — Playwright E2E UI & Navigation Verificat
   test("5. AI Assistant Page: Renders status, model cards, and quota", async ({ page }) => {
     await page.goto("#/ai");
 
-    await expect(page.locator("header h2")).toHaveText("AI Assistant Workspace");
+    await expect(page.locator("header h2")).toHaveText("AI Assistant");
     await expect(page.locator("text=qwen3.5:0.8b").first()).toBeVisible();
-    await expect(page.locator("text=Local Ollama").first()).toBeVisible();
-    await expect(page.locator("text=Free Cloud Tier").first()).toBeVisible();
-    await expect(page.locator("text=Strict ₹0 / Month").first()).toBeVisible();
+    await expect(page.locator("text=Local AI (Ollama)").first()).toBeVisible();
+    await expect(page.locator("text=Free Cloud AI").first()).toBeVisible();
+    await expect(page.locator("text=₹0 / Month").first()).toBeVisible();
   });
 
   test("6. External Network Isolation Verification", async ({ page }) => {

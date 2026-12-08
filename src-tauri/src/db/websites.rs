@@ -487,16 +487,26 @@ pub fn get_website(conn: &Connection, id: &str) -> Result<Option<Website>, AppEr
 }
 
 pub fn list_websites(conn: &Connection, filter: WebsiteFilter) -> Result<Vec<Website>, AppError> {
+    let has_tag_filter = filter
+        .tag
+        .as_ref()
+        .map(|t| !t.is_empty())
+        .unwrap_or(false);
+
     let mut sql = String::from(
         r#"SELECT DISTINCT w.id, w.raw_url, w.normalized_url, w.title, w.description, w.favicon_url,
                            w.category_id, c.name, w.is_favorite, w.is_archived, w.notes,
                            w.created_at, w.updated_at
             FROM websites w
-            LEFT JOIN website_categories c ON w.category_id = c.id
-            LEFT JOIN website_tags wt ON w.id = wt.website_id
-            LEFT JOIN tags t ON wt.tag_id = t.id
-            WHERE w.is_archived = 0"#,
+            LEFT JOIN website_categories c ON w.category_id = c.id"#,
     );
+
+    if has_tag_filter {
+        sql.push_str(
+            " JOIN website_tags wt ON w.id = wt.website_id JOIN tags t ON wt.tag_id = t.id",
+        );
+    }
+    sql.push_str(" WHERE w.is_archived = 0");
 
     let mut param_values: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
 
@@ -515,8 +525,8 @@ pub fn list_websites(conn: &Connection, filter: WebsiteFilter) -> Result<Vec<Web
 
     if let Some(tag) = filter.tag {
         if !tag.is_empty() {
-            sql.push_str(" AND t.name = ?");
-            param_values.push(Box::new(tag.to_lowercase()));
+            sql.push_str(" AND lower(t.name) = lower(?)");
+            param_values.push(Box::new(tag));
         }
     }
 
@@ -538,69 +548,31 @@ pub fn list_websites(conn: &Connection, filter: WebsiteFilter) -> Result<Vec<Web
     let params_slice: Vec<&dyn rusqlite::ToSql> = param_values.iter().map(|b| b.as_ref()).collect();
 
     let rows = stmt.query_map(params_slice.as_slice(), |row| {
-        Ok((
-            row.get::<_, String>(0)?,
-            row.get::<_, String>(1)?,
-            row.get::<_, String>(2)?,
-            row.get::<_, String>(3)?,
-            row.get::<_, Option<String>>(4)?,
-            row.get::<_, Option<String>>(5)?,
-            row.get::<_, Option<String>>(6)?,
-            row.get::<_, Option<String>>(7)?,
-            row.get::<_, i64>(8)? == 1,
-            row.get::<_, i64>(9)? == 1,
-            row.get::<_, Option<String>>(10)?,
-            row.get::<_, String>(11)?,
-            row.get::<_, String>(12)?,
-        ))
+        Ok(Website {
+            id: row.get(0)?,
+            raw_url: row.get(1)?,
+            normalized_url: row.get(2)?,
+            title: row.get(3)?,
+            description: row.get(4)?,
+            favicon_url: row.get(5)?,
+            category_id: row.get(6)?,
+            category_name: row.get(7)?,
+            is_favorite: row.get::<_, i64>(8)? == 1,
+            is_archived: row.get::<_, i64>(9)? == 1,
+            notes: row.get(10)?,
+            tags: Vec::new(),
+            created_at: row.get(11)?,
+            updated_at: row.get(12)?,
+        })
     })?;
 
-    let mut websites = Vec::new();
-    for item in rows {
-        let (
-            id,
-            raw_url,
-            normalized_url,
-            title,
-            description,
-            favicon_url,
-            category_id,
-            category_name,
-            is_favorite,
-            is_archived,
-            notes,
-            created_at,
-            updated_at,
-        ) = item?;
-
-        // Query tags for website
-        let mut tag_stmt = conn.prepare(
-            "SELECT t.name FROM tags t
-             JOIN website_tags wt ON t.id = wt.tag_id
-             WHERE wt.website_id = ?1 ORDER BY t.name ASC",
-        )?;
-        let tag_rows = tag_stmt.query_map([&id], |row| row.get::<_, String>(0))?;
-        let mut tags = Vec::new();
-        for t in tag_rows {
-            tags.push(t?);
+    let mut websites: Vec<Website> = rows.collect::<Result<_, _>>()?;
+    let ids: Vec<String> = websites.iter().map(|w| w.id.clone()).collect();
+    let mut tags_map = crate::db::batch::batch_load_tags(conn, "website_tags", "website_id", &ids)?;
+    for w in &mut websites {
+        if let Some(tags) = tags_map.remove(&w.id) {
+            w.tags = tags;
         }
-
-        websites.push(Website {
-            id,
-            raw_url,
-            normalized_url,
-            title,
-            description,
-            favicon_url,
-            category_id,
-            category_name,
-            is_favorite,
-            is_archived,
-            notes,
-            tags,
-            created_at,
-            updated_at,
-        });
     }
 
     Ok(websites)

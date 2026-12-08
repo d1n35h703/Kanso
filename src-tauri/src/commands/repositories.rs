@@ -18,26 +18,30 @@ use tauri::State;
 // ============================================================================
 
 #[tauri::command]
-pub fn register_repository_cmd(
+pub async fn register_repository_cmd(
     state: State<'_, AppState>,
     input: RegisterRepositoryInput,
 ) -> Result<RepositoryRecord, String> {
+    // Perform filesystem canonicalization & git inspection BEFORE acquiring the DB Mutex
+    let mut sanitized_input = input.clone();
+    if sanitized_input.repo_type == "local" {
+        if let Some(path) = sanitized_input.local_path.clone() {
+            let canonical_str = tokio::task::spawn_blocking(move || {
+                let canonical =
+                    LocalRepoScanner::canonicalize_root(&path).map_err(|e| e.to_string())?;
+                LocalRepoScanner::inspect_git(&canonical).map_err(|e| e.to_string())?;
+                Ok::<String, String>(canonical.to_string_lossy().to_string())
+            })
+            .await
+            .map_err(|e| format!("Repository inspection task failed: {}", e))??;
+            sanitized_input.local_path = Some(canonical_str);
+        }
+    }
+
     let mut db = state
         .db
         .lock()
         .map_err(|_| "Database lock poisoned".to_string())?;
-
-    // If local repo, validate path and canonicalize before registering
-    let mut sanitized_input = input.clone();
-    if sanitized_input.repo_type == "local" {
-        if let Some(ref path) = sanitized_input.local_path {
-            let canonical = LocalRepoScanner::canonicalize_root(path).map_err(|e| e.to_string())?;
-            // Verify git repo
-            LocalRepoScanner::inspect_git(&canonical).map_err(|e| e.to_string())?;
-            sanitized_input.local_path = Some(canonical.to_string_lossy().to_string());
-        }
-    }
-
     register_repository(db.connection_mut(), sanitized_input).map_err(|e| e.to_string())
 }
 
@@ -126,7 +130,7 @@ pub fn list_project_repositories_cmd(
 // ============================================================================
 
 #[tauri::command]
-pub fn scan_local_repository_cmd(
+pub async fn scan_local_repository_cmd(
     state: State<'_, AppState>,
     repository_id: String,
 ) -> Result<RepositoryScanRecord, String> {
@@ -156,7 +160,12 @@ pub fn scan_local_repository_cmd(
         (path, projects)
     };
 
-    let scan_res = LocalRepoScanner::scan(&repository_id, &local_path, &linked_projects);
+    let repo_id_for_scan = repository_id.clone();
+    let scan_res = tokio::task::spawn_blocking(move || {
+        LocalRepoScanner::scan(&repo_id_for_scan, &local_path, &linked_projects)
+    })
+    .await
+    .map_err(|e| format!("Repository scan task failed: {}", e))?;
 
     let mut db = state
         .db
@@ -239,7 +248,7 @@ pub async fn scan_github_repository_cmd(
 }
 
 #[tauri::command]
-pub fn check_and_run_due_scans_cmd(state: State<'_, AppState>) -> Result<usize, String> {
+pub async fn check_and_run_due_scans_cmd(state: State<'_, AppState>) -> Result<usize, String> {
     let due_repos = {
         let db = state
             .db
@@ -259,7 +268,14 @@ pub fn check_and_run_due_scans_cmd(state: State<'_, AppState>) -> Result<usize, 
                         .map_err(|_| "Database lock poisoned".to_string())?;
                     get_linked_projects(db.connection(), &repo.id).unwrap_or_default()
                 };
-                match LocalRepoScanner::scan(&repo.id, path, &projects) {
+                let repo_id = repo.id.clone();
+                let scan_path = path.clone();
+                let scan_res = tokio::task::spawn_blocking(move || {
+                    LocalRepoScanner::scan(&repo_id, &scan_path, &projects)
+                })
+                .await
+                .map_err(|e| format!("Due scan task failed: {}", e))?;
+                match scan_res {
                     Ok(scan_output) => {
                         let mut db = state
                             .db

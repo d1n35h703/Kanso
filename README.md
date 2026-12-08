@@ -1,4 +1,33 @@
-# Personal Desktop Hub --- Documentation Pack 0.2 — Rebuilt
+# Personal Desktop Hub
+
+A **local-first personal desktop library, project workspace, Telegram inbox, and zero-cost hybrid AI hub** built for **Arch Linux + KDE Plasma (Wayland)** with **Tauri 2, React/TypeScript, Rust, and SQLite**.
+
+## Highlights
+
+- **All-in-One Local-First Library:** Manage Websites, Movies, TV Series, Anime, Books, Games, Ideas, and Software Projects completely offline in an encrypted-keychain-backed SQLite database (`WAL` mode + automatic two-way sync outbox).
+- **Telegram Capture + Auto-Sync:** Capture links, titles, or ideas from Telegram even while your desktop is offline via a ₹0/month Cloudflare Worker + D1 bridge. Background Auto-Sync pulls new messages automatically and preserves both versions on sync conflicts.
+- **Hybrid Privacy-First AI (₹0/month):** Non-project inbox captures can be auto-sorted via free OpenRouter `:free` models (`openrouter/free`), while private repositories, source code, and project notes stay strictly local with Ollama (`qwen3.5:0.8b`) and deterministic fallbacks.
+- **Read-Only Project Intelligence:** Scan local Git repositories read-only to detect tech stacks, manifests, and overlap with captured ideas — all profile changes require preview and explicit owner approval.
+- **Tactile Minimalist UI:** Modular Teenage-Engineering-inspired interface with persistent Light & Matte-Black Dark Mode (`Cmd/Ctrl + K` command palette).
+
+## Install on Arch Linux (`pacman`)
+
+Download the latest `.pkg.tar.zst` package from **GitHub Releases** and install it directly with `pacman`:
+
+```bash
+sudo pacman -U personal-desktop-hub-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+Or build and install locally from source with `makepkg`:
+
+```bash
+cd packaging/arch
+makepkg -si
+```
+
+---
+
+## Documentation Pack 0.2
 
 This pack is the planning and engineering source of truth for a
 single-user, local-first desktop hub with Telegram capture and hybrid

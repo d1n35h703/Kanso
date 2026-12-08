@@ -112,24 +112,24 @@ export function CreateProjectModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className="w-full max-w-lg bg-[#101214] border border-[#202428] rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+        className="w-full max-w-lg bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-none shadow-[6px_6px_0_var(--color-ink)] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#202428] bg-[#14171a]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-rule)] bg-[var(--color-surface)]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#d98b48]/10 border border-[#d98b48]/30 flex items-center justify-center text-[#d98b48]">
+            <div className="w-9 h-9 rounded-[2px] bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
               <FolderGit2 className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="modal-title" className="text-base font-semibold text-[#f3f0ea]">
+              <h2 id="modal-title" className="text-base font-semibold text-[var(--color-ink)]">
                 Create New Project
               </h2>
-              <p className="text-xs text-[#a3a6a8]">Add an initiative to your desktop workspace</p>
+              <p className="text-xs text-[var(--color-ink-2)]">Add an initiative to your desktop workspace</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#747a7d] hover:text-[#f3f0ea] hover:bg-[#191d20] transition-colors cursor-pointer"
+            className="p-1.5 rounded-[2px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
             title="Close Modal (Esc)"
           >
             <X className="w-5 h-5" />
@@ -139,32 +139,32 @@ export function CreateProjectModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4 max-h-[75vh]">
           {errorMessage && (
-            <div className="p-3.5 rounded-lg bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
+            <div className="p-3.5 rounded-[2px] bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)] mt-0.5" />
               <div>{errorMessage}</div>
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-[#f3f0ea]">
-              Project Title <span className="text-[#d98b48]">*</span>
+            <label className="block text-xs font-medium text-[var(--color-ink)]">
+              Project Title <span className="text-[var(--color-accent)]">*</span>
             </label>
             <input
               type="text"
               placeholder="e.g. Personal Desktop Hub"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] placeholder-[#747a7d] focus:outline-none focus:border-[#d98b48]"
+              className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
             />
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-[#a3a6a8]">Category</label>
+              <label className="block text-xs font-medium text-[var(--color-ink-2)]">Category</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] focus:outline-none focus:border-[#d98b48]"
+                className="w-full px-2.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="software">Software</option>
                 <option value="tool">Tool</option>
@@ -175,11 +175,11 @@ export function CreateProjectModal({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-[#a3a6a8]">Status</label>
+              <label className="block text-xs font-medium text-[var(--color-ink-2)]">Status</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] focus:outline-none focus:border-[#d98b48]"
+                className="w-full px-2.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="current">Current (Active)</option>
                 <option value="future">Future (Backlog)</option>
@@ -190,11 +190,11 @@ export function CreateProjectModal({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-[#a3a6a8]">Priority</label>
+              <label className="block text-xs font-medium text-[var(--color-ink-2)]">Priority</label>
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] focus:outline-none focus:border-[#d98b48]"
+                className="w-full px-2.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -205,54 +205,54 @@ export function CreateProjectModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-[#a3a6a8]">Description</label>
+            <label className="block text-xs font-medium text-[var(--color-ink-2)]">Description</label>
             <textarea
               rows={2}
               placeholder="Short overview of the project scope and purpose"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] placeholder-[#747a7d] focus:outline-none focus:border-[#d98b48] resize-none"
+              className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)] resize-none"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-[#a3a6a8]">Tech Stack (Comma-separated)</label>
+            <label className="block text-xs font-medium text-[var(--color-ink-2)]">Tech Stack (Comma-separated)</label>
             <input
               type="text"
               placeholder="e.g. Rust, Tauri, React, SQLite, TypeScript"
               value={techStack}
               onChange={(e) => setTechStack(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] placeholder-[#747a7d] focus:outline-none focus:border-[#d98b48] font-mono"
+              className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)] font-mono"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-[#a3a6a8]">Problem Statement</label>
+            <label className="block text-xs font-medium text-[var(--color-ink-2)]">Problem Statement</label>
             <input
               type="text"
               placeholder="What core friction does this project solve?"
               value={problemStatement}
               onChange={(e) => setProblemStatement(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] placeholder-[#747a7d] focus:outline-none focus:border-[#d98b48]"
+              className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-[#a3a6a8]">Key Goals</label>
+            <label className="block text-xs font-medium text-[var(--color-ink-2)]">Key Goals</label>
             <input
               type="text"
               placeholder="Primary milestone or success criteria"
               value={goals}
               onChange={(e) => setGoals(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] placeholder-[#747a7d] focus:outline-none focus:border-[#d98b48]"
+              className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
             />
           </div>
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[#202428] bg-[#14171a] flex items-center justify-between">
-          <div className="text-[11px] text-[#747a7d]">
-            <kbd className="px-1.5 py-0.5 rounded bg-[#191d20] border border-[#2d3338] text-[10px] text-[#a3a6a8] mr-1">
+        <div className="p-4 border-t border-[var(--color-rule)] bg-[var(--color-surface)] flex items-center justify-between">
+          <div className="text-[11px] text-[var(--color-muted)]">
+            <kbd className="px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-rule)] text-[10px] text-[var(--color-ink-2)] mr-1">
               Ctrl+Enter
             </kbd>
             to create

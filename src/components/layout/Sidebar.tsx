@@ -18,23 +18,23 @@ import {
 } from "lucide-react";
 
 interface NavItem {
+  code: string;
   name: string;
   to: string;
   icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
 }
 
 const navItems: NavItem[] = [
-  { name: "Dashboard", to: "/", icon: LayoutDashboard },
-  { name: "Games", to: "/games", icon: Gamepad2 },
-  { name: "Movies", to: "/movies", icon: Film },
-  { name: "Series", to: "/series", icon: Tv },
-  { name: "Anime", to: "/anime", icon: Sparkles },
-  { name: "Books", to: "/books", icon: BookOpen },
-  { name: "Websites", to: "/websites", icon: Globe },
-  { name: "Projects", to: "/projects", icon: FolderGit2 },
-  { name: "AI Assistant", to: "/ai", icon: Bot },
-  { name: "Inbox", to: "/inbox", icon: Inbox, badge: "New" },
+  { code: "01", name: "Dashboard", to: "/", icon: LayoutDashboard },
+  { code: "02", name: "Games", to: "/games", icon: Gamepad2 },
+  { code: "03", name: "Movies", to: "/movies", icon: Film },
+  { code: "04", name: "Series", to: "/series", icon: Tv },
+  { code: "05", name: "Anime", to: "/anime", icon: Sparkles },
+  { code: "06", name: "Books", to: "/books", icon: BookOpen },
+  { code: "07", name: "Websites", to: "/websites", icon: Globe },
+  { code: "08", name: "Projects", to: "/projects", icon: FolderGit2 },
+  { code: "09", name: "AI Assistant", to: "/ai", icon: Bot },
+  { code: "10", name: "Inbox", to: "/inbox", icon: Inbox },
 ];
 
 export function Sidebar() {
@@ -44,30 +44,30 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "h-screen sticky top-0 flex flex-col justify-between border-r border-[#202428] bg-[#101214] transition-all duration-200 z-30 select-none shrink-0",
-        sidebarCollapsed ? "w-16" : "w-60",
+        "h-screen sticky top-0 flex flex-col justify-between border-r border-[var(--color-rule-subtle)] bg-[var(--color-surface)] z-30 select-none shrink-0",
+        sidebarCollapsed ? "w-16" : "w-56",
       )}
     >
       {/* Brand Header */}
       <div>
-        <div className="h-14 flex items-center justify-between px-3.5 border-b border-[#202428]">
+        <div className="h-14 flex items-center justify-between px-3.5 border-b border-[var(--color-rule-subtle)]">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="w-8 h-8 rounded-lg bg-[#d98b48] flex items-center justify-center font-bold text-[#101214] shrink-0 text-sm shadow-[0_0_12px_rgba(217,139,72,0.25)]">
+            <div className="w-7 h-7 rounded-[2px] bg-[var(--color-accent)] border-[1.5px] border-[var(--color-rule)] shadow-[2px_2px_0_var(--color-shadow)] flex items-center justify-center font-bold text-[var(--color-accent-ink)] shrink-0 text-xs">
               H
             </div>
             {!sidebarCollapsed && (
               <div className="flex flex-col truncate">
-                <span className="text-xs font-bold text-[#f3f0ea] tracking-tight truncate">
+                <span className="text-xs font-semibold text-[var(--color-ink)] tracking-tight truncate">
                   Personal Hub
                 </span>
-                <span className="text-[10px] text-[#747a7d] font-mono">v0.1.0 • Desktop</span>
+                <span className="text-[10px] text-[var(--color-muted)] font-mono">v0.1.0</span>
               </div>
             )}
           </div>
           <button
             onClick={toggleSidebar}
             title={sidebarCollapsed ? "Expand Sidebar (Ctrl+B)" : "Collapse Sidebar (Ctrl+B)"}
-            className="p-1 rounded-md text-[#747a7d] hover:text-[#f3f0ea] hover:bg-[#191d20] transition-colors cursor-pointer"
+            className="p-1.5 rounded-[2px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper)] transition-colors cursor-pointer"
           >
             {sidebarCollapsed ? (
               <PanelLeft className="w-4 h-4" />
@@ -77,8 +77,8 @@ export function Sidebar() {
           </button>
         </div>
 
-        {/* Navigation Modules */}
-        <nav className="p-2 space-y-1">
+        {/* Strict Modular Index Navigation */}
+        <nav className="p-2 space-y-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -88,20 +88,37 @@ export function Sidebar() {
                 title={sidebarCollapsed ? item.name : undefined}
                 className={({ isActive }) =>
                   cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-all group relative",
+                    "flex items-center gap-2.5 px-2.5 py-2 rounded-[2px] text-xs border transition-colors group",
                     isActive
-                      ? "bg-[#191d20] text-[#f0b77d] border-l-2 border-[#d98b48] shadow-sm font-semibold"
-                      : "text-[#a3a6a8] hover:text-[#f3f0ea] hover:bg-[#191d20]/50",
+                      ? "bg-[var(--color-paper)] text-[var(--color-ink)] font-semibold border-[var(--color-rule)] shadow-[2px_2px_0_var(--color-shadow)]"
+                      : "border-transparent text-[var(--color-ink-2)] font-medium hover:text-[var(--color-ink)] hover:bg-[var(--color-paper)]",
                     sidebarCollapsed && "justify-center px-0",
                   )
                 }
               >
-                <Icon className="w-4 h-4 shrink-0 transition-transform group-hover:scale-105" />
-                {!sidebarCollapsed && <span className="truncate">{item.name}</span>}
-                {!sidebarCollapsed && item.badge && (
-                  <span className="ml-auto text-[9px] px-1.5 py-0.2 rounded-full bg-[#d98b48]/20 text-[#f0b77d] border border-[#d98b48]/30 font-mono">
-                    {item.badge}
-                  </span>
+                {({ isActive }) => (
+                  <>
+                    <Icon
+                      className={cn(
+                        "w-3.5 h-3.5 shrink-0",
+                        isActive ? "text-[var(--color-accent)]" : "text-[var(--color-muted)] group-hover:text-[var(--color-ink)]",
+                      )}
+                    />
+                    {!sidebarCollapsed && (
+                      <>
+                        <span className="truncate flex-1">{item.name}</span>
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "font-mono text-[10px] tabular-nums",
+                            isActive ? "text-[var(--color-accent)] font-semibold" : "text-[var(--color-muted)]/70",
+                          )}
+                        >
+                          {item.code}
+                        </span>
+                      </>
+                    )}
+                  </>
                 )}
               </NavLink>
             );
@@ -109,23 +126,45 @@ export function Sidebar() {
         </nav>
       </div>
 
-      {/* Footer Settings & System */}
-      <div className="p-2 border-t border-[#202428] space-y-1">
+      {/* Footer Settings */}
+      <div className="p-2 border-t border-[var(--color-rule-subtle)]">
         <NavLink
           to="/settings"
           title={sidebarCollapsed ? "Settings" : undefined}
           className={({ isActive }) =>
             cn(
-              "flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors",
+              "flex items-center gap-2.5 px-2.5 py-2 rounded-[2px] text-xs border transition-colors",
               isActive
-                ? "bg-[#191d20] text-[#f0b77d] border-l-2 border-[#d98b48]"
-                : "text-[#a3a6a8] hover:text-[#f3f0ea] hover:bg-[#191d20]/50",
+                ? "bg-[var(--color-paper)] text-[var(--color-ink)] font-semibold border-[var(--color-ink)] shadow-[2px_2px_0_var(--color-ink)]"
+                : "border-transparent text-[var(--color-ink-2)] font-medium hover:text-[var(--color-ink)] hover:bg-[var(--color-paper)]",
               sidebarCollapsed && "justify-center px-0",
             )
           }
         >
-          <Settings className="w-4 h-4 shrink-0" />
-          {!sidebarCollapsed && <span>Settings</span>}
+          {({ isActive }) => (
+            <>
+              <Settings
+                className={cn(
+                  "w-3.5 h-3.5 shrink-0",
+                  isActive ? "text-[var(--color-accent)]" : "text-[var(--color-muted)]",
+                )}
+              />
+              {!sidebarCollapsed && (
+                <>
+                  <span className="flex-1">Settings</span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "font-mono text-[10px] tabular-nums",
+                      isActive ? "text-[var(--color-accent)] font-semibold" : "text-[var(--color-muted)]/70",
+                    )}
+                  >
+                    00
+                  </span>
+                </>
+              )}
+            </>
+          )}
         </NavLink>
       </div>
     </aside>

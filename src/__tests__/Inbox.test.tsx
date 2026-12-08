@@ -433,18 +433,72 @@ describe("Inbox UI: Clean Waiting Queue, History, Clear All & Simple Wording", (
     });
   });
 
-  it("10. handles Sync button and displays plain-English summary", async () => {
+  it("10. handles Auto-Sync button and displays plain-English summary", async () => {
     render(<InboxPage isTauriEnv={true} />);
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Inbox" })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /^Sync$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Auto-Sync/i }));
 
     await waitFor(() => {
       expect(invoke).toHaveBeenCalledWith("sync_now");
       expect(screen.getByText("Synced 2 new messages.")).toBeInTheDocument();
+    });
+  });
+
+  it("11. runs Auto-Sort and renders one-click Save buttons for unsure AI suggestions", async () => {
+    mockItems[0].payload.ai_suggestion = {
+      entity_type: "book",
+      title: "Dune",
+      creator: "Frank Herbert",
+      year: 1965,
+      confidence: 0.6,
+      reason: "Famous as both a sci-fi novel and film.",
+      alternatives: ["movie"],
+      provider: "openrouter",
+    };
+
+    const baseImpl = (invoke as unknown as ReturnType<typeof vi.fn>).getMockImplementation() as
+      | ((cmd: string, args?: any) => any)
+      | undefined;
+    (invoke as unknown as ReturnType<typeof vi.fn>).mockImplementation((cmd: string, args?: any) => {
+      if (cmd === "auto_sort_inbox") {
+        return Promise.resolve({
+          processed_count: 1,
+          auto_saved_count: 0,
+          needs_review_count: 1,
+          skipped_count: 0,
+          used_openrouter: true,
+          openrouter_error: null,
+          items: [],
+        });
+      }
+      return baseImpl ? baseImpl(cmd, args) : Promise.resolve(null);
+    });
+
+    render(<InboxPage isTauriEnv={true} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Famous as both a sci-fi novel and film/i)).toBeInTheDocument();
+    });
+
+    // Click Auto-Sort button
+    fireEvent.click(screen.getByRole("button", { name: /Auto-Sort/i }));
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith("auto_sort_inbox");
+    });
+
+    // Click one-click "Save as Movie" suggestion chip
+    fireEvent.click(screen.getByRole("button", { name: /Save as Movie/i }));
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith("convert_capture_to_entity", expect.objectContaining({
+        source: "telegram",
+        externalId: "msg_101",
+        entityType: "movie",
+      }));
+      expect(screen.getByText(/Saved "Dune" to movies/i)).toBeInTheDocument();
     });
   });
 });

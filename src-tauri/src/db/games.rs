@@ -513,7 +513,11 @@ pub fn delete_game(conn: &mut Connection, id: &str) -> Result<bool, AppError> {
 }
 
 pub fn list_games(conn: &Connection, filter: GameFilter) -> Result<Vec<GameRecord>, AppError> {
-    let mut sql = "SELECT DISTINCT g.id FROM games g".to_string();
+    let mut sql = "SELECT DISTINCT g.id, g.title, g.remote_artwork_url, g.local_artwork_path, g.artwork_provider,
+                          g.developer, g.publisher, g.release_year, g.status, g.completion_percentage,
+                          g.hours_played, g.rating, g.is_favorite, g.notes, g.created_at, g.updated_at
+                   FROM games g"
+        .to_string();
     let mut conditions = Vec::new();
     let mut params_vec: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
 
@@ -562,14 +566,41 @@ pub fn list_games(conn: &Connection, filter: GameFilter) -> Result<Vec<GameRecor
 
     let params_slice: Vec<&dyn rusqlite::ToSql> = params_vec.iter().map(|p| p.as_ref()).collect();
     let mut stmt = conn.prepare(&sql)?;
-    let ids: Vec<String> = stmt
-        .query_map(&params_slice[..], |row| row.get(0))?
+    let mut result: Vec<GameRecord> = stmt
+        .query_map(&params_slice[..], |row| {
+            let is_fav_int: i64 = row.get(12)?;
+            Ok(GameRecord {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                remote_artwork_url: row.get(2)?,
+                local_artwork_path: row.get(3)?,
+                artwork_provider: row.get(4)?,
+                developer: row.get(5)?,
+                publisher: row.get(6)?,
+                release_year: row.get(7)?,
+                status: row.get(8)?,
+                completion_percentage: row.get(9)?,
+                hours_played: row.get(10)?,
+                rating: row.get(11)?,
+                is_favorite: is_fav_int != 0,
+                notes: row.get(13)?,
+                platforms: Vec::new(),
+                tags: Vec::new(),
+                created_at: row.get(14)?,
+                updated_at: row.get(15)?,
+            })
+        })?
         .collect::<Result<_, _>>()?;
 
-    let mut result = Vec::new();
-    for id in ids {
-        if let Some(game) = get_game(conn, &id)? {
-            result.push(game);
+    let ids: Vec<String> = result.iter().map(|g| g.id.clone()).collect();
+    let mut plats_map = crate::db::batch::batch_load_game_platforms(conn, &ids)?;
+    let mut tags_map = crate::db::batch::batch_load_tags(conn, "game_tags", "game_id", &ids)?;
+    for g in &mut result {
+        if let Some(plats) = plats_map.remove(&g.id) {
+            g.platforms = plats;
+        }
+        if let Some(tags) = tags_map.remove(&g.id) {
+            g.tags = tags;
         }
     }
     Ok(result)

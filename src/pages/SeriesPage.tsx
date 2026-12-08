@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useTransition } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { Tv2, Plus, Star, Edit3, Trash2, Layers, ChevronDown, ChevronRight, CheckSquare, Square } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -8,6 +9,7 @@ import { RatingStars } from "../components/media/RatingStars";
 import { ProgressBar } from "../components/media/ProgressBar";
 import { MediaToolbar } from "../components/media/MediaToolbar";
 import { CollectionModal } from "../components/media/CollectionModal";
+import { ConfirmDeleteModal } from "../components/ui/ConfirmDeleteModal";
 
 export interface SeriesEpisode {
   id: string;
@@ -95,16 +97,43 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
   const [seasonEpisodesCount, setSeasonEpisodesCount] = useState<number>(10);
   const [expandedSeasons, setExpandedSeasons] = useState<Record<string, boolean>>({});
 
+  const debouncedSearch = useDebouncedValue(searchQuery, 150);
+
   useEffect(() => {
-    loadData();
-  }, [selectedStatus, favoritesOnly, searchQuery]);
+    let active = true;
+    setIsLoading(true);
+    invoke<Series[]>("list_series_cmd", {
+      filter: {
+        query: debouncedSearch.trim() || null,
+        status: selectedStatus === "all" ? null : selectedStatus,
+        is_favorite: favoritesOnly ? true : null,
+      },
+    })
+      .then((res) => {
+        if (!active) return;
+        startTransition(() => {
+          setSeriesList(res);
+          setDetailSeries((prev) => {
+            if (!prev) return null;
+            return res.find((s) => s.id === prev.id) ?? prev;
+          });
+        });
+      })
+      .catch((err) => console.error("Failed to load series:", err))
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedStatus, favoritesOnly, debouncedSearch]);
 
   const loadData = async () => {
     try {
       setIsLoading(true);
       const res = await invoke<Series[]>("list_series_cmd", {
         filter: {
-          query: searchQuery.trim() || null,
+          query: debouncedSearch.trim() || null,
           status: selectedStatus === "all" ? null : selectedStatus,
           is_favorite: favoritesOnly ? true : null,
         },
@@ -296,20 +325,20 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
   };
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto bg-slate-900 text-slate-100 p-6 space-y-6">
+    <div className="flex flex-col h-full overflow-y-auto bg-[var(--color-paper)] text-[var(--color-ink)] p-6 space-y-6">
       {/* Page Title & Stats */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[var(--color-rule-subtle)]">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Tv2 className="w-7 h-7 text-indigo-400" />
-            Series Library
+            Series
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Track TV series, seasons, and individual watched episodes.
+          <p className="text-sm text-[var(--color-muted)] mt-1">
+            Track TV shows, seasons, and watched episodes.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-xs bg-slate-800/80 px-3 py-1">
+          <Badge variant="outline" className="text-xs bg-[var(--color-surface)] px-3 py-1">
             {seriesList.length} Series
           </Badge>
           <Badge variant="outline" className="text-xs bg-indigo-950/40 text-indigo-300 border-indigo-700/50 px-3 py-1">
@@ -333,14 +362,14 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
       {/* Series Grid */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-20 text-slate-500">
+        <div className="flex items-center justify-center py-20 text-[var(--color-muted)]">
           Loading series...
         </div>
       ) : seriesList.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 border border-dashed border-slate-800 rounded-xl bg-slate-900/40 text-center p-6">
+        <div className="flex flex-col items-center justify-center py-20 border border-dashed border-[var(--color-rule-subtle)] rounded-none bg-[var(--color-paper)] text-center p-6">
           <Tv2 className="w-12 h-12 text-slate-600 mb-3" />
-          <h3 className="text-lg font-medium text-slate-300">No series found</h3>
-          <p className="text-sm text-slate-500 max-w-sm mt-1">
+          <h3 className="text-lg font-medium text-[var(--color-ink-2)]">No series found</h3>
+          <p className="text-sm text-[var(--color-muted)] max-w-sm mt-1">
             {searchQuery || selectedStatus !== "all" || favoritesOnly
               ? "Try adjusting your search filters or status selection."
               : "Get started by adding your favorite television shows and seasons."}
@@ -354,12 +383,12 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
           {seriesList.map((series) => (
             <Card
               key={series.id}
-              className="group overflow-hidden bg-slate-800/70 border-slate-700/60 hover:border-indigo-500/50 transition-all flex flex-col justify-between cursor-pointer"
+              className="group overflow-hidden bg-[var(--color-surface)] border-[var(--color-rule-subtle)] hover:border-indigo-500/50 transition-colors flex flex-col justify-between cursor-pointer"
               onClick={() => setDetailSeries(series)}
             >
               <div>
                 {/* Poster Artwork Header */}
-                <div className="aspect-[16/9] sm:aspect-[2/3] w-full relative bg-slate-950 overflow-hidden">
+                <div className="aspect-[16/9] sm:aspect-[2/3] w-full relative bg-[var(--color-paper-2)] overflow-hidden">
                   {series.remote_artwork_url ? (
                     <img
                       src={series.remote_artwork_url}
@@ -367,9 +396,9 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center text-slate-700 bg-slate-900/90">
+                    <div className="w-full h-full flex flex-col items-center justify-center text-slate-700 bg-[var(--color-paper)]">
                       <Tv2 className="w-12 h-12 mb-1" />
-                      <span className="text-xs text-slate-500">No Artwork</span>
+                      <span className="text-xs text-[var(--color-muted)]">No Artwork</span>
                     </div>
                   )}
 
@@ -379,14 +408,14 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                       variant="outline"
                       className={`text-xs px-2 py-0.5 backdrop-blur-md shadow-md ${
                         series.status === "Completed"
-                          ? "bg-emerald-950/80 text-emerald-300 border-emerald-600/60"
+                          ? "bg-[var(--color-ok-soft)] text-[var(--color-ok)] border-emerald-600/60"
                           : series.status === "Watching"
                           ? "bg-sky-950/80 text-sky-300 border-sky-600/60"
                           : series.status === "On Hold"
-                          ? "bg-amber-950/80 text-amber-300 border-amber-600/60"
+                          ? "bg-amber-950/80 text-[var(--color-warn)] border-amber-600/60"
                           : series.status === "Dropped"
-                          ? "bg-rose-950/80 text-rose-300 border-rose-600/60"
-                          : "bg-slate-900/80 text-slate-300 border-slate-700/60"
+                          ? "bg-[var(--color-danger-soft)] text-[var(--color-danger)] border-rose-600/60"
+                          : "bg-[var(--color-paper)] text-[var(--color-ink-2)] border-[var(--color-rule-subtle)]"
                       }`}
                     >
                       {series.status}
@@ -398,20 +427,20 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     onClick={(e) => handleToggleFavorite(series, e)}
                     className={`absolute top-2 right-2 p-1.5 rounded-full backdrop-blur-md transition-colors ${
                       series.is_favorite
-                        ? "bg-rose-950/80 text-rose-400 hover:bg-rose-900"
-                        : "bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800"
+                        ? "bg-[var(--color-danger-soft)] text-[var(--color-danger)] hover:bg-rose-900"
+                        : "bg-[var(--color-paper)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface)]"
                     }`}
                     title={series.is_favorite ? "Favorited" : "Favorite"}
                   >
-                    <Star className={`w-4 h-4 ${series.is_favorite ? "fill-rose-400 text-rose-400" : ""}`} />
+                    <Star className={`w-4 h-4 ${series.is_favorite ? "fill-rose-400 text-[var(--color-danger)]" : ""}`} />
                   </button>
 
                   {/* Rating Stars Overlay at Bottom */}
                   {series.rating && (
-                    <div className="absolute bottom-2 left-2 bg-slate-950/80 px-2 py-0.5 rounded backdrop-blur-md flex items-center gap-1 text-xs text-amber-400">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <div className="absolute bottom-2 left-2 bg-[var(--color-paper-2)] px-2 py-0.5 rounded backdrop-blur-md flex items-center gap-1 text-xs text-[var(--color-accent)]">
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-[var(--color-accent)]" />
                       <span className="font-semibold">{series.rating}</span>
-                      <span className="text-[10px] text-slate-400">/10</span>
+                      <span className="text-[10px] text-[var(--color-muted)]">/10</span>
                     </div>
                   )}
                 </div>
@@ -419,10 +448,10 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 {/* Content */}
                 <div className="p-4 space-y-3">
                   <div>
-                    <h3 className="font-semibold text-slate-100 text-base leading-snug line-clamp-1 group-hover:text-indigo-300 transition-colors">
+                    <h3 className="font-semibold text-[var(--color-ink)] text-base leading-snug line-clamp-1 group-hover:text-indigo-300 transition-colors">
                       {series.title}
                     </h3>
-                    <div className="flex items-center gap-2 text-xs text-slate-400 mt-1">
+                    <div className="flex items-center gap-2 text-xs text-[var(--color-muted)] mt-1">
                       {series.network && <span>{series.network}</span>}
                       {series.start_year && (
                         <span>
@@ -440,7 +469,7 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                       total={series.total_episodes || undefined}
                       unit="eps"
                     />
-                    <div className="flex justify-between items-center text-[11px] text-slate-400">
+                    <div className="flex justify-between items-center text-[11px] text-[var(--color-muted)]">
                       <span>{series.total_seasons || series.seasons.length} Seasons</span>
                       <span>
                         {series.watched_episodes}/{series.total_episodes} watched
@@ -450,7 +479,7 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
                   {/* Genres / Tags */}
                   {series.genres && (
-                    <p className="text-xs text-slate-400 line-clamp-1">
+                    <p className="text-xs text-[var(--color-muted)] line-clamp-1">
                       {series.genres}
                     </p>
                   )}
@@ -458,14 +487,14 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
               </div>
 
               {/* Card Footer Actions */}
-              <div className="p-3 pt-0 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400 mt-2">
+              <div className="p-3 pt-0 border-t border-[var(--color-rule-subtle)] flex items-center justify-between text-xs text-[var(--color-muted)] mt-2">
                 <div className="flex items-center gap-1">
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       setCollectionCandidate(series);
                     }}
-                    className="p-1 hover:text-indigo-300 hover:bg-slate-700/60 rounded"
+                    className="p-1 hover:text-indigo-300 hover:bg-[var(--color-paper-2)] rounded"
                     title="Add to Collection"
                   >
                     <Layers className="w-4 h-4" />
@@ -477,7 +506,7 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                       e.stopPropagation();
                       openEditModal(series);
                     }}
-                    className="p-1 hover:text-slate-200 hover:bg-slate-700/60 rounded"
+                    className="p-1 hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] rounded"
                     title="Edit Series"
                   >
                     <Edit3 className="w-4 h-4" />
@@ -487,7 +516,7 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                       e.stopPropagation();
                       setDeleteCandidate(series);
                     }}
-                    className="p-1 hover:text-rose-400 hover:bg-slate-700/60 rounded"
+                    className="p-1 hover:text-[var(--color-danger)] hover:bg-[var(--color-paper-2)] rounded"
                     title="Delete Series"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -502,8 +531,8 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       {/* Series Detail & Seasons Modal */}
       {detailSeries && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl w-full max-w-3xl overflow-hidden shadow-2xl my-8">
-            <div className="relative h-44 bg-slate-950 overflow-hidden">
+          <div className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none w-full max-w-3xl overflow-hidden shadow-[6px_6px_0_var(--color-ink)] my-8">
+            <div className="relative h-44 bg-[var(--color-paper-2)] overflow-hidden">
               {detailSeries.remote_backdrop_url || detailSeries.remote_artwork_url ? (
                 <img
                   src={detailSeries.remote_backdrop_url || detailSeries.remote_artwork_url!}
@@ -511,13 +540,13 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   className="w-full h-full object-cover opacity-40 blur-xs"
                 />
               ) : (
-                <div className="w-full h-full bg-slate-900" />
+                <div className="w-full h-full bg-[var(--color-paper)]" />
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/60 to-transparent" />
               <div className="absolute bottom-4 left-6 right-6 flex items-end justify-between">
                 <div>
-                  <h2 className="text-2xl font-bold text-white">{detailSeries.title}</h2>
-                  <p className="text-sm text-slate-300">
+                  <h2 className="text-2xl font-bold text-[var(--color-ink)]">{detailSeries.title}</h2>
+                  <p className="text-sm text-[var(--color-ink-2)]">
                     {detailSeries.network} • {detailSeries.start_year}
                     {detailSeries.end_year ? `–${detailSeries.end_year}` : "–Present"} • {detailSeries.genres}
                   </p>
@@ -540,21 +569,21 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
             <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
               {/* Overview & Stats */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-800/40 p-4 rounded-lg border border-slate-800">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[var(--color-surface)] p-4 rounded-[2px] border border-[var(--color-rule-subtle)]">
                 <div>
-                  <span className="text-xs text-slate-400 block">Status</span>
+                  <span className="text-xs text-[var(--color-muted)] block">Status</span>
                   <Badge variant="outline" className="mt-1">
                     {detailSeries.status}
                   </Badge>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-400 block">Rating</span>
+                  <span className="text-xs text-[var(--color-muted)] block">Rating</span>
                   <div className="mt-1">
                     <RatingStars value={detailSeries.rating} readOnly size="sm" />
                   </div>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-400 block">Progress</span>
+                  <span className="text-xs text-[var(--color-muted)] block">Progress</span>
                   <div className="mt-1 font-semibold text-sm text-indigo-300">
                     {detailSeries.watched_episodes} / {detailSeries.total_episodes} Episodes
                   </div>
@@ -562,22 +591,22 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
               </div>
 
               {detailSeries.notes && (
-                <div className="bg-slate-800/30 p-3 rounded border border-slate-800/60">
-                  <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Personal Notes</h4>
-                  <p className="text-sm text-slate-300 whitespace-pre-wrap">{detailSeries.notes}</p>
+                <div className="bg-[var(--color-surface)] p-3 rounded border border-[var(--color-rule-subtle)]">
+                  <h4 className="text-xs font-semibold text-[var(--color-muted)]  mb-1">Personal Notes</h4>
+                  <p className="text-sm text-[var(--color-ink-2)] whitespace-pre-wrap">{detailSeries.notes}</p>
                 </div>
               )}
 
               {/* Seasons and Episodes Accordion */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-slate-200">
+                  <h3 className="text-lg font-semibold text-[var(--color-ink)]">
                     Seasons ({detailSeries.seasons.length})
                   </h3>
                 </div>
 
                 {detailSeries.seasons.length === 0 ? (
-                  <div className="p-6 text-center border border-dashed border-slate-800 rounded-lg text-slate-500">
+                  <div className="p-6 text-center border border-dashed border-[var(--color-rule-subtle)] rounded-[2px] text-[var(--color-muted)]">
                     No seasons recorded yet. Click "Add Season" above to generate episodes.
                   </div>
                 ) : (
@@ -588,33 +617,33 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     return (
                       <div
                         key={season.id}
-                        className="border border-slate-800 rounded-lg overflow-hidden bg-slate-800/30"
+                        className="border border-[var(--color-rule-subtle)] rounded-[2px] overflow-hidden bg-[var(--color-surface)]"
                       >
                         <button
                           onClick={() => toggleSeasonAccordion(season.id)}
-                          className="w-full px-4 py-3 bg-slate-800/60 hover:bg-slate-800 flex items-center justify-between text-left transition-colors"
+                          className="w-full px-4 py-3 bg-[var(--color-surface)] hover:bg-[var(--color-surface)] flex items-center justify-between text-left transition-colors"
                         >
                           <div className="flex items-center gap-2">
                             {isExpanded ? (
-                              <ChevronDown className="w-4 h-4 text-slate-400" />
+                              <ChevronDown className="w-4 h-4 text-[var(--color-muted)]" />
                             ) : (
-                              <ChevronRight className="w-4 h-4 text-slate-400" />
+                              <ChevronRight className="w-4 h-4 text-[var(--color-muted)]" />
                             )}
-                            <span className="font-semibold text-sm text-slate-200">
+                            <span className="font-semibold text-sm text-[var(--color-ink)]">
                               Season {season.season_number}
                               {season.title && ` — ${season.title}`}
                             </span>
                           </div>
                           <div className="flex items-center gap-3">
-                            <span className="text-xs text-slate-400">
+                            <span className="text-xs text-[var(--color-muted)]">
                               {watchedCount} / {season.episodes.length} watched
                             </span>
                             <Badge
                               variant="outline"
                               className={`text-[10px] ${
                                 watchedCount === season.episodes.length && season.episodes.length > 0
-                                  ? "bg-emerald-950/60 text-emerald-300 border-emerald-700/50"
-                                  : "bg-slate-900 text-slate-400"
+                                  ? "bg-[var(--color-ok-soft)] text-[var(--color-ok)] border-emerald-700/50"
+                                  : "bg-[var(--color-paper)] text-[var(--color-muted)]"
                               }`}
                             >
                               {watchedCount === season.episodes.length && season.episodes.length > 0
@@ -627,39 +656,39 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                         {isExpanded && (
                           <div className="p-3 divide-y divide-slate-800/50">
                             {season.episodes.length === 0 ? (
-                              <p className="text-xs text-slate-500 py-2 text-center">No episodes found.</p>
+                              <p className="text-xs text-[var(--color-muted)] py-2 text-center">No episodes found.</p>
                             ) : (
                               season.episodes.map((ep) => (
                                 <div
                                   key={ep.id}
                                   onClick={(e) => handleToggleEpisode(ep, e)}
-                                  className="flex items-center justify-between py-2 px-2 hover:bg-slate-800/50 rounded cursor-pointer transition-colors"
+                                  className="flex items-center justify-between py-2 px-2 hover:bg-[var(--color-surface)] rounded cursor-pointer transition-colors"
                                 >
                                   <div className="flex items-center gap-3">
                                     <button
                                       type="button"
-                                      className="text-slate-400 hover:text-indigo-400"
+                                      className="text-[var(--color-muted)] hover:text-indigo-400"
                                     >
                                       {ep.is_watched ? (
                                         <CheckSquare className="w-4 h-4 text-indigo-400 fill-indigo-950" />
                                       ) : (
-                                        <Square className="w-4 h-4 text-slate-500" />
+                                        <Square className="w-4 h-4 text-[var(--color-muted)]" />
                                       )}
                                     </button>
                                     <span
                                       className={`text-sm ${
                                         ep.is_watched
-                                          ? "text-slate-400 line-through"
-                                          : "text-slate-200 font-medium"
+                                          ? "text-[var(--color-muted)] line-through"
+                                          : "text-[var(--color-ink)] font-medium"
                                       }`}
                                     >
                                       Episode {ep.episode_number}
                                       {ep.title && ` - ${ep.title}`}
                                     </span>
                                   </div>
-                                  <div className="text-xs text-slate-500 flex items-center gap-2">
+                                  <div className="text-xs text-[var(--color-muted)] flex items-center gap-2">
                                     {ep.watched_at && (
-                                      <span className="text-[11px] text-slate-500">
+                                      <span className="text-[11px] text-[var(--color-muted)]">
                                         Watched {new Date(ep.watched_at).toLocaleDateString()}
                                       </span>
                                     )}
@@ -676,7 +705,7 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
               </div>
             </div>
 
-            <div className="p-4 bg-slate-950 border-t border-slate-800 flex justify-end gap-2">
+            <div className="p-4 bg-[var(--color-paper-2)] border-t border-[var(--color-rule-subtle)] flex justify-end gap-2">
               <Button variant="outline" onClick={() => setDetailSeries(null)}>
                 Close
               </Button>
@@ -690,37 +719,37 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleAddSeason}
-            className="bg-slate-900 border border-slate-800 rounded-xl w-full max-w-md p-6 space-y-4 shadow-2xl"
+            className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none w-full max-w-md p-6 space-y-4 shadow-[6px_6px_0_var(--color-ink)]"
           >
-            <h3 className="text-lg font-bold text-slate-100">
+            <h3 className="text-lg font-bold text-[var(--color-ink)]">
               Add Season to {detailSeries.title}
             </h3>
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">Season Number *</label>
+              <label className="text-xs font-semibold text-[var(--color-muted)]">Season Number *</label>
               <input
                 type="number"
                 min={1}
                 required
                 value={seasonNumber}
                 onChange={(e) => setSeasonNumber(Number(e.target.value))}
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">Season Title (Optional)</label>
+              <label className="text-xs font-semibold text-[var(--color-muted)]">Season Title (Optional)</label>
               <input
                 type="text"
                 placeholder="e.g. Season 1 / Book 1"
                 value={seasonTitle}
                 onChange={(e) => setSeasonTitle(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">Number of Episodes *</label>
+              <label className="text-xs font-semibold text-[var(--color-muted)]">Number of Episodes *</label>
               <input
                 type="number"
                 min={1}
@@ -728,9 +757,9 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 required
                 value={seasonEpisodesCount}
                 onChange={(e) => setSeasonEpisodesCount(Number(e.target.value))}
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
               />
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-[11px] text-[var(--color-muted)] mt-1">
                 This will automatically generate the episode checklist records.
               </p>
             </div>
@@ -757,84 +786,84 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleSaveSeries}
-            className="bg-slate-900 border border-slate-800 rounded-xl w-full max-w-lg p-6 space-y-4 shadow-2xl my-8"
+            className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none w-full max-w-lg p-6 space-y-4 shadow-[6px_6px_0_var(--color-ink)] my-8"
           >
-            <h3 className="text-lg font-bold text-slate-100">
+            <h3 className="text-lg font-bold text-[var(--color-ink)]">
               {editSeries ? "Edit Series" : "Add New Series"}
             </h3>
 
             {formError && (
-              <div className="bg-rose-950/60 border border-rose-700/60 text-rose-300 text-xs p-3 rounded">
+              <div className="bg-[var(--color-danger-soft)] border border-rose-700/60 text-[var(--color-danger)] text-xs p-3 rounded">
                 {formError}
               </div>
             )}
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">Title *</label>
+              <label className="text-xs font-semibold text-[var(--color-muted)]">Title *</label>
               <input
                 type="text"
                 required
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
                 placeholder="e.g. Breaking Bad"
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-400">Network / Platform</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Network / Platform</label>
                 <input
                   type="text"
                   value={formNetwork}
                   onChange={(e) => setFormNetwork(e.target.value)}
                   placeholder="e.g. HBO, AMC, Netflix"
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-400">Total Seasons</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Total Seasons</label>
                 <input
                   type="number"
                   min={1}
                   value={formTotalSeasons}
                   onChange={(e) => setFormTotalSeasons(e.target.value === "" ? "" : Number(e.target.value))}
                   placeholder="e.g. 5"
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-400">Start Year</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Start Year</label>
                 <input
                   type="number"
                   value={formStartYear}
                   onChange={(e) => setFormStartYear(e.target.value === "" ? "" : Number(e.target.value))}
                   placeholder="e.g. 2008"
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-400">End Year (Leave empty if ongoing)</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">End Year (Leave empty if ongoing)</label>
                 <input
                   type="number"
                   value={formEndYear}
                   onChange={(e) => setFormEndYear(e.target.value === "" ? "" : Number(e.target.value))}
                   placeholder="e.g. 2013"
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-400">Status</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Status</label>
                 <select
                   value={formStatus}
                   onChange={(e) => setFormStatus(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 >
                   {SERIES_STATUSES.map((st) => (
                     <option key={st} value={st}>
@@ -844,7 +873,7 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-400">Rating (1-10)</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Rating (1-10)</label>
                 <div className="mt-2">
                   <RatingStars value={formRating} onChange={setFormRating} />
                 </div>
@@ -852,46 +881,46 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">Poster Artwork URL</label>
+              <label className="text-xs font-semibold text-[var(--color-muted)]">Poster Artwork URL</label>
               <input
                 type="url"
                 value={formArtwork}
                 onChange={(e) => setFormArtwork(e.target.value)}
                 placeholder="https://..."
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">Genres (Comma separated)</label>
+              <label className="text-xs font-semibold text-[var(--color-muted)]">Genres (Comma separated)</label>
               <input
                 type="text"
                 value={formGenres}
                 onChange={(e) => setFormGenres(e.target.value)}
                 placeholder="Crime, Drama, Thriller"
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">Tags (Comma separated)</label>
+              <label className="text-xs font-semibold text-[var(--color-muted)]">Tags (Comma separated)</label>
               <input
                 type="text"
                 value={formTags}
                 onChange={(e) => setFormTags(e.target.value)}
                 placeholder="masterpiece, rewatch"
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">Personal Notes</label>
+              <label className="text-xs font-semibold text-[var(--color-muted)]">Personal Notes</label>
               <textarea
                 rows={2}
                 value={formNotes}
                 onChange={(e) => setFormNotes(e.target.value)}
                 placeholder="Thoughts, thoughts on seasons, etc."
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
               />
             </div>
 
@@ -901,14 +930,14 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 id="series-fav"
                 checked={formFavorite}
                 onChange={(e) => setFormFavorite(e.target.checked)}
-                className="rounded border-slate-700 text-indigo-500 focus:ring-0"
+                className="rounded border-[var(--color-rule-subtle)] text-indigo-500 focus:ring-0"
               />
-              <label htmlFor="series-fav" className="text-sm text-slate-300">
+              <label htmlFor="series-fav" className="text-sm text-[var(--color-ink-2)]">
                 Mark as Favorite
               </label>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--color-rule-subtle)]">
               <Button
                 type="button"
                 variant="outline"
@@ -926,26 +955,20 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteCandidate && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-            <h3 className="text-lg font-bold text-slate-100">Delete Series?</h3>
-            <p className="text-sm text-slate-400">
-              Are you sure you want to delete{" "}
-              <span className="font-semibold text-slate-200">{deleteCandidate.title}</span>?
-              All recorded seasons, episodes, and collection references will also be removed.
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setDeleteCandidate(null)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" onClick={handleDelete}>
-                Delete
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDeleteModal
+        open={deleteCandidate !== null}
+        title="Delete Series?"
+        confirmLabel="Delete"
+        description={
+          <>
+            Are you sure you want to delete{" "}
+            <span className="font-semibold text-[var(--color-ink)]">{deleteCandidate?.title}</span>?
+            All recorded seasons, episodes, and collection references will also be removed.
+          </>
+        }
+        onCancel={() => setDeleteCandidate(null)}
+        onConfirm={handleDelete}
+      />
 
       {/* Cross-Media Collection Modal */}
       {collectionCandidate && (

@@ -12,12 +12,12 @@ interface AppShellProps {
 
 export function AppShell({ children, dbConnected, sessionCount, onRefresh }: AppShellProps) {
   return (
-    <div className="flex h-screen w-full bg-[#101214] text-[#f3f0ea] overflow-hidden">
+    <div className="flex h-screen w-full bg-[var(--color-paper)] text-[var(--color-ink)] overflow-hidden">
       {/* Collapsible Left Navigation */}
       <Sidebar />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      <div className="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
         {/* Sticky Top Context Navigation */}
         <TopBar
           dbConnected={dbConnected}

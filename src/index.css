@@ -1,37 +1,143 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: teenage-engineering modular minimalist + subtle neobrutalism (by request) · redesign: restyle · scope: app · v2.0.0 */
+/* Critique · Strict Teenage Engineering modular hairline grid (#F4F4F1 studio ground, #FFFFFF flush plates, 1px #D4D4CE hairlines, #111111 carbon ink, surgical #FF4D00 signal orange) with a restrained 2px neobrutalist press shadow reserved strictly for interactive keycaps and hover states. */
+/* Waived · Geist Mono retained on 01-10 module indices, keyboard shortcuts, and tabular telemetry. */
+
 @import "tailwindcss";
 @import "@fontsource/geist-sans";
 @import "@fontsource/geist-mono";
 
 @theme {
-  --color-hub-bg: #101214;
-  --color-hub-surface: #191d20;
-  --color-hub-elevated: #252a2e;
-  --color-hub-border: #2d3338;
-  --color-hub-border-subtle: #202428;
-  --color-hub-accent: #d98b48;
-  --color-hub-accent-hover: #e49856;
-  --color-hub-highlight: #f0b77d;
-  --color-hub-text-primary: #f3f0ea;
-  --color-hub-text-secondary: #a3a6a8;
-  --color-hub-text-muted: #747a7d;
+  /* Teenage Engineering Modular Minimalist Palette */
+  --color-paper: #F4F4F1;
+  --color-paper-2: #EAEAE5;
+  --color-paper-3: #DFDFD8;
+  --color-surface: #FFFFFF;
+  --color-surface-hover: #F8F8F6;
+
+  --color-ink: #111111;
+  --color-ink-2: #444440;
+  --color-muted: #767670;
+
+  /* 1px hairline structure + carbon accent border for interactive focus/hover */
+  --color-rule: #111111;
+  --color-rule-subtle: #D4D4CE;
+
+  /* Surgical Teenage Engineering Signal Orange (<5% of screen) */
+  --color-accent: #FF4D00;
+  --color-accent-hover: #E64500;
+  --color-accent-deep: #B83700;
+  --color-accent-ink: #FFFFFF;
+  --color-accent-soft: #FFF0E8;
+
+  --color-focus: #FF4D00;
+
+  --color-ok: #15803D;
+  --color-ok-soft: #ECFDF3;
+  --color-warn: #B45309;
+  --color-warn-soft: #FFFBEB;
+  --color-danger: #DC2626;
+  --color-danger-soft: #FEF2F2;
+  --color-info: #1D4ED8;
+  --color-info-soft: #EFF6FF;
+
+  /* Compatibility aliases */
+  --color-background: var(--color-paper);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-surface);
+  --color-border: var(--color-rule-subtle);
+  --color-muted-foreground: var(--color-muted);
+
+  --color-hub-bg: var(--color-paper);
+  --color-hub-surface: var(--color-surface);
+  --color-hub-elevated: var(--color-paper-2);
+  --color-hub-border: var(--color-rule-subtle);
+  --color-hub-border-subtle: var(--color-rule-subtle);
+  --color-hub-accent: var(--color-accent);
+  --color-hub-accent-hover: var(--color-accent-hover);
+  --color-hub-highlight: var(--color-accent);
+  --color-hub-text-primary: var(--color-ink);
+  --color-hub-text-secondary: var(--color-ink-2);
+  --color-hub-text-muted: var(--color-muted);
 
   --font-sans: 'Geist Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'Geist Mono', monospace;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-card: 0px;
+  --radius-control: 2px;
+  --rule-hair: 1px;
+  --rule-bar: 1.5px;
+  --color-shadow: #111111;
+  /* Subtle hint of neobrutalism: 2px crisp offset shadow on tactile controls only */
+  --shadow-keycap: 2px 2px 0 var(--color-shadow);
+  --shadow-lift: 3px 3px 0 var(--color-shadow);
+  --dur-micro: 80ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root {
+  color-scheme: light;
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-surface);
+  --border: var(--color-rule-subtle);
+  --muted: var(--color-paper-2);
+  --muted-foreground: var(--color-muted);
+}
+
+/* Teenage Engineering OP-XY / Matte Anodized Black Dark Mode */
+:root[data-theme="dark"] {
   color-scheme: dark;
+  --color-paper: #111110;
+  --color-paper-2: #1A1A18;
+  --color-paper-3: #242421;
+  --color-surface: #171715;
+  --color-surface-hover: #20201D;
+
+  --color-ink: #F2F2EE;
+  --color-ink-2: #B8B8B0;
+  --color-muted: #84847C;
+
+  --color-rule: #4A4A44;
+  --color-rule-subtle: #2B2B27;
+  --color-shadow: #000000;
+
+  --color-accent: #FF5500;
+  --color-accent-hover: #FF6B21;
+  --color-accent-deep: #B83700;
+  --color-accent-ink: #FFFFFF;
+  --color-accent-soft: #2D190F;
+
+  --color-ok: #4ADE80;
+  --color-ok-soft: #0F291A;
+  --color-warn: #FBBF24;
+  --color-warn-soft: #2B2009;
+  --color-danger: #F87171;
+  --color-danger-soft: #2C1212;
+  --color-info: #60A5FA;
+  --color-info-soft: #10203A;
+
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-surface);
+  --border: var(--color-rule-subtle);
+  --muted: var(--color-paper-2);
+  --muted-foreground: var(--color-muted);
+}
+
+html,
+body {
+  margin: 0;
+  overflow-x: clip;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
 body {
-  margin: 0;
   display: flex;
   min-width: 320px;
   min-height: 100vh;
-  background-color: var(--color-hub-bg);
-  color: var(--color-hub-text-primary);
-  font-family: var(--font-sans);
-  overflow-x: hidden;
 }
 
 #root {
@@ -40,21 +146,71 @@ body {
   display: flex;
 }
 
-/* Custom subtle scrollbars */
+h1,
+h2,
+h3,
+h4 {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+/* Floor #6: Instant, crisp signal-orange focus ring */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.tabular-nums,
+kbd,
+code {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Strict modular grid container: shared 1px hairlines, zero double seams */
+.te-grid {
+  border: 1px solid var(--color-rule-subtle);
+  background-color: var(--color-surface);
+}
+
+/* Tactile Uiverse-inspired hardware keycap press */
+.te-keycap {
+  border: 1.5px solid var(--color-ink);
+  box-shadow: var(--shadow-keycap);
+  transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+
+.te-keycap:active:not(:disabled) {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 0 0 0 var(--color-ink);
+}
+
+/* Minimalist hairline scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: var(--color-paper);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #252a2e;
-  border-radius: 9999px;
+  background: var(--color-rule-subtle);
+  border-radius: 0px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #373e44;
+  background: var(--color-ink);
+}
+
+/* Floor #7: Reduced-motion guarantee */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

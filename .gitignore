@@ -64,5 +64,8 @@ __pycache__/
 *.rpm
 *.tar.gz
 *.tar.xz
+*.pkg.tar.zst
 *.AppImage
 *.appimage
+packaging/arch/pkg/
+packaging/arch/src/

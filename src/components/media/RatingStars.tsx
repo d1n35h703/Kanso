@@ -27,11 +27,11 @@ export const RatingStars: React.FC<RatingStarsProps> = ({
   if (readOnly) {
     if (!value) return null;
     return (
-      <div className="inline-flex items-center gap-1 bg-[#101214] border border-[#2d3338] px-2 py-0.5 rounded-full text-xs">
-        <Star className={`${starSizes[size]} fill-[#d98b48] text-[#d98b48]`} />
-        <span className="font-semibold text-[#f3f0ea] text-[11px] font-mono">
+      <div className="inline-flex items-center gap-1 bg-[var(--color-paper)] border border-[var(--color-rule)] px-2 py-0.5 rounded-full text-xs">
+        <Star className={`${starSizes[size]} fill-[#d98b48] text-[var(--color-accent)]`} />
+        <span className="font-semibold text-[var(--color-ink)] text-[11px] font-mono">
           {value}
-          <span className="text-[#747a7d] font-normal">/{max}</span>
+          <span className="text-[var(--color-muted)] font-normal">/{max}</span>
         </span>
       </div>
     );
@@ -54,7 +54,7 @@ export const RatingStars: React.FC<RatingStarsProps> = ({
               }}
               title={`Rate ${starNum}/${max}`}
               className={`p-0.5 rounded transition-transform hover:scale-110 cursor-pointer ${
-                isFilled ? "text-[#d98b48]" : "text-[#373e44] hover:text-[#747a7d]"
+                isFilled ? "text-[var(--color-accent)]" : "text-[var(--color-rule-subtle)] hover:text-[var(--color-muted)]"
               }`}
             >
               <Star
@@ -67,13 +67,13 @@ export const RatingStars: React.FC<RatingStarsProps> = ({
           <button
             type="button"
             onClick={() => onChange && onChange(null)}
-            className="text-[10px] text-[#747a7d] hover:text-[#a3a6a8] ml-2 underline"
+            className="text-[10px] text-[var(--color-muted)] hover:text-[var(--color-ink-2)] ml-2 underline"
           >
             Clear
           </button>
         )}
       </div>
-      <div className="text-[11px] text-[#a3a6a8] font-mono">
+      <div className="text-[11px] text-[var(--color-ink-2)] font-mono">
         {current > 0 ? `${current} / ${max} Score` : "Unrated"}
       </div>
     </div>

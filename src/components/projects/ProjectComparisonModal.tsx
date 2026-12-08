@@ -112,8 +112,8 @@ export function ProjectComparisonModal({
   if (!isOpen) return null;
 
   const recBadgeColor: Record<string, string> = {
-    merge: "bg-amber-950/60 text-amber-300 border-amber-700/50",
-    modularize: "bg-blue-950/60 text-blue-300 border-blue-700/50",
+    merge: "bg-amber-950/60 text-[var(--color-warn)] border-amber-700/50",
+    modularize: "bg-[var(--color-info-soft)] text-blue-300 border-blue-700/50",
     shared_library: "bg-purple-950/60 text-purple-300 border-purple-700/50",
     independent: "bg-teal-950/60 text-teal-300 border-teal-700/50",
   };
@@ -124,26 +124,26 @@ export function ProjectComparisonModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="comparison-title"
-        className="w-full max-w-4xl max-h-[90vh] bg-[#101214] border border-[#202428] rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+        className="w-full max-w-4xl max-h-[90vh] bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-none shadow-[6px_6px_0_var(--color-ink)] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#202428] bg-[#14171a]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-rule)] bg-[var(--color-surface)]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#d98b48]/10 border border-[#d98b48]/30 flex items-center justify-center text-[#d98b48]">
+            <div className="w-9 h-9 rounded-[2px] bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
               <Scale className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="comparison-title" className="text-base font-semibold text-[#f3f0ea]">
+              <h2 id="comparison-title" className="text-base font-semibold text-[var(--color-ink)]">
                 Project Intelligence Comparison Matrix
               </h2>
-              <p className="text-xs text-[#a3a6a8]">
+              <p className="text-xs text-[var(--color-ink-2)]">
                 Compare architectural alignment, shared technologies, and consolidation opportunities.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#747a7d] hover:text-[#f3f0ea] hover:bg-[#191d20] transition-colors cursor-pointer"
+            className="p-1.5 rounded-[2px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
             title="Close Modal (Esc)"
           >
             <X className="w-5 h-5" />
@@ -151,13 +151,13 @@ export function ProjectComparisonModal({
         </div>
 
         {/* Project Selectors */}
-        <div className="px-6 py-4 border-b border-[#202428] bg-[#121517] grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="px-6 py-4 border-b border-[var(--color-rule)] bg-[var(--color-paper-2)] grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-[#a3a6a8]">Project A</label>
+            <label className="block text-xs font-medium text-[var(--color-ink-2)]">Project A</label>
             <select
               value={projectAId}
               onChange={(e) => setProjectAId(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] focus:outline-none focus:border-[#d98b48]"
+              className="w-full px-3 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id} disabled={p.id === projectBId}>
@@ -168,11 +168,11 @@ export function ProjectComparisonModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-[#a3a6a8]">Project B</label>
+            <label className="block text-xs font-medium text-[var(--color-ink-2)]">Project B</label>
             <select
               value={projectBId}
               onChange={(e) => setProjectBId(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] focus:outline-none focus:border-[#d98b48]"
+              className="w-full px-3 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id} disabled={p.id === projectAId}>
@@ -186,59 +186,59 @@ export function ProjectComparisonModal({
         {/* Comparison Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {errorMessage && (
-            <div className="p-3.5 rounded-lg bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
+            <div className="p-3.5 rounded-[2px] bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)] mt-0.5" />
               <div>{errorMessage}</div>
             </div>
           )}
 
           {isLoading ? (
             <div className="py-16 text-center space-y-3">
-              <div className="w-7 h-7 border-2 border-[#d98b48] border-t-transparent rounded-full animate-spin mx-auto" />
-              <p className="text-xs text-[#a3a6a8]">Evaluating technical overlap and synergies...</p>
+              <div className="w-7 h-7 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin mx-auto" />
+              <p className="text-xs text-[var(--color-ink-2)]">Evaluating technical overlap and synergies...</p>
             </div>
           ) : !comparisonResult || !projectADetail || !projectBDetail ? (
             <div className="py-16 text-center space-y-2">
-              <HelpCircle className="w-8 h-8 text-[#747a7d] mx-auto" />
-              <p className="text-sm font-medium text-[#f3f0ea]">Select two distinct projects to compare</p>
-              <p className="text-xs text-[#747a7d]">
+              <HelpCircle className="w-8 h-8 text-[var(--color-muted)] mx-auto" />
+              <p className="text-sm font-medium text-[var(--color-ink)]">Select two distinct projects to compare</p>
+              <p className="text-xs text-[var(--color-muted)]">
                 At least two projects must exist in the workspace to perform cross-comparison.
               </p>
             </div>
           ) : (
             <>
               {/* Architectural Alignment & Recommendation */}
-              <div className="p-4 rounded-xl bg-[#14171a] border border-[#202428] space-y-3">
+              <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#d98b48]" />
-                    <span className="text-xs font-semibold text-[#f3f0ea]">
+                    <Sparkles className="w-4 h-4 text-[var(--color-accent)]" />
+                    <span className="text-xs font-semibold text-[var(--color-ink)]">
                       Architectural Alignment & Recommendation
                     </span>
                   </div>
                   <div
-                    className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider border ${
+                    className={`px-3 py-1 rounded-full text-xs font-semibold  border ${
                       recBadgeColor[comparisonResult.recommendation] ||
-                      "bg-[#191d20] text-[#f3f0ea] border-[#2d3338]"
+                      "bg-[var(--color-surface)] text-[var(--color-ink)] border-[var(--color-rule)]"
                     }`}
                   >
                     {comparisonResult.recommendation}
                   </div>
                 </div>
 
-                <p className="text-xs text-[#f3f0ea] leading-relaxed">
+                <p className="text-xs text-[var(--color-ink)] leading-relaxed">
                   {comparisonResult.reasoning}
                 </p>
 
-                <div className="flex items-center gap-4 pt-2 border-t border-[#202428] text-xs">
-                  <span className="text-[#a3a6a8]">
+                <div className="flex items-center gap-4 pt-2 border-t border-[var(--color-rule)] text-xs">
+                  <span className="text-[var(--color-ink-2)]">
                     Overall Similarity Score:{" "}
-                    <strong className="text-[#f3f0ea]">
+                    <strong className="text-[var(--color-ink)]">
                       {(comparisonResult.similarity_score * 100).toFixed(1)}%
                     </strong>
                   </span>
-                  <span className="text-[#747a7d]">|</span>
-                  <span className="text-[#747a7d] text-[11px]">
+                  <span className="text-[var(--color-muted)]">|</span>
+                  <span className="text-[var(--color-muted)] text-[11px]">
                     Evaluates purpose, tech stack, and functional boundaries
                   </span>
                 </div>
@@ -247,13 +247,13 @@ export function ProjectComparisonModal({
               {/* Side-by-Side Comparison Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Project A Card */}
-                <div className="p-4 rounded-xl bg-[#14171a] border border-[#202428] space-y-3">
+                <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
                   <div className="flex items-start justify-between">
                     <div>
-                      <span className="text-[10px] uppercase font-mono tracking-wider text-[#d98b48]">
+                      <span className="text-[10px] uppercase font-mono tracking-wider text-[var(--color-accent)]">
                         Project A
                       </span>
-                      <h4 className="text-sm font-semibold text-[#f3f0ea]">
+                      <h4 className="text-sm font-semibold text-[var(--color-ink)]">
                         {projectADetail.project.title}
                       </h4>
                     </div>
@@ -262,33 +262,33 @@ export function ProjectComparisonModal({
                     </Badge>
                   </div>
 
-                  <p className="text-xs text-[#a3a6a8] leading-relaxed">
+                  <p className="text-xs text-[var(--color-ink-2)] leading-relaxed">
                     {projectADetail.project.description || "No description provided."}
                   </p>
 
-                  <div className="space-y-1.5 pt-2 border-t border-[#202428]">
-                    <span className="text-[11px] font-medium text-[#747a7d]">Problem Statement</span>
-                    <p className="text-xs text-[#f3f0ea]">
+                  <div className="space-y-1.5 pt-2 border-t border-[var(--color-rule)]">
+                    <span className="text-[11px] font-medium text-[var(--color-muted)]">Problem Statement</span>
+                    <p className="text-xs text-[var(--color-ink)]">
                       {projectADetail.project.problem_statement || "None documented."}
                     </p>
                   </div>
 
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-medium text-[#747a7d]">Tech Stack</span>
-                    <p className="text-xs font-mono text-[#f3f0ea]">
+                    <span className="text-[11px] font-medium text-[var(--color-muted)]">Tech Stack</span>
+                    <p className="text-xs font-mono text-[var(--color-ink)]">
                       {projectADetail.project.tech_stack || "None specified."}
                     </p>
                   </div>
                 </div>
 
                 {/* Project B Card */}
-                <div className="p-4 rounded-xl bg-[#14171a] border border-[#202428] space-y-3">
+                <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
                   <div className="flex items-start justify-between">
                     <div>
-                      <span className="text-[10px] uppercase font-mono tracking-wider text-[#d98b48]">
+                      <span className="text-[10px] uppercase font-mono tracking-wider text-[var(--color-accent)]">
                         Project B
                       </span>
-                      <h4 className="text-sm font-semibold text-[#f3f0ea]">
+                      <h4 className="text-sm font-semibold text-[var(--color-ink)]">
                         {projectBDetail.project.title}
                       </h4>
                     </div>
@@ -297,20 +297,20 @@ export function ProjectComparisonModal({
                     </Badge>
                   </div>
 
-                  <p className="text-xs text-[#a3a6a8] leading-relaxed">
+                  <p className="text-xs text-[var(--color-ink-2)] leading-relaxed">
                     {projectBDetail.project.description || "No description provided."}
                   </p>
 
-                  <div className="space-y-1.5 pt-2 border-t border-[#202428]">
-                    <span className="text-[11px] font-medium text-[#747a7d]">Problem Statement</span>
-                    <p className="text-xs text-[#f3f0ea]">
+                  <div className="space-y-1.5 pt-2 border-t border-[var(--color-rule)]">
+                    <span className="text-[11px] font-medium text-[var(--color-muted)]">Problem Statement</span>
+                    <p className="text-xs text-[var(--color-ink)]">
                       {projectBDetail.project.problem_statement || "None documented."}
                     </p>
                   </div>
 
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-medium text-[#747a7d]">Tech Stack</span>
-                    <p className="text-xs font-mono text-[#f3f0ea]">
+                    <span className="text-[11px] font-medium text-[var(--color-muted)]">Tech Stack</span>
+                    <p className="text-xs font-mono text-[var(--color-ink)]">
                       {projectBDetail.project.tech_stack || "None specified."}
                     </p>
                   </div>
@@ -318,15 +318,15 @@ export function ProjectComparisonModal({
               </div>
 
               {/* Shared Elements & Detailed Evidence */}
-              <div className="p-4 rounded-xl bg-[#14171a] border border-[#202428] space-y-4">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#d98b48]">
+              <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-4">
+                <h4 className="text-xs font-semibold  text-[var(--color-accent)]">
                   Detailed Comparison Evidence
                 </h4>
 
                 {/* Shared Technologies */}
                 <div className="space-y-1.5">
-                  <span className="text-xs font-medium text-[#a3a6a8] flex items-center gap-1.5">
-                    <Code2 className="w-3.5 h-3.5 text-[#d98b48]" />
+                  <span className="text-xs font-medium text-[var(--color-ink-2)] flex items-center gap-1.5">
+                    <Code2 className="w-3.5 h-3.5 text-[var(--color-accent)]" />
                     Shared Technologies & Frameworks
                   </span>
                   {comparisonResult.shared_technologies.length > 0 ? (
@@ -334,23 +334,23 @@ export function ProjectComparisonModal({
                       {comparisonResult.shared_technologies.map((tech, idx) => (
                         <span
                           key={idx}
-                          className="px-2.5 py-1 rounded-md bg-[#191d20] border border-[#2d3338] text-xs font-mono text-[#f0b77d]"
+                          className="px-2.5 py-1 rounded-md bg-[var(--color-surface)] border border-[var(--color-rule)] text-xs font-mono text-[var(--color-accent)]"
                         >
                           {tech}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-[#747a7d]">
+                    <p className="text-xs text-[var(--color-muted)]">
                       No shared technologies detected between the two projects.
                     </p>
                   )}
                 </div>
 
                 {/* Shared Functional Keywords */}
-                <div className="space-y-1.5 pt-2 border-t border-[#202428]">
-                  <span className="text-xs font-medium text-[#a3a6a8] flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-[#d98b48]" />
+                <div className="space-y-1.5 pt-2 border-t border-[var(--color-rule)]">
+                  <span className="text-xs font-medium text-[var(--color-ink-2)] flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-[var(--color-accent)]" />
                     Overlapping Domain Keywords & Concepts
                   </span>
                   {comparisonResult.overlapping_keywords.length > 0 ? (
@@ -358,14 +358,14 @@ export function ProjectComparisonModal({
                       {comparisonResult.overlapping_keywords.map((kw, idx) => (
                         <span
                           key={idx}
-                          className="px-2.5 py-1 rounded-md bg-[#191d20] border border-[#2d3338] text-xs text-[#f3f0ea]"
+                          className="px-2.5 py-1 rounded-md bg-[var(--color-surface)] border border-[var(--color-rule)] text-xs text-[var(--color-ink)]"
                         >
                           {kw}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-[#747a7d]">
+                    <p className="text-xs text-[var(--color-muted)]">
                       Distinct functional vocabularies and domain boundaries.
                     </p>
                   )}
@@ -376,7 +376,7 @@ export function ProjectComparisonModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[#202428] bg-[#14171a] flex items-center justify-end">
+        <div className="p-4 border-t border-[var(--color-rule)] bg-[var(--color-surface)] flex items-center justify-end">
           <Button variant="ghost" size="sm" onClick={onClose}>
             Close
           </Button>

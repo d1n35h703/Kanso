@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::services::ai::ollama::OllamaService;
+use crate::services::ai::openrouter::OpenRouterClient;
 use crate::services::ai::quota::ZeroCostQuotaManager;
 use crate::services::ai::types::{InferenceRequest, InferenceResponse};
 use serde::{Deserialize, Serialize};
@@ -15,29 +15,7 @@ pub struct ProviderHealth {
     pub detail: String,
 }
 
-pub trait AiProvider: Send + Sync {
-    fn provider_name(&self) -> &'static str;
-    fn is_local(&self) -> bool;
-    fn check_health(&self) -> ProviderHealth;
-    fn generate(&self, req: InferenceRequest) -> Result<InferenceResponse, AppError>;
-}
-
-/// Local Ollama Provider wrapping OllamaService
-pub struct OllamaProvider {
-    service: OllamaService,
-}
-
-impl OllamaProvider {
-    pub fn new(service: OllamaService) -> Self {
-        Self { service }
-    }
-
-    pub fn service(&self) -> &OllamaService {
-        &self.service
-    }
-}
-
-/// Free-tier Cloud Provider Adapter with strict ₹0 budget enforcement
+/// Free-tier Cloud Provider Adapter with strict ₹0 budget enforcement (OpenRouter `:free`)
 pub struct CloudFreeProvider {
     provider_name: &'static str,
     quota: Arc<ZeroCostQuotaManager>,
@@ -58,6 +36,10 @@ impl CloudFreeProvider {
             api_key,
             mock_mode: AtomicBool::new(mock_mode),
         }
+    }
+
+    pub fn provider_name(&self) -> &'static str {
+        self.provider_name
     }
 
     pub fn quota(&self) -> &Arc<ZeroCostQuotaManager> {
@@ -99,14 +81,31 @@ impl CloudFreeProvider {
         }
     }
 
-    /// Generates response via the free cloud tier after validating ₹0 quota.
-    pub fn generate(&self, req: InferenceRequest) -> Result<InferenceResponse, AppError> {
+    /// Generates response via the free cloud tier (OpenRouter `:free`) after validating ₹0 quota.
+    pub async fn generate(
+        &self,
+        req: InferenceRequest,
+        live_client: Option<&OpenRouterClient>,
+    ) -> Result<InferenceResponse, AppError> {
         let start = Instant::now();
 
         // 1. Quota check and consumption (strictly fails closed if exhausted)
         let _status = self.quota.check_and_consume()?;
 
-        // 2. Mock mode / Simulated free cloud response (safe for offline testing without network)
+        // 2. If a live OpenRouter `:free` client is supplied, execute real zero-cost inference
+        if let Some(client) = live_client {
+            return match client.chat(&req).await {
+                Ok(resp) => Ok(resp),
+                Err(e) => {
+                    if e.to_string().contains("rate limit") {
+                        self.quota.record_rate_limit_backoff(60);
+                    }
+                    Err(e)
+                }
+            };
+        }
+
+        // 3. Mock mode / Simulated free cloud response (safe for offline testing without network)
         if self.mock_mode.load(Ordering::SeqCst) || self.api_key.is_none() {
             let resp_text = format!(
                 "[Free Cloud Response ({})]: Processed query '{}' with zero cost.",
@@ -122,8 +121,6 @@ impl CloudFreeProvider {
             });
         }
 
-        // If a real key is present, real network call would go here.
-        // For safety in test/desktop environment, defaults to safe generation.
         Ok(InferenceResponse {
             response: format!("Cloud response for prompt: {}", req.prompt),
             provenance: "cloud_free".to_string(),

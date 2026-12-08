@@ -90,7 +90,7 @@ describe("Personal Desktop Hub - Phase 3 Websites Vertical Slice", () => {
   it("renders website catalog and bookmarks correctly", async () => {
     render(<WebsitesPage isTauriEnv={true} />);
 
-    expect(screen.getByText("Websites & Bookmarks")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Websites" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Add Website/i })).toBeInTheDocument();
 
     await waitFor(() => {

@@ -181,14 +181,14 @@ describe("Phase 5 Stage 5.5 - Projects Workspace UI & Components", () => {
       render(<ProjectsPage />);
 
       await waitFor(() => {
-        expect(screen.getByText("Projects & Ideas Intelligence")).toBeInTheDocument();
+        expect(screen.getByRole("heading", { level: 1, name: "Projects" })).toBeInTheDocument();
         expect(screen.getByText("Personal Desktop Hub")).toBeInTheDocument();
         expect(screen.getByText("Crypto Tracker")).toBeInTheDocument();
       });
 
       // Verify metrics
-      expect(screen.getByText("Total Projects")).toBeInTheDocument();
-      expect(screen.getByText("Active / Current")).toBeInTheDocument();
+      expect(screen.getByText("Total")).toBeInTheDocument();
+      expect(screen.getByText("Active")).toBeInTheDocument();
     });
 
     it("filters projects by search input", async () => {

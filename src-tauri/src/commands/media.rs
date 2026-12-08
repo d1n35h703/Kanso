@@ -46,6 +46,7 @@ const ALLOWED_PROVIDER_CREDENTIAL_KEYS: &[&str] = &[
     "igdb_client_id",
     "igdb_client_secret",
     "steam_api_key",
+    "openrouter_api_key",
 ];
 
 fn validate_provider_credential_key(key: &str) -> Result<&str, String> {
@@ -576,28 +577,16 @@ pub async fn download_and_cache_artwork_cmd(
     remote_url: String,
     provider: Option<String>,
 ) -> Result<String, String> {
-    let table = match entity_type.trim().to_lowercase().as_str() {
-        "game" => "games",
-        "movie" => "movies",
-        "series" => "series",
-        "anime" => "anime",
-        "book" => "books",
-        other => return Err(format!("Unsupported media entity type: {}", other)),
-    };
-
     // Verify target entity exists BEFORE downloading artwork to avoid orphaned cached files
     {
         let db = state
             .db
             .lock()
             .map_err(|_| "Database lock poisoned".to_string())?;
-        let exists_query = format!("SELECT 1 FROM {} WHERE id = ?1", table);
-        let exists: Option<i64> = db
-            .connection()
-            .query_row(&exists_query, rusqlite::params![&entity_id], |r| r.get(0))
-            .ok();
-        if exists.is_none() {
-            return Err(format!("Media entity {}/{} not found", table, entity_id));
+        let exists = crate::db::batch::media_entity_exists(db.connection(), &entity_type, &entity_id)
+            .map_err(|e| e.to_string())?;
+        if !exists {
+            return Err(format!("Media entity {}/{} not found", entity_type, entity_id));
         }
     }
 
@@ -616,26 +605,17 @@ pub async fn download_and_cache_artwork_cmd(
         .db
         .lock()
         .map_err(|_| "Database lock poisoned".to_string())?;
-    let conn = db.connection_mut();
-
     let provider_name = provider.unwrap_or_else(|| "manual".to_string());
-    let now = chrono::Utc::now().to_rfc3339();
 
-    let query = format!(
-        "UPDATE {} SET local_artwork_path = ?1, remote_artwork_url = ?2, artwork_provider = ?3, updated_at = ?4 WHERE id = ?5",
-        table
-    );
-
-    let affected = conn
-        .execute(
-            &query,
-            rusqlite::params![relative_path, remote_url, provider_name, now, entity_id],
-        )
-        .map_err(|e| e.to_string())?;
-
-    if affected == 0 {
-        return Err(format!("Media entity {}/{} not found during update", table, entity_id));
-    }
+    crate::db::batch::update_media_artwork(
+        db.connection_mut(),
+        &entity_type,
+        &entity_id,
+        &relative_path,
+        &remote_url,
+        &provider_name,
+    )
+    .map_err(|e| e.to_string())?;
 
     Ok(relative_path)
 }

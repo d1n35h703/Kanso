@@ -55,13 +55,13 @@ describe('Phase 8 Stage 8.1 - AiPage Frontend Tests', () => {
 
     render(<AiPage isTauriEnv={true} />);
 
-    expect(screen.getByText('AI Assistant Workspace')).toBeInTheDocument();
+    expect(screen.getByText('AI Assistant')).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText('qwen3.5:0.8b')).toBeInTheDocument();
       expect(screen.getByText('1490 / 1500 calls left')).toBeInTheDocument();
-      expect(screen.getByText('Zero Secret Exfiltration')).toBeInTheDocument();
-      expect(screen.getByText('Strict ₹0 / Month')).toBeInTheDocument();
+      expect(screen.getByText('Projects Stay Local')).toBeInTheDocument();
+      expect(screen.getByText('₹0 / Month')).toBeInTheDocument();
     });
   });
 
@@ -73,7 +73,7 @@ describe('Phase 8 Stage 8.1 - AiPage Frontend Tests', () => {
 
     render(<AiPage isTauriEnv={true} />);
 
-    const consentCheckbox = screen.getByLabelText('Allow Cloud for Private Data') as HTMLInputElement;
+    const consentCheckbox = screen.getByLabelText('Allow Cloud for Projects') as HTMLInputElement;
     expect(consentCheckbox.checked).toBe(false);
 
     fireEvent.click(consentCheckbox);

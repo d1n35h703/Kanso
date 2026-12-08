@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useTransition } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { Tv, Plus, Star, Sparkles, Edit3, Trash2, Layers } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card, CardHeader, CardTitle, CardContent } from "../components/ui/Card";
@@ -8,6 +9,8 @@ import { RatingStars } from "../components/media/RatingStars";
 import { ProgressBar } from "../components/media/ProgressBar";
 import { MediaToolbar } from "../components/media/MediaToolbar";
 import { CollectionModal } from "../components/media/CollectionModal";
+import { ConfirmDeleteModal } from "../components/ui/ConfirmDeleteModal";
+import { parseCommaTags } from "../lib/utils";
 
 export interface Anime {
   id: string;
@@ -94,9 +97,33 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const debouncedSearch = useDebouncedValue(searchQuery, 150);
+
   useEffect(() => {
-    loadData();
-  }, [selectedStatus, selectedFormat, favoritesOnly, searchQuery]);
+    let active = true;
+    setIsLoading(true);
+    invoke<Anime[]>("list_anime_cmd", {
+      filter: {
+        status: selectedStatus === "all" ? null : selectedStatus,
+        format: selectedFormat === "all" ? null : selectedFormat,
+        is_favorite: favoritesOnly ? true : null,
+        query: debouncedSearch.trim() || null,
+      },
+    })
+      .then((list) => {
+        if (!active) return;
+        startTransition(() => {
+          setAnimeList(Array.isArray(list) ? list : []);
+        });
+      })
+      .catch((err) => console.error("Failed to load anime:", err))
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedStatus, selectedFormat, favoritesOnly, debouncedSearch]);
 
   async function loadData() {
     setIsLoading(true);
@@ -106,7 +133,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
           status: selectedStatus === "all" ? null : selectedStatus,
           format: selectedFormat === "all" ? null : selectedFormat,
           is_favorite: favoritesOnly ? true : null,
-          query: searchQuery.trim() || null,
+          query: debouncedSearch.trim() || null,
         },
       });
 
@@ -206,7 +233,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
     setIsSubmitting(true);
     try {
-      const tagsArray = formTags.split(",").map((t) => t.trim()).filter(Boolean);
+      const tagsArray = parseCommaTags(formTags);
       await invoke("create_anime_cmd", {
         input: {
           title: formTitle.trim(),
@@ -244,7 +271,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
     setIsSubmitting(true);
     try {
-      const tagsArray = formTags.split(",").map((t) => t.trim()).filter(Boolean);
+      const tagsArray = parseCommaTags(formTags);
       await invoke("update_anime_cmd", {
         input: {
           id: editAnime.id,
@@ -319,18 +346,15 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#202428]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[var(--color-rule-subtle)]">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#191d20] border border-[#2d3338] flex items-center justify-center text-[#d98b48]">
+          <div className="w-9 h-9 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] flex items-center justify-center text-[var(--color-accent)]">
             <Tv className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-bold text-[#f3f0ea]">Anime Library</h1>
-              <Badge variant="accent">Phase 4 Media</Badge>
-            </div>
-            <p className="text-xs text-[#a3a6a8] mt-0.5">
-              Romaji/English titles, studio info, episode tracking, and AniList enrichment.
+            <h1 className="text-xl font-bold text-[var(--color-ink)]">Anime</h1>
+            <p className="text-xs text-[var(--color-ink-2)] mt-0.5">
+              Track anime shows, episodes, and ratings.
             </p>
           </div>
         </div>
@@ -339,7 +363,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
         <select
           value={selectedFormat}
           onChange={(e) => setSelectedFormat(e.target.value)}
-          className="bg-[#101214] border border-[#2d3338] text-xs text-[#f3f0ea] px-3 py-1.5 rounded-lg outline-none focus:border-[#d98b48]"
+          className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] text-xs text-[var(--color-ink)] px-3 py-1.5 rounded-[2px] outline-none focus:border-[var(--color-accent)]"
         >
           {ANIME_FORMATS.map((fmt) => (
             <option key={fmt} value={fmt}>
@@ -369,14 +393,14 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
       {isLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {[1, 2, 3, 4, 5].map((n) => (
-            <Card key={n} className="animate-pulse h-72 bg-[#191d20]/50" />
+            <Card key={n} className="animate-pulse h-72 bg-[var(--color-surface)]" />
           ))}
         </div>
       ) : animeList.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-[#202428] rounded-2xl bg-[#191d20]/30 space-y-3">
-          <Tv className="w-10 h-10 text-[#747a7d] mx-auto stroke-1" />
-          <h3 className="text-sm font-semibold text-[#f3f0ea]">No anime found</h3>
-          <p className="text-xs text-[#a3a6a8] max-w-md mx-auto">
+        <div className="py-16 text-center border border-dashed border-[var(--color-rule-subtle)] rounded-none bg-[var(--color-surface)] space-y-3">
+          <Tv className="w-10 h-10 text-[var(--color-muted)] mx-auto stroke-1" />
+          <h3 className="text-sm font-semibold text-[var(--color-ink)]">No anime found</h3>
+          <p className="text-xs text-[var(--color-ink-2)] max-w-md mx-auto">
             {searchQuery || selectedStatus !== "all" || favoritesOnly || selectedFormat !== "all"
               ? "No titles match your filter criteria."
               : "Start by logging a series you're watching or plan to experience."}
@@ -400,10 +424,10 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
             <Card
               key={item.id}
               onClick={() => setDetailAnime(item)}
-              className="group hover:border-[#373e44] transition-all cursor-pointer flex flex-col justify-between overflow-hidden"
+              className="group hover:border-[var(--color-rule-subtle)] transition-colors cursor-pointer flex flex-col justify-between overflow-hidden"
             >
               {/* Poster Art */}
-              <div className="relative aspect-[2/3] w-full bg-[#101214] overflow-hidden border-b border-[#202428]">
+              <div className="relative aspect-[2/3] w-full bg-[var(--color-paper)] overflow-hidden border-b border-[var(--color-rule-subtle)]">
                 {item.remote_artwork_url ? (
                   <img
                     src={item.remote_artwork_url}
@@ -415,8 +439,8 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center">
-                    <Tv className="w-8 h-8 text-[#2d3338] mb-2" />
-                    <span className="text-xs font-semibold text-[#747a7d] line-clamp-2">
+                    <Tv className="w-8 h-8 text-[var(--color-muted)] mb-2" />
+                    <span className="text-xs font-semibold text-[var(--color-muted)] line-clamp-2">
                       {item.title}
                     </span>
                   </div>
@@ -433,11 +457,11 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 <button
                   onClick={(e) => handleToggleFavorite(item, e)}
                   title={item.is_favorite ? "Unstar" : "Star"}
-                  className="absolute top-2 right-2 p-1.5 rounded-lg bg-[#101214]/80 backdrop-blur-md border border-[#2d3338] text-[#a3a6a8] hover:text-[#f0b77d] transition-colors"
+                  className="absolute top-2 right-2 p-1.5 rounded-[2px] bg-[var(--color-paper)] backdrop-blur-md border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] hover:text-[var(--color-accent)] transition-colors"
                 >
                   <Star
                     className={`w-3.5 h-3.5 ${
-                      item.is_favorite ? "fill-[#d98b48] text-[#d98b48]" : ""
+                      item.is_favorite ? "fill-[#d98b48] text-[var(--color-accent)]" : ""
                     }`}
                   />
                 </button>
@@ -445,10 +469,10 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
               {/* Card Body */}
               <CardHeader className="p-3 pb-1">
-                <CardTitle className="text-xs truncate group-hover:text-[#f0b77d] transition-colors">
+                <CardTitle className="text-xs truncate group-hover:text-[var(--color-accent)] transition-colors">
                   {item.title}
                 </CardTitle>
-                <div className="text-[11px] text-[#747a7d] truncate">
+                <div className="text-[11px] text-[var(--color-muted)] truncate">
                   {item.romaji_title && item.romaji_title !== item.title ? item.romaji_title : item.studio || "Unknown Studio"}
                 </div>
               </CardHeader>
@@ -462,7 +486,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   showText={false}
                 />
 
-                <div className="flex items-center justify-between text-[11px] font-mono text-[#a3a6a8]">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[var(--color-ink-2)]">
                   <span>
                     Ep {item.episodes_watched}
                     {item.episodes_total ? ` / ${item.episodes_total}` : " (Ongoing)"}
@@ -471,11 +495,11 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 </div>
 
                 {/* Quick +1 Episode increment button */}
-                <div className="flex items-center justify-between pt-1 border-t border-[#202428]">
+                <div className="flex items-center justify-between pt-1 border-t border-[var(--color-rule-subtle)]">
                   <button
                     onClick={(e) => handleQuickIncrement(item, e)}
                     disabled={item.episodes_total ? item.episodes_watched >= item.episodes_total : false}
-                    className="flex items-center gap-1 text-[11px] font-semibold text-[#d98b48] hover:text-[#f0b77d] bg-[#101214] border border-[#2d3338] hover:border-[#d98b48] px-2 py-0.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                    className="flex items-center gap-1 text-[11px] font-semibold text-[var(--color-accent)] hover:text-[var(--color-accent)] bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] hover:border-[var(--color-accent)] px-2 py-0.5 rounded-[2px] transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <Plus className="w-3 h-3" />
                     <span>+1 Ep</span>
@@ -485,7 +509,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     <button
                       onClick={(e) => startEdit(item, e)}
                       title="Edit anime"
-                      className="p-1 rounded hover:bg-[#252a2e] text-[#747a7d] hover:text-[#f3f0ea]"
+                      className="p-1 rounded hover:bg-[var(--color-paper-2)] text-[var(--color-muted)] hover:text-[var(--color-ink)]"
                     >
                       <Edit3 className="w-3 h-3" />
                     </button>
@@ -495,7 +519,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                         setDeleteCandidate(item);
                       }}
                       title="Delete anime"
-                      className="p-1 rounded hover:bg-red-950/60 text-[#747a7d] hover:text-red-400"
+                      className="p-1 rounded hover:bg-red-950/60 text-[var(--color-muted)] hover:text-[var(--color-danger)]"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -517,11 +541,11 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
           }}
         >
           <div
-            className="w-full max-w-lg bg-[#191d20] border border-[#2d3338] rounded-2xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-none shadow-[6px_6px_0_var(--color-ink)] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#202428] pb-3">
-              <h2 className="text-base font-bold text-[#f3f0ea]">
+            <div className="flex items-center justify-between border-b border-[var(--color-rule-subtle)] pb-3">
+              <h2 className="text-base font-bold text-[var(--color-ink)]">
                 {editAnime ? "Edit Anime Record" : "Add Anime to Library"}
               </h2>
               {!editAnime && (
@@ -533,7 +557,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     setMetaSearchQuery(formTitle);
                     setMetaSearchOpen(true);
                   }}
-                  className="gap-1.5 text-xs text-[#d98b48]"
+                  className="gap-1.5 text-xs text-[var(--color-accent)]"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Search AniList</span>
@@ -542,7 +566,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
             </div>
 
             {formError && (
-              <div className="p-2.5 rounded-lg bg-red-950/50 border border-red-800 text-red-200 text-xs">
+              <div className="p-2.5 rounded-[2px] bg-red-950/50 border border-red-800 text-red-200 text-xs">
                 {formError}
               </div>
             )}
@@ -552,7 +576,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
               className="space-y-3.5 text-xs"
             >
               <div>
-                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                   Primary Title *
                 </label>
                 <input
@@ -560,14 +584,14 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
                   placeholder="e.g. Frieren: Beyond Journey's End"
-                  className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                     Romaji Title
                   </label>
                   <input
@@ -575,11 +599,11 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     value={formRomaji}
                     onChange={(e) => setFormRomaji(e.target.value)}
                     placeholder="Sousou no Frieren"
-                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                     English Title
                   </label>
                   <input
@@ -587,13 +611,13 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     value={formEnglish}
                     onChange={(e) => setFormEnglish(e.target.value)}
                     placeholder="Frieren: Beyond Journey's End"
-                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                   Poster Artwork URL
                 </label>
                 <input
@@ -601,13 +625,13 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   value={formArtwork}
                   onChange={(e) => setFormArtwork(e.target.value)}
                   placeholder="https://example.com/poster.jpg"
-                  className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                     Studio
                   </label>
                   <input
@@ -615,17 +639,17 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     value={formStudio}
                     onChange={(e) => setFormStudio(e.target.value)}
                     placeholder="Madhouse"
-                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                     Format
                   </label>
                   <select
                     value={formFormat}
                     onChange={(e) => setFormFormat(e.target.value)}
-                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-2.5 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   >
                     <option value="TV">TV</option>
                     <option value="Movie">Movie</option>
@@ -635,7 +659,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                     Release Year
                   </label>
                   <input
@@ -643,20 +667,20 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     value={formYear}
                     onChange={(e) => setFormYear(e.target.value === "" ? "" : Number(e.target.value))}
                     placeholder="2023"
-                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                     Status
                   </label>
                   <select
                     value={formStatus}
                     onChange={(e) => setFormStatus(e.target.value)}
-                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-2.5 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   >
                     {ANIME_STATUSES.map((st) => (
                       <option key={st} value={st}>
@@ -666,7 +690,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                     Watched Eps
                   </label>
                   <input
@@ -674,11 +698,11 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     min="0"
                     value={formWatched}
                     onChange={(e) => setFormWatched(Math.max(0, Number(e.target.value)))}
-                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                     Total Eps (blank = ongoing)
                   </label>
                   <input
@@ -687,20 +711,20 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     value={formTotal}
                     onChange={(e) => setFormTotal(e.target.value === "" ? "" : Number(e.target.value))}
                     placeholder="Ongoing"
-                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                   Personal Rating (1-10)
                 </label>
                 <RatingStars value={formRating} onChange={setFormRating} max={10} />
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                   Genres (comma separated)
                 </label>
                 <input
@@ -708,12 +732,12 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   value={formGenres}
                   onChange={(e) => setFormGenres(e.target.value)}
                   placeholder="Fantasy, Adventure, Drama"
-                  className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                   Notes
                 </label>
                 <textarea
@@ -721,11 +745,11 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   onChange={(e) => setFormNotes(e.target.value)}
                   rows={2}
                   placeholder="Arc thoughts, favorites, character notes..."
-                  className="w-full bg-[#101214] border border-[#2d3338] rounded-lg p-2 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] p-2 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                 />
               </div>
 
-              <div className="pt-3 border-t border-[#202428] flex justify-end gap-2">
+              <div className="pt-3 border-t border-[var(--color-rule-subtle)] flex justify-end gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -753,13 +777,13 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
           onClick={() => setMetaSearchOpen(false)}
         >
           <div
-            className="w-full max-w-xl bg-[#191d20] border border-[#2d3338] rounded-2xl shadow-2xl p-6 space-y-4 max-h-[85vh] overflow-y-auto"
+            className="w-full max-w-xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-none shadow-[6px_6px_0_var(--color-ink)] p-6 space-y-4 max-h-[85vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#202428] pb-3">
+            <div className="flex items-center justify-between border-b border-[var(--color-rule-subtle)] pb-3">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#d98b48]" />
-                <h3 className="text-sm font-bold text-[#f3f0ea]">Search AniList (Zero Cost)</h3>
+                <Sparkles className="w-4 h-4 text-[var(--color-accent)]" />
+                <h3 className="text-sm font-bold text-[var(--color-ink)]">Search AniList (Zero Cost)</h3>
               </div>
             </div>
 
@@ -769,7 +793,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 placeholder="Search anime title on AniList..."
                 value={metaSearchQuery}
                 onChange={(e) => setMetaSearchQuery(e.target.value)}
-                className="flex-1 bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                className="flex-1 bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                 autoFocus
               />
               <Button variant="accent" size="sm" type="submit" disabled={isSearchingMeta}>
@@ -782,26 +806,26 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 <div
                   key={idx}
                   onClick={() => fillFromMetadata(item)}
-                  className="flex items-center justify-between p-3 rounded-xl border border-[#252a2e] bg-[#101214] hover:border-[#d98b48]/50 hover:bg-[#252a2e]/30 transition-all cursor-pointer gap-3"
+                  className="flex items-center justify-between p-3 rounded-none border border-[var(--color-rule-subtle)] bg-[var(--color-paper)] hover:border-[var(--color-accent)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {item.remote_artwork_url && (
                       <img
                         src={item.remote_artwork_url}
                         alt=""
-                        className="w-10 h-14 object-cover rounded shrink-0 bg-[#191d20]"
+                        className="w-10 h-14 object-cover rounded shrink-0 bg-[var(--color-surface)]"
                       />
                     )}
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#f3f0ea] truncate">
+                      <div className="text-xs font-bold text-[var(--color-ink)] truncate">
                         {item.title}
                       </div>
-                      <div className="text-[11px] text-[#747a7d] truncate">
+                      <div className="text-[11px] text-[var(--color-muted)] truncate">
                         {item.romaji_title && item.romaji_title !== item.title ? `${item.romaji_title} • ` : ""}
                         {item.format} • {item.episodes_total ? `${item.episodes_total} eps` : "Ongoing"}
                       </div>
                       {item.studio && (
-                        <div className="text-[10px] text-[#d98b48] truncate">{item.studio}</div>
+                        <div className="text-[10px] text-[var(--color-accent)] truncate">{item.studio}</div>
                       )}
                     </div>
                   </div>
@@ -812,7 +836,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
               ))}
             </div>
 
-            <div className="flex justify-end pt-2 border-t border-[#202428]">
+            <div className="flex justify-end pt-2 border-t border-[var(--color-rule-subtle)]">
               <Button variant="ghost" size="sm" onClick={() => setMetaSearchOpen(false)}>
                 Cancel
               </Button>
@@ -828,16 +852,16 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
           onClick={() => setDetailAnime(null)}
         >
           <div
-            className="w-full max-w-lg bg-[#191d20] border border-[#2d3338] rounded-2xl shadow-2xl p-6 space-y-4"
+            className="w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-none shadow-[6px_6px_0_var(--color-ink)] p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between border-b border-[#202428] pb-3">
+            <div className="flex items-start justify-between border-b border-[var(--color-rule-subtle)] pb-3">
               <div>
-                <h2 className="text-base font-bold text-[#f3f0ea]">{detailAnime.title}</h2>
+                <h2 className="text-base font-bold text-[var(--color-ink)]">{detailAnime.title}</h2>
                 {detailAnime.romaji_title && (
-                  <p className="text-xs font-mono text-[#d98b48]">{detailAnime.romaji_title}</p>
+                  <p className="text-xs font-mono text-[var(--color-accent)]">{detailAnime.romaji_title}</p>
                 )}
-                <p className="text-xs text-[#a3a6a8] mt-0.5">
+                <p className="text-xs text-[var(--color-ink-2)] mt-0.5">
                   {detailAnime.studio || "Unknown Studio"} • {detailAnime.format} • {detailAnime.season || ""} {detailAnime.release_year || ""}
                 </p>
               </div>
@@ -848,7 +872,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
             <div className="space-y-3">
               <div>
-                <span className="text-[11px] text-[#747a7d] block mb-1">Episode Progress</span>
+                <span className="text-[11px] text-[var(--color-muted)] block mb-1">Episode Progress</span>
                 <ProgressBar
                   current={detailAnime.episodes_watched}
                   total={detailAnime.episodes_total}
@@ -856,14 +880,14 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 />
               </div>
 
-              <div className="flex items-center justify-between text-xs py-1 border-b border-[#202428]">
-                <span className="text-[#a3a6a8]">Rating</span>
+              <div className="flex items-center justify-between text-xs py-1 border-b border-[var(--color-rule-subtle)]">
+                <span className="text-[var(--color-ink-2)]">Rating</span>
                 <RatingStars value={detailAnime.rating} readOnly size="sm" />
               </div>
 
               {detailAnime.genres && (
                 <div className="text-xs">
-                  <span className="text-[#747a7d] block text-[10px] mb-1">Genres</span>
+                  <span className="text-[var(--color-muted)] block text-[10px] mb-1">Genres</span>
                   <div className="flex flex-wrap gap-1">
                     {detailAnime.genres.split(",").map((g) => (
                       <Badge key={g.trim()} variant="outline">
@@ -875,8 +899,8 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
               )}
 
               {detailAnime.notes && (
-                <div className="p-3 rounded-lg bg-[#101214] border border-[#252a2e] text-xs text-[#a3a6a8]">
-                  <span className="text-[10px] uppercase font-semibold text-[#747a7d] block mb-1">
+                <div className="p-3 rounded-[2px] bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] text-xs text-[var(--color-ink-2)]">
+                  <span className="text-[10px] uppercase font-semibold text-[var(--color-muted)] block mb-1">
                     Notes & Impressions
                   </span>
                   <p className="whitespace-pre-wrap">{detailAnime.notes}</p>
@@ -884,14 +908,14 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
               )}
             </div>
 
-            <div className="pt-3 border-t border-[#202428] flex items-center justify-between">
+            <div className="pt-3 border-t border-[var(--color-rule-subtle)] flex items-center justify-between">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setCollectionCandidate(detailAnime)}
                 className="gap-1.5"
               >
-                <Layers className="w-3.5 h-3.5 text-[#d98b48]" />
+                <Layers className="w-3.5 h-3.5 text-[var(--color-accent)]" />
                 <span>Add to Collection</span>
               </Button>
               <div className="flex gap-2">
@@ -916,30 +940,20 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteCandidate && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
-          onClick={() => setDeleteCandidate(null)}
-        >
-          <div
-            className="w-full max-w-sm bg-[#191d20] border border-red-900/50 rounded-2xl p-5 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-sm font-bold text-red-200">Confirm Deletion</h3>
-            <p className="text-xs text-[#a3a6a8]">
-              Are you sure you want to delete <strong className="text-[#f3f0ea]">{deleteCandidate.title}</strong>? A deletion tombstone will be recorded.
-            </p>
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#202428]">
-              <Button variant="ghost" size="sm" onClick={() => setDeleteCandidate(null)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" size="sm" onClick={handleDeleteAnime}>
-                Delete Permanently
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDeleteModal
+        open={deleteCandidate !== null}
+        title="Confirm Deletion"
+        confirmLabel="Delete Permanently"
+        description={
+          <>
+            Are you sure you want to delete{" "}
+            <strong className="text-[var(--color-ink)]">{deleteCandidate?.title}</strong>? A
+            deletion tombstone will be recorded.
+          </>
+        }
+        onCancel={() => setDeleteCandidate(null)}
+        onConfirm={handleDeleteAnime}
+      />
 
       {/* Collection Modal */}
       {collectionCandidate && (

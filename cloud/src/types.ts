@@ -25,6 +25,10 @@ export interface TelegramMessage {
   date: number;
   text?: string;
   caption?: string;
+  reply_to_message?: {
+    message_id: number;
+    text?: string;
+  };
 }
 
 export interface TelegramUpdate {

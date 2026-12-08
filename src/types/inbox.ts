@@ -1,3 +1,14 @@
+export interface AiInboxSuggestion {
+  entity_type: EntityType | "unknown" | string;
+  title: string;
+  creator?: string | null;
+  year?: number | null;
+  confidence: number;
+  reason: string;
+  alternatives?: string[];
+  provider: string;
+}
+
 export interface TelegramPayload {
   raw_text?: string;
   detected_url?: string;
@@ -5,7 +16,37 @@ export interface TelegramPayload {
   telegram_message_id?: number;
   telegram_user_id?: number;
   telegram_date?: number;
+  ai_suggestion?: AiInboxSuggestion;
   [key: string]: unknown;
+}
+
+export interface AutoSortItemOutcome {
+  source: string;
+  external_id: string;
+  action: "auto_saved" | "needs_review" | "skipped" | "error";
+  entity_type: string | null;
+  entity_id: string | null;
+  title: string | null;
+  confidence: number;
+  reason: string;
+  alternatives: string[];
+  provider: string;
+}
+
+export interface AutoSortSummary {
+  processed_count: number;
+  auto_saved_count: number;
+  needs_review_count: number;
+  skipped_count: number;
+  used_openrouter: boolean;
+  openrouter_error: string | null;
+  items: AutoSortItemOutcome[];
+}
+
+export interface OpenRouterConfig {
+  has_api_key: boolean;
+  model: string;
+  auto_sort_on_sync: boolean;
 }
 
 export type ReviewStatus = "pending_review" | "approved" | "rejected";

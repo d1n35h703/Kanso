@@ -89,12 +89,12 @@ export function ConflictReviewModal({
         aria-labelledby="conflict-modal-title"
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200"
       >
-        <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
+        <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-card border border-border rounded-none shadow-[6px_6px_0_var(--color-ink)] overflow-hidden">
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-muted/40">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="text-amber-500 font-mono text-xs uppercase px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 font-semibold">
+                <span className="text-amber-500 font-mono text-xs uppercase px-2 py-0.5 rounded bg-[var(--color-accent-soft)] border border-amber-500/20 font-semibold">
                   {conflict.entity_type}
                 </span>
                 <h2 id="conflict-modal-title" className="text-lg font-semibold text-foreground">
@@ -114,7 +114,7 @@ export function ConflictReviewModal({
             <button
               onClick={onClose}
               disabled={isResolving}
-              className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              className="p-1 rounded-[2px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
               aria-label="Close dialog"
             >
               <X className="w-5 h-5" />
@@ -132,7 +132,7 @@ export function ConflictReviewModal({
           )}
 
           {isLocalTombstone && !isRemoteTombstone && (
-            <div className="flex items-start gap-3 px-6 py-3 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-500">
+            <div className="flex items-start gap-3 px-6 py-3 bg-[var(--color-accent-soft)] border-b border-amber-500/20 text-xs text-amber-500">
               <Info className="w-5 h-5 shrink-0 mt-0.5" />
               <div>
                 <strong className="font-semibold">Local Deletion Tombstone:</strong> This entity was deleted locally while a peer made updates remotely. Choose "Keep Local" to confirm deletion or "Accept Remote" to recreate the entity in your library.
@@ -158,7 +158,7 @@ export function ConflictReviewModal({
                 </div>
 
                 {isLocalTombstone ? (
-                  <div className="p-6 rounded-lg bg-muted/40 border border-border text-center text-xs text-muted-foreground italic">
+                  <div className="p-6 rounded-[2px] bg-muted/40 border border-border text-center text-xs text-muted-foreground italic">
                     Entity is deleted in local library.
                   </div>
                 ) : (
@@ -171,7 +171,7 @@ export function ConflictReviewModal({
                           key={k}
                           className={`p-2.5 rounded border text-xs transition-colors ${
                             isDiff
-                              ? "bg-amber-500/10 border-amber-500/30 text-foreground"
+                              ? "bg-[var(--color-accent-soft)] border-amber-500/30 text-foreground"
                               : "bg-card border-border/60 text-muted-foreground"
                           }`}
                         >
@@ -203,7 +203,7 @@ export function ConflictReviewModal({
                 </div>
 
                 {isRemoteTombstone ? (
-                  <div className="p-6 rounded-lg bg-muted/40 border border-border text-center text-xs text-destructive italic font-medium">
+                  <div className="p-6 rounded-[2px] bg-muted/40 border border-border text-center text-xs text-destructive italic font-medium">
                     Entity was deleted on remote device. No attributes present.
                   </div>
                 ) : (
@@ -302,13 +302,13 @@ export function ConflictReviewModal({
               aria-describedby="confirm-action-desc"
               className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-background/90 backdrop-blur-md animate-in fade-in"
             >
-              <div className="max-w-md w-full bg-card border border-border rounded-xl p-6 shadow-2xl space-y-4">
+              <div className="max-w-md w-full bg-card border border-border rounded-none p-6 shadow-[6px_6px_0_var(--color-ink)] space-y-4">
                 <div className="flex items-center gap-3">
                   <div
                     className={`p-2.5 rounded-full ${
                       confirmAction === "accept_remote" && isRemoteTombstone
                         ? "bg-destructive/10 text-destructive"
-                        : "bg-amber-500/10 text-amber-500"
+                        : "bg-[var(--color-accent-soft)] text-amber-500"
                     }`}
                   >
                     <AlertTriangle className="w-6 h-6" />

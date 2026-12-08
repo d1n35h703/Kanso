@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useTransition } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { Film, Star, Clock, Trophy, Edit3, Trash2, Layers } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card, CardHeader, CardTitle, CardContent } from "../components/ui/Card";
@@ -7,6 +8,8 @@ import { Badge } from "../components/ui/Badge";
 import { RatingStars } from "../components/media/RatingStars";
 import { MediaToolbar } from "../components/media/MediaToolbar";
 import { CollectionModal } from "../components/media/CollectionModal";
+import { ConfirmDeleteModal } from "../components/ui/ConfirmDeleteModal";
+import { parseCommaTags } from "../lib/utils";
 
 export interface Movie {
   id: string;
@@ -75,9 +78,34 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const debouncedSearch = useDebouncedValue(searchQuery, 150);
+
   useEffect(() => {
-    loadData();
-  }, [selectedStatus, favoritesOnly, topTenOnly, topTenCategory, searchQuery]);
+    let active = true;
+    setIsLoading(true);
+    invoke<Movie[]>("list_movies_cmd", {
+      filter: {
+        status: selectedStatus === "all" ? null : selectedStatus,
+        is_favorite: favoritesOnly ? true : null,
+        is_top_ten: topTenOnly ? true : null,
+        top_ten_category: topTenOnly ? topTenCategory : null,
+        query: debouncedSearch.trim() || null,
+      },
+    })
+      .then((list) => {
+        if (!active) return;
+        startTransition(() => {
+          setMovies(Array.isArray(list) ? list : []);
+        });
+      })
+      .catch((err) => console.error("Failed to load movies:", err))
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedStatus, favoritesOnly, topTenOnly, topTenCategory, debouncedSearch]);
 
   async function loadData() {
     setIsLoading(true);
@@ -88,7 +116,7 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
           is_favorite: favoritesOnly ? true : null,
           is_top_ten: topTenOnly ? true : null,
           top_ten_category: topTenOnly ? topTenCategory : null,
-          query: searchQuery.trim() || null,
+          query: debouncedSearch.trim() || null,
         },
       });
 
@@ -155,7 +183,7 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
     setIsSubmitting(true);
     try {
-      const tagsArray = formTags.split(",").map((t) => t.trim()).filter(Boolean);
+      const tagsArray = parseCommaTags(formTags);
       await invoke("create_movie_cmd", {
         input: {
           title: formTitle.trim(),
@@ -194,7 +222,7 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
     setIsSubmitting(true);
     try {
-      const tagsArray = formTags.split(",").map((t) => t.trim()).filter(Boolean);
+      const tagsArray = parseCommaTags(formTags);
       await invoke("update_movie_cmd", {
         input: {
           id: editMovie.id,
@@ -268,18 +296,15 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#202428]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[var(--color-rule-subtle)]">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#191d20] border border-[#2d3338] flex items-center justify-center text-[#d98b48]">
+          <div className="w-9 h-9 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] flex items-center justify-center text-[var(--color-accent)]">
             <Film className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-bold text-[#f3f0ea]">Movies Library</h1>
-              <Badge variant="accent">Phase 4 Media</Badge>
-            </div>
-            <p className="text-xs text-[#a3a6a8] mt-0.5">
-              Cinematic catalog, watch statuses, director notes, and Top 10 rankings.
+            <h1 className="text-xl font-bold text-[var(--color-ink)]">Movies</h1>
+            <p className="text-xs text-[var(--color-ink-2)] mt-0.5">
+              Track movies you watched, want to watch, and your Top 10.
             </p>
           </div>
         </div>
@@ -288,13 +313,13 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setTopTenOnly(!topTenOnly)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] border text-xs transition-colors cursor-pointer ${
               topTenOnly
-                ? "bg-[#d98b48]/20 border-[#d98b48] text-[#f0b77d]"
-                : "bg-[#101214] border-[#2d3338] text-[#a3a6a8] hover:text-[#f3f0ea]"
+                ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-[var(--color-accent)]"
+                : "bg-[var(--color-paper)] border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] hover:text-[var(--color-ink)]"
             }`}
           >
-            <Trophy className={`w-3.5 h-3.5 ${topTenOnly ? "text-[#d98b48]" : "text-[#747a7d]"}`} />
+            <Trophy className={`w-3.5 h-3.5 ${topTenOnly ? "text-[var(--color-accent)]" : "text-[var(--color-muted)]"}`} />
             <span>Top 10 Lists</span>
           </button>
 
@@ -302,7 +327,7 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
             <select
               value={topTenCategory}
               onChange={(e) => setTopTenCategory(e.target.value)}
-              className="bg-[#101214] border border-[#2d3338] text-xs text-[#f3f0ea] px-2.5 py-1.5 rounded-lg outline-none focus:border-[#d98b48]"
+              className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] text-xs text-[var(--color-ink)] px-2.5 py-1.5 rounded-[2px] outline-none focus:border-[var(--color-accent)]"
             >
               {TOP_TEN_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
@@ -334,14 +359,14 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       {isLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {[1, 2, 3, 4, 5].map((n) => (
-            <Card key={n} className="animate-pulse h-72 bg-[#191d20]/50" />
+            <Card key={n} className="animate-pulse h-72 bg-[var(--color-surface)]" />
           ))}
         </div>
       ) : movies.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-[#202428] rounded-2xl bg-[#191d20]/30 space-y-3">
-          <Film className="w-10 h-10 text-[#747a7d] mx-auto stroke-1" />
-          <h3 className="text-sm font-semibold text-[#f3f0ea]">No movies found</h3>
-          <p className="text-xs text-[#a3a6a8] max-w-md mx-auto">
+        <div className="py-16 text-center border border-dashed border-[var(--color-rule-subtle)] rounded-none bg-[var(--color-surface)] space-y-3">
+          <Film className="w-10 h-10 text-[var(--color-muted)] mx-auto stroke-1" />
+          <h3 className="text-sm font-semibold text-[var(--color-ink)]">No movies found</h3>
+          <p className="text-xs text-[var(--color-ink-2)] max-w-md mx-auto">
             {searchQuery || selectedStatus !== "all" || favoritesOnly || topTenOnly
               ? "No films match your search or filter criteria."
               : "Start by logging a movie you plan to watch or recently enjoyed."}
@@ -365,10 +390,10 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
             <Card
               key={movie.id}
               onClick={() => setDetailMovie(movie)}
-              className="group hover:border-[#373e44] transition-all cursor-pointer flex flex-col justify-between overflow-hidden"
+              className="group hover:border-[var(--color-rule-subtle)] transition-colors cursor-pointer flex flex-col justify-between overflow-hidden"
             >
               {/* Cinema Poster (2:3 Aspect) */}
-              <div className="relative aspect-[2/3] w-full bg-[#101214] overflow-hidden border-b border-[#202428]">
+              <div className="relative aspect-[2/3] w-full bg-[var(--color-paper)] overflow-hidden border-b border-[var(--color-rule-subtle)]">
                 {movie.remote_artwork_url ? (
                   <img
                     src={movie.remote_artwork_url}
@@ -380,8 +405,8 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center">
-                    <Film className="w-8 h-8 text-[#2d3338] mb-2" />
-                    <span className="text-xs font-semibold text-[#747a7d] line-clamp-2">
+                    <Film className="w-8 h-8 text-[var(--color-muted)] mb-2" />
+                    <span className="text-xs font-semibold text-[var(--color-muted)] line-clamp-2">
                       {movie.title}
                     </span>
                   </div>
@@ -389,7 +414,7 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
                 {/* Top 10 Rank Badge */}
                 {movie.is_top_ten && movie.top_ten_rank && (
-                  <div className="absolute top-2 left-2 bg-[#d98b48] text-[#101214] font-bold text-[11px] px-2 py-0.5 rounded shadow">
+                  <div className="absolute top-2 left-2 bg-[var(--color-accent)] text-[var(--color-accent-ink)] font-bold text-[11px] px-2 py-0.5 rounded shadow">
                     #{movie.top_ten_rank}
                   </div>
                 )}
@@ -405,11 +430,11 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 <button
                   onClick={(e) => handleToggleFavorite(movie, e)}
                   title={movie.is_favorite ? "Unstar" : "Star"}
-                  className="absolute top-2 right-2 p-1.5 rounded-lg bg-[#101214]/80 backdrop-blur-md border border-[#2d3338] text-[#a3a6a8] hover:text-[#f0b77d] transition-colors"
+                  className="absolute top-2 right-2 p-1.5 rounded-[2px] bg-[var(--color-paper)] backdrop-blur-md border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] hover:text-[var(--color-accent)] transition-colors"
                 >
                   <Star
                     className={`w-3.5 h-3.5 ${
-                      movie.is_favorite ? "fill-[#d98b48] text-[#d98b48]" : ""
+                      movie.is_favorite ? "fill-[#d98b48] text-[var(--color-accent)]" : ""
                     }`}
                   />
                 </button>
@@ -417,20 +442,20 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
               {/* Card Body */}
               <CardHeader className="p-3 pb-1">
-                <CardTitle className="text-xs truncate group-hover:text-[#f0b77d] transition-colors">
+                <CardTitle className="text-xs truncate group-hover:text-[var(--color-accent)] transition-colors">
                   {movie.title}
                 </CardTitle>
-                <div className="flex items-center justify-between text-[11px] text-[#747a7d]">
+                <div className="flex items-center justify-between text-[11px] text-[var(--color-muted)]">
                   <span className="truncate">{movie.director ?? "Unknown Director"}</span>
                   {movie.release_year && <span>{movie.release_year}</span>}
                 </div>
               </CardHeader>
 
               <CardContent className="p-3 pt-1 space-y-2">
-                <div className="flex items-center justify-between text-[11px] text-[#a3a6a8]">
+                <div className="flex items-center justify-between text-[11px] text-[var(--color-ink-2)]">
                   {movie.runtime_minutes ? (
                     <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-[#747a7d]" />
+                      <Clock className="w-3 h-3 text-[var(--color-muted)]" />
                       {formatRuntime(movie.runtime_minutes)}
                     </span>
                   ) : (
@@ -439,15 +464,15 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   <RatingStars value={movie.rating} readOnly size="sm" />
                 </div>
 
-                <div className="flex items-center justify-between pt-1 border-t border-[#202428]">
-                  <span className="text-[10px] text-[#747a7d] truncate">
+                <div className="flex items-center justify-between pt-1 border-t border-[var(--color-rule-subtle)]">
+                  <span className="text-[10px] text-[var(--color-muted)] truncate">
                     {movie.genres || "Uncategorized"}
                   </span>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       onClick={(e) => startEdit(movie, e)}
                       title="Edit movie"
-                      className="p-1 rounded hover:bg-[#252a2e] text-[#747a7d] hover:text-[#f3f0ea]"
+                      className="p-1 rounded hover:bg-[var(--color-paper-2)] text-[var(--color-muted)] hover:text-[var(--color-ink)]"
                     >
                       <Edit3 className="w-3 h-3" />
                     </button>
@@ -457,7 +482,7 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                         setDeleteCandidate(movie);
                       }}
                       title="Delete movie"
-                      className="p-1 rounded hover:bg-red-950/60 text-[#747a7d] hover:text-red-400"
+                      className="p-1 rounded hover:bg-red-950/60 text-[var(--color-muted)] hover:text-[var(--color-danger)]"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -479,17 +504,17 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
           }}
         >
           <div
-            className="w-full max-w-lg bg-[#191d20] border border-[#2d3338] rounded-2xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-none shadow-[6px_6px_0_var(--color-ink)] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#202428] pb-3">
-              <h2 className="text-base font-bold text-[#f3f0ea]">
+            <div className="flex items-center justify-between border-b border-[var(--color-rule-subtle)] pb-3">
+              <h2 className="text-base font-bold text-[var(--color-ink)]">
                 {editMovie ? "Edit Movie Record" : "Add Movie to Library"}
               </h2>
             </div>
 
             {formError && (
-              <div className="p-2.5 rounded-lg bg-red-950/50 border border-red-800 text-red-200 text-xs">
+              <div className="p-2.5 rounded-[2px] bg-red-950/50 border border-red-800 text-red-200 text-xs">
                 {formError}
               </div>
             )}
@@ -499,7 +524,7 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
               className="space-y-3.5 text-xs"
             >
               <div>
-                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                   Movie Title *
                 </label>
                 <input
@@ -507,13 +532,13 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
                   placeholder="e.g. Blade Runner 2049"
-                  className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                   Poster Image URL
                 </label>
                 <input
@@ -521,13 +546,13 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   value={formPoster}
                   onChange={(e) => setFormPoster(e.target.value)}
                   placeholder="https://example.com/poster.jpg"
-                  className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                     Director
                   </label>
                   <input
@@ -535,11 +560,11 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     value={formDirector}
                     onChange={(e) => setFormDirector(e.target.value)}
                     placeholder="e.g. Denis Villeneuve"
-                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                     Release Year
                   </label>
                   <input
@@ -547,20 +572,20 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     value={formYear}
                     onChange={(e) => setFormYear(e.target.value === "" ? "" : Number(e.target.value))}
                     placeholder="e.g. 2017"
-                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                     Watch Status
                   </label>
                   <select
                     value={formStatus}
                     onChange={(e) => setFormStatus(e.target.value)}
-                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-2.5 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   >
                     {MOVIE_STATUSES.map((st) => (
                       <option key={st} value={st}>
@@ -570,7 +595,7 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                  <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                     Runtime (minutes)
                   </label>
                   <input
@@ -579,17 +604,17 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     value={formRuntime}
                     onChange={(e) => setFormRuntime(e.target.value === "" ? "" : Math.max(0, Number(e.target.value)))}
                     placeholder="e.g. 164"
-                    className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
               </div>
 
               {/* Top 10 Settings */}
-              <div className="p-3 bg-[#101214] border border-[#252a2e] rounded-xl space-y-2.5">
+              <div className="p-3 bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Trophy className="w-4 h-4 text-[#d98b48]" />
-                    <span className="text-xs font-semibold text-[#f3f0ea]">Top 10 Selection</span>
+                    <Trophy className="w-4 h-4 text-[var(--color-accent)]" />
+                    <span className="text-xs font-semibold text-[var(--color-ink)]">Top 10 Selection</span>
                   </div>
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <input
@@ -598,18 +623,18 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                       onChange={(e) => setFormIsTopTen(e.target.checked)}
                       className="accent-[#d98b48]"
                     />
-                    <span className="text-[11px] text-[#a3a6a8]">Rank in Top 10</span>
+                    <span className="text-[11px] text-[var(--color-ink-2)]">Rank in Top 10</span>
                   </label>
                 </div>
 
                 {formIsTopTen && (
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <div>
-                      <label className="block text-[10px] text-[#747a7d] mb-1">Category</label>
+                      <label className="block text-[10px] text-[var(--color-muted)] mb-1">Category</label>
                       <select
                         value={formTopTenCategory}
                         onChange={(e) => setFormTopTenCategory(e.target.value)}
-                        className="w-full bg-[#191d20] border border-[#2d3338] rounded-lg px-2.5 py-1 text-xs text-[#f3f0ea] outline-none"
+                        className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-[2px] px-2.5 py-1 text-xs text-[var(--color-ink)] outline-none"
                       >
                         {TOP_TEN_CATEGORIES.map((cat) => (
                           <option key={cat} value={cat}>
@@ -619,7 +644,7 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[10px] text-[#747a7d] mb-1">Rank (1-10)</label>
+                      <label className="block text-[10px] text-[var(--color-muted)] mb-1">Rank (1-10)</label>
                       <input
                         type="number"
                         min="1"
@@ -627,7 +652,7 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                         value={formTopTenRank}
                         onChange={(e) => setFormTopTenRank(e.target.value === "" ? "" : Number(e.target.value))}
                         placeholder="1 - 10"
-                        className="w-full bg-[#191d20] border border-[#2d3338] rounded-lg px-2.5 py-1 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                        className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-[2px] px-2.5 py-1 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                         required={formIsTopTen}
                       />
                     </div>
@@ -636,14 +661,14 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                   Personal Rating (1-10)
                 </label>
                 <RatingStars value={formRating} onChange={setFormRating} max={10} />
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                   Genres (comma separated)
                 </label>
                 <input
@@ -651,12 +676,12 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   value={formGenres}
                   onChange={(e) => setFormGenres(e.target.value)}
                   placeholder="Sci-Fi, Cyberpunk, Drama"
-                  className="w-full bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#a3a6a8] mb-1">
+                <label className="block text-[11px] font-medium text-[var(--color-ink-2)] mb-1">
                   Personal Notes
                 </label>
                 <textarea
@@ -664,11 +689,11 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   onChange={(e) => setFormNotes(e.target.value)}
                   rows={2}
                   placeholder="Cinematography highlights, thoughts, or viewing notes..."
-                  className="w-full bg-[#101214] border border-[#2d3338] rounded-lg p-2 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] p-2 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                 />
               </div>
 
-              <div className="pt-3 border-t border-[#202428] flex justify-end gap-2">
+              <div className="pt-3 border-t border-[var(--color-rule-subtle)] flex justify-end gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -696,13 +721,13 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
           onClick={() => setDetailMovie(null)}
         >
           <div
-            className="w-full max-w-lg bg-[#191d20] border border-[#2d3338] rounded-2xl shadow-2xl p-6 space-y-4"
+            className="w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-none shadow-[6px_6px_0_var(--color-ink)] p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between border-b border-[#202428] pb-3">
+            <div className="flex items-start justify-between border-b border-[var(--color-rule-subtle)] pb-3">
               <div>
-                <h2 className="text-base font-bold text-[#f3f0ea]">{detailMovie.title}</h2>
-                <p className="text-xs text-[#a3a6a8]">
+                <h2 className="text-base font-bold text-[var(--color-ink)]">{detailMovie.title}</h2>
+                <p className="text-xs text-[var(--color-ink-2)]">
                   Directed by {detailMovie.director || "Unknown"} {detailMovie.release_year ? `• ${detailMovie.release_year}` : ""}
                 </p>
               </div>
@@ -713,8 +738,8 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
             <div className="space-y-3">
               {detailMovie.is_top_ten && detailMovie.top_ten_rank && (
-                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#d98b48]/15 border border-[#d98b48]/30 text-xs text-[#f0b77d]">
-                  <Trophy className="w-4 h-4 text-[#d98b48]" />
+                <div className="flex items-center gap-2 p-2.5 rounded-none bg-[var(--color-accent-soft)] border border-[var(--color-accent)] text-xs text-[var(--color-accent)]">
+                  <Trophy className="w-4 h-4 text-[var(--color-accent)]" />
                   <span>
                     Ranked <strong>#{detailMovie.top_ten_rank}</strong> in{" "}
                     <strong className="uppercase">{detailMovie.top_ten_category}</strong> Top 10
@@ -722,20 +747,20 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2 text-xs py-1 border-b border-[#202428]">
+              <div className="grid grid-cols-2 gap-2 text-xs py-1 border-b border-[var(--color-rule-subtle)]">
                 <div>
-                  <span className="text-[#747a7d] block text-[10px]">Runtime</span>
-                  <span className="text-[#f3f0ea] font-mono">{formatRuntime(detailMovie.runtime_minutes) || "Unknown"}</span>
+                  <span className="text-[var(--color-muted)] block text-[10px]">Runtime</span>
+                  <span className="text-[var(--color-ink)] font-mono">{formatRuntime(detailMovie.runtime_minutes) || "Unknown"}</span>
                 </div>
                 <div>
-                  <span className="text-[#747a7d] block text-[10px]">Rating</span>
+                  <span className="text-[var(--color-muted)] block text-[10px]">Rating</span>
                   <RatingStars value={detailMovie.rating} readOnly size="sm" />
                 </div>
               </div>
 
               {detailMovie.genres && (
                 <div className="text-xs">
-                  <span className="text-[#747a7d] block text-[10px] mb-1">Genres</span>
+                  <span className="text-[var(--color-muted)] block text-[10px] mb-1">Genres</span>
                   <div className="flex flex-wrap gap-1">
                     {detailMovie.genres.split(",").map((g) => (
                       <Badge key={g.trim()} variant="outline">
@@ -747,8 +772,8 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
               )}
 
               {detailMovie.notes && (
-                <div className="p-3 rounded-lg bg-[#101214] border border-[#252a2e] text-xs text-[#a3a6a8]">
-                  <span className="text-[10px] uppercase font-semibold text-[#747a7d] block mb-1">
+                <div className="p-3 rounded-[2px] bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] text-xs text-[var(--color-ink-2)]">
+                  <span className="text-[10px] uppercase font-semibold text-[var(--color-muted)] block mb-1">
                     Personal Notes
                   </span>
                   <p className="whitespace-pre-wrap">{detailMovie.notes}</p>
@@ -756,14 +781,14 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
               )}
             </div>
 
-            <div className="pt-3 border-t border-[#202428] flex items-center justify-between">
+            <div className="pt-3 border-t border-[var(--color-rule-subtle)] flex items-center justify-between">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setCollectionCandidate(detailMovie)}
                 className="gap-1.5"
               >
-                <Layers className="w-3.5 h-3.5 text-[#d98b48]" />
+                <Layers className="w-3.5 h-3.5 text-[var(--color-accent)]" />
                 <span>Add to Collection</span>
               </Button>
               <div className="flex gap-2">
@@ -788,30 +813,20 @@ export const MoviesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteCandidate && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
-          onClick={() => setDeleteCandidate(null)}
-        >
-          <div
-            className="w-full max-w-sm bg-[#191d20] border border-red-900/50 rounded-2xl p-5 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-sm font-bold text-red-200">Confirm Deletion</h3>
-            <p className="text-xs text-[#a3a6a8]">
-              Are you sure you want to delete <strong className="text-[#f3f0ea]">{deleteCandidate.title}</strong>? A deletion tombstone will be recorded.
-            </p>
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#202428]">
-              <Button variant="ghost" size="sm" onClick={() => setDeleteCandidate(null)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" size="sm" onClick={handleDeleteMovie}>
-                Delete Permanently
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDeleteModal
+        open={deleteCandidate !== null}
+        title="Confirm Deletion"
+        confirmLabel="Delete Permanently"
+        description={
+          <>
+            Are you sure you want to delete{" "}
+            <strong className="text-[var(--color-ink)]">{deleteCandidate?.title}</strong>? A
+            deletion tombstone will be recorded.
+          </>
+        }
+        onCancel={() => setDeleteCandidate(null)}
+        onConfirm={handleDeleteMovie}
+      />
 
       {/* Collection Modal */}
       {collectionCandidate && (

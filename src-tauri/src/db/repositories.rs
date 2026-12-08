@@ -760,48 +760,15 @@ pub fn review_proposal(
 
     conn.execute_batch("SAVEPOINT sp_review_proposal;")?;
     let res = (|| -> Result<ProfileProposalRecord, AppError> {
-        // 2. If approved, apply permitted changes to the project profile
+        // 2. If approved, apply permitted changes via the projects domain seam
         if approved {
-            let affected = match proposal.proposal_type.as_str() {
-                "tech_stack" => conn.execute(
-                    "UPDATE projects SET tech_stack = ?1, updated_at = ?2 WHERE id = ?3",
-                    params![proposal.proposed_value, now, proposal.project_id],
-                )?,
-                "description" => conn.execute(
-                    "UPDATE projects SET description = ?1, updated_at = ?2 WHERE id = ?3",
-                    params![proposal.proposed_value, now, proposal.project_id],
-                )?,
-                "capabilities" => conn.execute(
-                    r#"
-                    UPDATE projects SET
-                        architecture_notes = CASE
-                            WHEN architecture_notes IS NULL OR architecture_notes = '' THEN ?1
-                            ELSE architecture_notes || '\n\n' || ?1
-                        END,
-                        updated_at = ?2
-                    WHERE id = ?3
-                    "#,
-                    params![proposal.proposed_value, now, proposal.project_id],
-                )?,
-                _ => 0,
-            };
-
-            if affected > 0 {
-                if let Some(updated_project) =
-                    crate::db::projects::get_project(conn, &proposal.project_id)?
-                {
-                    let payload = serde_json::to_value(&updated_project).map_err(|e| {
-                        AppError::System(format!("Project serialization failed: {}", e))
-                    })?;
-                    crate::db::sync_outbox::record_mutation_in_tx(
-                        conn,
-                        "project",
-                        &updated_project.id,
-                        crate::db::sync_outbox::OutboxOperation::Update,
-                        &payload,
-                    )?;
-                }
-            }
+            crate::db::projects::apply_profile_proposal_in_tx(
+                conn,
+                &proposal.project_id,
+                proposal.proposal_type.as_str(),
+                &proposal.proposed_value,
+                &now,
+            )?;
         }
 
         // 3. Update proposal status

@@ -543,7 +543,13 @@ pub fn delete_movie(conn: &mut Connection, id: &str) -> Result<bool, AppError> {
 }
 
 pub fn list_movies(conn: &Connection, filter: MovieFilter) -> Result<Vec<MovieRecord>, AppError> {
-    let mut sql = "SELECT DISTINCT m.id FROM movies m".to_string();
+    let mut sql = "SELECT DISTINCT m.id, m.title, m.remote_artwork_url, m.local_artwork_path, m.remote_backdrop_url,
+                          m.local_backdrop_path, m.artwork_provider, m.director, m.release_year,
+                          m.runtime_minutes, m.genres, m.cast_summary, m.status, m.watched_date,
+                          m.rating, m.is_favorite, m.is_top_ten, m.top_ten_category, m.top_ten_rank,
+                          m.notes, m.created_at, m.updated_at
+                   FROM movies m"
+        .to_string();
     let mut conditions = Vec::new();
     let mut params_vec: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
 
@@ -602,14 +608,43 @@ pub fn list_movies(conn: &Connection, filter: MovieFilter) -> Result<Vec<MovieRe
 
     let params_slice: Vec<&dyn rusqlite::ToSql> = params_vec.iter().map(|p| p.as_ref()).collect();
     let mut stmt = conn.prepare(&sql)?;
-    let ids: Vec<String> = stmt
-        .query_map(&params_slice[..], |row| row.get(0))?
+    let mut result: Vec<MovieRecord> = stmt
+        .query_map(&params_slice[..], |row| {
+            let is_fav_int: i64 = row.get(15)?;
+            let is_top_int: i64 = row.get(16)?;
+            Ok(MovieRecord {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                remote_artwork_url: row.get(2)?,
+                local_artwork_path: row.get(3)?,
+                remote_backdrop_url: row.get(4)?,
+                local_backdrop_path: row.get(5)?,
+                artwork_provider: row.get(6)?,
+                director: row.get(7)?,
+                release_year: row.get(8)?,
+                runtime_minutes: row.get(9)?,
+                genres: row.get(10)?,
+                cast_summary: row.get(11)?,
+                status: row.get(12)?,
+                watched_date: row.get(13)?,
+                rating: row.get(14)?,
+                is_favorite: is_fav_int != 0,
+                is_top_ten: is_top_int != 0,
+                top_ten_category: row.get(17)?,
+                top_ten_rank: row.get(18)?,
+                notes: row.get(19)?,
+                tags: Vec::new(),
+                created_at: row.get(20)?,
+                updated_at: row.get(21)?,
+            })
+        })?
         .collect::<Result<_, _>>()?;
 
-    let mut result = Vec::new();
-    for id in ids {
-        if let Some(movie) = get_movie(conn, &id)? {
-            result.push(movie);
+    let ids: Vec<String> = result.iter().map(|m| m.id.clone()).collect();
+    let mut tags_map = crate::db::batch::batch_load_tags(conn, "movie_tags", "movie_id", &ids)?;
+    for m in &mut result {
+        if let Some(tags) = tags_map.remove(&m.id) {
+            m.tags = tags;
         }
     }
     Ok(result)

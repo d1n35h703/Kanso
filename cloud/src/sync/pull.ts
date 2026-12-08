@@ -1,23 +1,9 @@
 import { EntityMutationDto, EntityMutationRow, Env, GenericCapturePayload, PullResponse } from "../types";
-import { validateSyncBearerToken } from "../auth";
-
-const UUID_V4_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+import { isValidUuidV4, jsonResponse, requireMethodAndAuth, safeJsonParse } from "./http";
 
 export async function handleSyncPull(request: Request, env: Env): Promise<Response> {
-  if (request.method !== "GET") {
-    return new Response(JSON.stringify({ error: "method_not_allowed" }), {
-      status: 405,
-      headers: { "Content-Type": "application/json" }
-    });
-  }
-
-  // 1. Bearer Token Authentication
-  if (!validateSyncBearerToken(request, env)) {
-    return new Response(JSON.stringify({ error: "unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" }
-    });
-  }
+  const authError = requireMethodAndAuth(request, env, "GET");
+  if (authError) return authError;
 
   const url = new URL(request.url);
   const afterParam = url.searchParams.get("after") || "0";
@@ -32,98 +18,85 @@ export async function handleSyncPull(request: Request, env: Env): Promise<Respon
   const mutationsLimit = Math.min(100, Math.max(1, parseInt(mutationsLimitParam, 10) || 50));
   const callingDeviceId = deviceIdParam.trim();
 
-  if (callingDeviceId.length > 0 && !UUID_V4_REGEX.test(callingDeviceId)) {
-    return new Response(JSON.stringify({
-      error: "invalid_device_id",
-      message: `device_id must be a valid UUID v4 string; received: '${deviceIdParam}'`
-    }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" }
-    });
+  if (callingDeviceId.length > 0 && !isValidUuidV4(callingDeviceId)) {
+    return jsonResponse(
+      {
+        error: "invalid_device_id",
+        message: `device_id must be a valid UUID v4 string; received: '${deviceIdParam}'`
+      },
+      400
+    );
   }
 
   const canonicalCallingDeviceId = callingDeviceId.toLowerCase();
 
   try {
-    // 2. Query Phase 6 captures with seq > after in strictly ascending order
-    const { results: captureRows } = await env.DB.prepare(
-      "SELECT seq, source, external_id, payload, received_at FROM captures WHERE seq > ? ORDER BY seq ASC LIMIT ?"
-    ).bind(after, limit).all();
+    // Execute all 4 independent D1 reads in a single batched round-trip
+    const [captureResult, captureHeadResult, mutationResult, mutationHeadResult] = await env.DB.batch([
+      env.DB.prepare(
+        "SELECT seq, source, external_id, payload, received_at FROM captures WHERE seq > ? ORDER BY seq ASC LIMIT ?"
+      ).bind(after, limit),
+      env.DB.prepare(
+        "SELECT value AS head_seq FROM bridge_metadata WHERE key = 'last_issued_seq'"
+      ),
+      env.DB.prepare(
+        `SELECT mutation_seq, mutation_id, device_id, entity_type, entity_id,
+                operation, base_version, version, sync_hash, payload, created_at
+           FROM entity_mutations
+          WHERE mutation_seq > ?
+          ORDER BY mutation_seq ASC
+          LIMIT ?`
+      ).bind(mutationsAfter, mutationsLimit),
+      env.DB.prepare(
+        "SELECT value AS head_seq FROM bridge_metadata WHERE key = 'last_entity_mutation_seq'"
+      )
+    ]);
 
-    // Query durable capture sequence high-water mark (survives capture pruning)
-    const captureHeadRow = await env.DB.prepare(
-      "SELECT value AS head_seq FROM bridge_metadata WHERE key = 'last_issued_seq'"
-    ).first();
+    const captureRows = (captureResult.results || []) as Array<Record<string, unknown>>;
+    const captureHeadRow = (captureHeadResult.results?.[0] ?? null) as { head_seq?: unknown } | null;
     const headSeq = captureHeadRow && typeof captureHeadRow.head_seq === "number" ? captureHeadRow.head_seq : 0;
 
-    const captures = (captureRows || []).map((row) => {
-      let parsedPayload: GenericCapturePayload;
-      try {
-        parsedPayload = JSON.parse(row.payload as string);
-      } catch {
-        parsedPayload = { raw_text: String(row.payload) };
-      }
-
-      return {
-        seq: row.seq as number,
-        source: row.source as string,
-        external_id: row.external_id as string,
-        payload: parsedPayload,
-        received_at: row.received_at as number
-      };
-    });
+    const captures = captureRows.map((row) => ({
+      seq: row.seq as number,
+      source: row.source as string,
+      external_id: row.external_id as string,
+      payload: safeJsonParse<GenericCapturePayload>(row.payload as string, {
+        raw_text: String(row.payload)
+      }),
+      received_at: row.received_at as number
+    }));
 
     const lastCaptureSeq = captures.length > 0 ? captures[captures.length - 1].seq : after;
     const hasMore = captures.length === limit && lastCaptureSeq < headSeq;
 
-    // 3. Query Phase 7 entity mutations in ascending sequence order
-    const { results: mutationRowsRaw } = await env.DB.prepare(
-      `SELECT mutation_seq, mutation_id, device_id, entity_type, entity_id,
-              operation, base_version, version, sync_hash, payload, created_at
-         FROM entity_mutations
-        WHERE mutation_seq > ?
-        ORDER BY mutation_seq ASC
-        LIMIT ?`
-    ).bind(mutationsAfter, mutationsLimit).all();
+    const mutationRows = (mutationResult.results || []) as unknown as EntityMutationRow[];
+    const mutationHeadRow = (mutationHeadResult.results?.[0] ?? null) as { head_seq?: unknown } | null;
+    const serverHeadMutationSeq =
+      mutationHeadRow && typeof mutationHeadRow.head_seq === "number" ? mutationHeadRow.head_seq : 0;
 
-    const mutationRows = (mutationRowsRaw || []) as unknown as EntityMutationRow[];
-
-    // Query durable entity mutation sequence high-water mark
-    const mutationHeadRow = await env.DB.prepare(
-      "SELECT value AS head_seq FROM bridge_metadata WHERE key = 'last_entity_mutation_seq'"
-    ).first();
-    const serverHeadMutationSeq = mutationHeadRow && typeof mutationHeadRow.head_seq === "number" ? mutationHeadRow.head_seq : 0;
-
-    const maxMutationSeq = mutationRows.length > 0 ? mutationRows[mutationRows.length - 1].mutation_seq : mutationsAfter;
-    const hasMoreMutations = mutationRows.length === mutationsLimit && maxMutationSeq < serverHeadMutationSeq;
+    const maxMutationSeq =
+      mutationRows.length > 0 ? mutationRows[mutationRows.length - 1].mutation_seq : mutationsAfter;
+    const hasMoreMutations =
+      mutationRows.length === mutationsLimit && maxMutationSeq < serverHeadMutationSeq;
 
     // Filter out calling device's own mutations to avoid redundant processing
     const filteredMutations = mutationRows.filter(
       (row) => !canonicalCallingDeviceId || row.device_id !== canonicalCallingDeviceId
     );
 
-    const formattedMutations: EntityMutationDto[] = filteredMutations.map((row) => {
-      let parsedPayload: unknown;
-      try {
-        parsedPayload = JSON.parse(row.payload);
-      } catch {
-        parsedPayload = row.payload;
-      }
-
-      return {
-        mutation_seq: row.mutation_seq,
-        mutation_id: row.mutation_id,
-        device_id: row.device_id,
-        entity_type: row.entity_type,
-        entity_id: row.entity_id,
-        operation: row.operation as EntityMutationDto["operation"],
-        base_version: row.base_version,
-        version: row.version,
-        sync_hash: row.sync_hash,
-        payload: parsedPayload,
-        created_at: row.created_at
-      };
-    });
+    const formattedMutations: EntityMutationDto[] = filteredMutations.map((row) => ({
+      mutation_seq: row.mutation_seq,
+      mutation_id: row.mutation_id,
+      device_id: row.device_id,
+      entity_type: row.entity_type,
+      entity_id: row.entity_id,
+      operation: row.operation as EntityMutationDto["operation"],
+      base_version: row.base_version,
+      version: row.version,
+      sync_hash: row.sync_hash,
+      payload: safeJsonParse<unknown>(row.payload, row.payload),
+      created_at: row.created_at
+    }));
 
     const responsePayload: PullResponse = {
       captures,
@@ -137,18 +110,15 @@ export async function handleSyncPull(request: Request, env: Env): Promise<Respon
       has_more_mutations: hasMoreMutations
     };
 
-    return new Response(JSON.stringify(responsePayload), {
-      status: 200,
-      headers: { "Content-Type": "application/json" }
-    });
+    return jsonResponse(responsePayload, 200);
   } catch (err: unknown) {
     console.error("[SyncPull] Internal error:", err);
-    return new Response(JSON.stringify({
-      error: "pull_failed",
-      message: "An internal error occurred while retrieving captures."
-    }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" }
-    });
+    return jsonResponse(
+      {
+        error: "pull_failed",
+        message: "An internal error occurred while retrieving captures."
+      },
+      500
+    );
   }
 }

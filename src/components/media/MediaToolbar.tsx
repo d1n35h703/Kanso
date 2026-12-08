@@ -31,21 +31,21 @@ export const MediaToolbar: React.FC<MediaToolbarProps> = ({
 }) => {
   return (
     <div className="space-y-3">
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[#191d20] border border-[#202428] p-3 rounded-xl">
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] p-2.5 rounded-none">
         {/* Search */}
-        <div className="flex items-center gap-2 flex-1 max-w-md bg-[#101214] border border-[#2d3338] rounded-lg px-3 py-1.5 focus-within:border-[#d98b48]">
-          <Search className="w-3.5 h-3.5 text-[#747a7d]" />
+        <div className="flex items-center gap-2 flex-1 max-w-md bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus-within:border-[var(--color-ink)] rounded-[2px] px-3 py-1.5">
+          <Search className="w-3.5 h-3.5 text-[var(--color-muted)] shrink-0" />
           <input
             type="text"
             placeholder="Search titles, creators, tags, notes..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full bg-transparent outline-none text-xs text-[#f3f0ea] placeholder-[#747a7d]"
+            className="w-full bg-transparent outline-none text-xs text-[var(--color-ink)] placeholder-[var(--color-muted)]"
           />
           {searchQuery && (
             <button
               onClick={() => onSearchChange("")}
-              className="text-[#747a7d] hover:text-[#f3f0ea]"
+              className="text-[var(--color-muted)] hover:text-[var(--color-ink)] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -58,15 +58,15 @@ export const MediaToolbar: React.FC<MediaToolbarProps> = ({
 
           <button
             onClick={onToggleFavorites}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] border text-xs font-medium transition-colors cursor-pointer ${
               favoritesOnly
-                ? "bg-[#d98b48]/15 border-[#d98b48]/50 text-[#f0b77d]"
-                : "bg-[#101214] border-[#2d3338] text-[#a3a6a8] hover:text-[#f3f0ea]"
+                ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-[var(--color-ink)]"
+                : "bg-[var(--color-surface)] border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] hover:border-[var(--color-ink)] hover:text-[var(--color-ink)]"
             }`}
           >
             <Star
               className={`w-3.5 h-3.5 ${
-                favoritesOnly ? "fill-[#d98b48] text-[#d98b48]" : "text-[#747a7d]"
+                favoritesOnly ? "fill-[var(--color-accent)] text-[var(--color-accent)]" : "text-[var(--color-muted)]"
               }`}
             />
             <span>Favorites</span>
@@ -79,7 +79,7 @@ export const MediaToolbar: React.FC<MediaToolbarProps> = ({
               onClick={onOpenCollections}
               className="gap-1.5"
             >
-              <FolderPlus className="w-3.5 h-3.5 text-[#d98b48]" />
+              <FolderPlus className="w-3.5 h-3.5 text-[var(--color-accent)]" />
               <span>Collections</span>
             </Button>
           )}
@@ -96,14 +96,14 @@ export const MediaToolbar: React.FC<MediaToolbarProps> = ({
         </div>
       </div>
 
-      {/* Status Segmented Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+      {/* Recessed Modular Segmented Control (Uiverse hardware rail) */}
+      <div className="inline-flex items-center gap-0.5 p-0.5 bg-[var(--color-paper-2)] border border-[var(--color-rule-subtle)] rounded-[2px] max-w-full overflow-x-auto scrollbar-none">
         <button
           onClick={() => onStatusChange("all")}
-          className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors shrink-0 cursor-pointer ${
+          className={`px-3 py-1 rounded-[1px] text-xs font-medium transition-colors shrink-0 cursor-pointer border ${
             selectedStatus === "all"
-              ? "bg-[#252a2e] text-[#f3f0ea] border border-[#373e44]"
-              : "text-[#747a7d] hover:text-[#a3a6a8] hover:bg-[#191d20]"
+              ? "bg-[var(--color-surface)] text-[var(--color-ink)] font-semibold border-[var(--color-ink)] shadow-[1px_1px_0_var(--color-ink)]"
+              : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"
           }`}
         >
           All
@@ -112,10 +112,10 @@ export const MediaToolbar: React.FC<MediaToolbarProps> = ({
           <button
             key={status}
             onClick={() => onStatusChange(status)}
-            className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors shrink-0 cursor-pointer ${
+            className={`px-3 py-1 rounded-[1px] text-xs font-medium transition-colors shrink-0 cursor-pointer border ${
               selectedStatus === status
-                ? "bg-[#252a2e] text-[#f0b77d] border border-[#d98b48]/40"
-                : "text-[#747a7d] hover:text-[#a3a6a8] hover:bg-[#191d20]"
+                ? "bg-[var(--color-surface)] text-[var(--color-ink)] font-semibold border-[var(--color-ink)] shadow-[1px_1px_0_var(--color-ink)]"
+                : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"
             }`}
           >
             {status}

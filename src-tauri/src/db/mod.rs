@@ -1,5 +1,6 @@
 pub mod anime;
 pub mod backup;
+pub mod batch;
 pub mod books;
 pub mod collections;
 pub mod export_import;

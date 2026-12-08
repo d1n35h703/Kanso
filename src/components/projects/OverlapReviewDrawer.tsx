@@ -111,13 +111,13 @@ export function OverlapReviewDrawer({
   }
 
   const recBadgeColor: Record<string, string> = {
-    feature: "bg-emerald-950/60 text-emerald-300 border-emerald-700/50",
-    merge: "bg-amber-950/60 text-amber-300 border-amber-700/50",
-    extend: "bg-blue-950/60 text-blue-300 border-blue-700/50",
+    feature: "bg-[var(--color-ok-soft)] text-[var(--color-ok)] border-emerald-700/50",
+    merge: "bg-amber-950/60 text-[var(--color-warn)] border-amber-700/50",
+    extend: "bg-[var(--color-info-soft)] text-blue-300 border-blue-700/50",
     reuse: "bg-purple-950/60 text-purple-300 border-purple-700/50",
     standalone: "bg-teal-950/60 text-teal-300 border-teal-700/50",
     save_for_later: "bg-neutral-900 text-neutral-400 border-neutral-700",
-    need_info: "bg-rose-950/60 text-rose-300 border-rose-700/50",
+    need_info: "bg-[var(--color-danger-soft)] text-[var(--color-danger)] border-rose-700/50",
   };
 
   return (
@@ -126,26 +126,26 @@ export function OverlapReviewDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="review-drawer-title"
-        className="w-full max-w-xl h-full bg-[#101214] border-l border-[#202428] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
+        className="w-full max-w-xl h-full bg-[var(--color-paper)] border-l border-[var(--color-rule)] shadow-[6px_6px_0_var(--color-ink)] flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#202428] bg-[#14171a]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-rule)] bg-[var(--color-surface)]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#d98b48]/10 border border-[#d98b48]/30 flex items-center justify-center text-[#d98b48]">
+            <div className="w-9 h-9 rounded-[2px] bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="review-drawer-title" className="text-base font-semibold text-[#f3f0ea]">
+              <h2 id="review-drawer-title" className="text-base font-semibold text-[var(--color-ink)]">
                 Overlap Recommendation Review
               </h2>
-              <p className="text-xs text-[#a3a6a8] truncate max-w-sm">
+              <p className="text-xs text-[var(--color-ink-2)] truncate max-w-sm">
                 Evaluating: {idea.title}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#747a7d] hover:text-[#f3f0ea] hover:bg-[#191d20] transition-colors cursor-pointer"
+            className="p-1.5 rounded-[2px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
             title="Close Drawer (Esc)"
           >
             <X className="w-5 h-5" />
@@ -155,36 +155,36 @@ export function OverlapReviewDrawer({
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {actionError && (
-            <div className="p-3.5 rounded-lg bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
+            <div className="p-3.5 rounded-[2px] bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--color-danger)] mt-0.5" />
               <div>{actionError}</div>
             </div>
           )}
 
           {/* Recommendation Banner */}
-          <div className="p-4 rounded-xl bg-[#14171a] border border-[#202428] space-y-3">
+          <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-[#a3a6a8] font-medium">Recommended Action</span>
+              <span className="text-xs text-[var(--color-ink-2)] font-medium">Recommended Action</span>
               <div
-                className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider border ${
-                  recBadgeColor[analysis.recommendation] || "bg-[#191d20] text-[#f3f0ea] border-[#2d3338]"
+                className={`px-3 py-1 rounded-full text-xs font-semibold  border ${
+                  recBadgeColor[analysis.recommendation] || "bg-[var(--color-surface)] text-[var(--color-ink)] border-[var(--color-rule)]"
                 }`}
               >
                 {analysis.recommendation}
               </div>
             </div>
 
-            <p className="text-xs text-[#f3f0ea] leading-relaxed">
+            <p className="text-xs text-[var(--color-ink)] leading-relaxed">
               {analysis.reasoning}
             </p>
 
-            <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[#202428] text-[11px] text-[#747a7d]">
+            <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[var(--color-rule)] text-[11px] text-[var(--color-muted)]">
               <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#d98b48]" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-accent)]" />
                 <span>Confidence: {(analysis.confidence * 100).toFixed(0)}%</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <Cpu className="w-3.5 h-3.5 text-[#747a7d]" />
+                <Cpu className="w-3.5 h-3.5 text-[var(--color-muted)]" />
                 <span>Provider: {analysis.provider_used}</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -194,8 +194,8 @@ export function OverlapReviewDrawer({
           </div>
 
           {/* Current Review State */}
-          <div className="flex items-center justify-between p-3 rounded-lg bg-[#191d20] border border-[#2d3338]">
-            <span className="text-xs text-[#a3a6a8]">Review Decision Status:</span>
+          <div className="flex items-center justify-between p-3 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)]">
+            <span className="text-xs text-[var(--color-ink-2)]">Review Decision Status:</span>
             <Badge
               variant={
                 analysis.status === "accepted"
@@ -204,7 +204,7 @@ export function OverlapReviewDrawer({
                   ? "warning"
                   : "default"
               }
-              className="uppercase tracking-wider text-[10px]"
+              className=" text-[10px]"
             >
               {analysis.status}
             </Badge>
@@ -213,20 +213,20 @@ export function OverlapReviewDrawer({
           {/* Matched Project Card */}
           {analysis.primary_matched_project_id && (
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#d98b48]">
+              <h3 className="text-xs font-semibold  text-[var(--color-accent)]">
                 Matched Project
               </h3>
               {matchedProject ? (
-                <div className="p-4 rounded-xl bg-[#14171a] border border-[#202428] space-y-3">
+                <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <FolderGit2 className="w-4 h-4 text-[#d98b48]" />
-                        <span className="text-sm font-semibold text-[#f3f0ea]">
+                        <FolderGit2 className="w-4 h-4 text-[var(--color-accent)]" />
+                        <span className="text-sm font-semibold text-[var(--color-ink)]">
                           {matchedProject.project.title}
                         </span>
                       </div>
-                      <p className="text-xs text-[#a3a6a8] mt-1 line-clamp-2">
+                      <p className="text-xs text-[var(--color-ink-2)] mt-1 line-clamp-2">
                         {matchedProject.project.description || "No description provided."}
                       </p>
                     </div>
@@ -250,14 +250,14 @@ export function OverlapReviewDrawer({
                       Category: {matchedProject.project.category}
                     </Badge>
                     {matchedProject.project.tech_stack && (
-                      <span className="text-[11px] text-[#747a7d] font-mono">
+                      <span className="text-[11px] text-[var(--color-muted)] font-mono">
                         Tech: {matchedProject.project.tech_stack}
                       </span>
                     )}
                   </div>
                 </div>
               ) : (
-                <div className="p-3 rounded-lg bg-[#191d20] border border-[#2d3338] text-xs text-[#747a7d]">
+                <div className="p-3 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-xs text-[var(--color-muted)]">
                   Project ID: {analysis.primary_matched_project_id}
                 </div>
               )}
@@ -267,14 +267,14 @@ export function OverlapReviewDrawer({
           {/* Matched Evidence / Features */}
           {matchedFeatures.length > 0 && (
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#d98b48]">
+              <h3 className="text-xs font-semibold  text-[var(--color-accent)]">
                 Evidence & Shared Elements
               </h3>
               <div className="flex flex-wrap gap-1.5">
                 {matchedFeatures.map((feat, idx) => (
                   <span
                     key={idx}
-                    className="px-2.5 py-1 rounded-md bg-[#191d20] border border-[#2d3338] text-xs text-[#f3f0ea]"
+                    className="px-2.5 py-1 rounded-md bg-[var(--color-surface)] border border-[var(--color-rule)] text-xs text-[var(--color-ink)]"
                   >
                     {feat}
                   </span>
@@ -285,31 +285,31 @@ export function OverlapReviewDrawer({
 
           {/* Idea Details Recap */}
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#d98b48]">
+            <h3 className="text-xs font-semibold  text-[var(--color-accent)]">
               Idea Context
             </h3>
-            <div className="p-3.5 rounded-lg bg-[#14171a] border border-[#202428] space-y-2 text-xs">
+            <div className="p-3.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-2 text-xs">
               <div>
-                <span className="text-[#747a7d]">Raw Input: </span>
-                <span className="text-[#f3f0ea]">{idea.raw_input}</span>
+                <span className="text-[var(--color-muted)]">Raw Input: </span>
+                <span className="text-[var(--color-ink)]">{idea.raw_input}</span>
               </div>
               {idea.summary && (
                 <div>
-                  <span className="text-[#747a7d]">Summary: </span>
-                  <span className="text-[#a3a6a8]">{idea.summary}</span>
+                  <span className="text-[var(--color-muted)]">Summary: </span>
+                  <span className="text-[var(--color-ink-2)]">{idea.summary}</span>
                 </div>
               )}
               {idea.problem_statement && (
                 <div>
-                  <span className="text-[#747a7d]">Problem: </span>
-                  <span className="text-[#a3a6a8]">{idea.problem_statement}</span>
+                  <span className="text-[var(--color-muted)]">Problem: </span>
+                  <span className="text-[var(--color-ink-2)]">{idea.problem_statement}</span>
                 </div>
               )}
             </div>
           </div>
 
-          <div className="p-3.5 rounded-lg bg-[#191d20]/50 border border-[#2d3338] flex items-start gap-2 text-xs text-[#a3a6a8]">
-            <Info className="w-4 h-4 shrink-0 text-[#d98b48] mt-0.5" />
+          <div className="p-3.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] flex items-start gap-2 text-xs text-[var(--color-ink-2)]">
+            <Info className="w-4 h-4 shrink-0 text-[var(--color-accent)] mt-0.5" />
             <p className="leading-relaxed">
               Review decisions update the analysis status in the database. Decisions do not mutate existing project records or delete files.
             </p>
@@ -317,7 +317,7 @@ export function OverlapReviewDrawer({
         </div>
 
         {/* Action Buttons */}
-        <div className="p-4 border-t border-[#202428] bg-[#14171a] flex items-center justify-between">
+        <div className="p-4 border-t border-[var(--color-rule)] bg-[var(--color-surface)] flex items-center justify-between">
           <Button variant="ghost" size="sm" onClick={onClose}>
             Close
           </Button>
@@ -339,7 +339,7 @@ export function OverlapReviewDrawer({
               onClick={() => handleReviewAction("overridden")}
               className="text-xs gap-1.5"
             >
-              <Slash className="w-3.5 h-3.5 text-amber-400" />
+              <Slash className="w-3.5 h-3.5 text-[var(--color-accent)]" />
               Override
             </Button>
             <Button

@@ -16,10 +16,10 @@ Never turn a proposed/open choice into a confirmed one by assumption. Record mat
 - Local-first: core library remains usable offline.
 - Tauri 2 + React/TypeScript/Vite + Rust + SQLite.
 - Telegram capture must be durable even while the desktop is offline.
-- Review is required before a capture becomes a permanent library record.
+- High-confidence non-project captures (movies, books, series, anime, games, websites, ideas) may be auto-classified and auto-saved via AI; uncertain/ambiguous captures and all project captures require owner review before becoming permanent library records.
 - Synchronization is automatic and two-way; conflicts preserve both versions and ask the owner.
-- Private data is not sent to cloud AI without explicit consent.
-- AI actions and project-intelligence changes require preview and owner confirmation.
+- Project data (repositories, source code, private project notes) is not sent to cloud AI without explicit consent. Non-project items (movies, books, series, anime, games, websites, general inbox captures) may be sent to free cloud AI providers (e.g., OpenRouter `:free` models) automatically.
+- Project-intelligence changes and uncertain AI actions require preview and owner confirmation.
 - Repository analysis is read-only.
 - Cloud budget is strictly ₹0/month. No trial-credit dependency, paid overage or paid fallback. If free quota is exhausted, defer work safely.
 - Do not recommend Oracle as the cloud host.
@@ -32,7 +32,7 @@ Never turn a proposed/open choice into a confirmed one by assumption. Record mat
 - Validate Telegram numeric user ID allowlist on every relevant update.
 - Treat URLs, Telegram messages, metadata, repository files and model outputs as untrusted input.
 - Repository scans must use explicitly selected roots, read-only access and exclusions for credentials, `.env`, keys, build outputs and dependency caches.
-- Do not upload private source or notes to a cloud provider without explicit consent.
+- Do not upload private project source, repositories, or project notes to a cloud provider without explicit consent. Non-project catalog and inbox items may be sent to configured free cloud AI providers (e.g., OpenRouter `:free`).
 
 ## 5. Engineering rules
 - Keep UI, domain logic, persistence and provider adapters separated.

@@ -765,17 +765,14 @@ pub fn list_projects(
         })
     })?;
 
-    let mut projects = Vec::new();
-    for p in project_iter {
-        let mut proj = p?;
-        let mut tag_stmt = conn.prepare(
-            "SELECT t.name FROM tags t JOIN project_tags pt ON pt.tag_id = t.id WHERE pt.project_id = ?1 ORDER BY t.name ASC"
-        )?;
-        proj.tags = tag_stmt
-            .query_map([&proj.id], |row| row.get(0))?
-            .filter_map(Result::ok)
-            .collect();
-        projects.push(proj);
+    let mut projects: Vec<ProjectRecord> = project_iter.collect::<Result<_, _>>()?;
+    let ids: Vec<String> = projects.iter().map(|p| p.id.clone()).collect();
+    let mut tags_map =
+        crate::db::batch::batch_load_tags(conn, "project_tags", "project_id", &ids)?;
+    for proj in &mut projects {
+        if let Some(tags) = tags_map.remove(&proj.id) {
+            proj.tags = tags;
+        }
     }
 
     Ok(projects)
@@ -1371,4 +1368,54 @@ pub fn list_links(conn: &Connection, project_id: &str) -> Result<Vec<ProjectLink
         links.push(l?);
     }
     Ok(links)
+}
+
+/// Applies an approved repository profile proposal to a project and records the
+/// corresponding `sync_outbox` mutation inside the caller's active transaction/savepoint.
+pub fn apply_profile_proposal_in_tx(
+    conn: &Connection,
+    project_id: &str,
+    proposal_type: &str,
+    proposed_value: &str,
+    now: &str,
+) -> Result<bool, AppError> {
+    let affected = match proposal_type {
+        "tech_stack" => conn.execute(
+            "UPDATE projects SET tech_stack = ?1, updated_at = ?2 WHERE id = ?3",
+            params![proposed_value, now, project_id],
+        )?,
+        "description" => conn.execute(
+            "UPDATE projects SET description = ?1, updated_at = ?2 WHERE id = ?3",
+            params![proposed_value, now, project_id],
+        )?,
+        "capabilities" => conn.execute(
+            r#"
+            UPDATE projects SET
+                architecture_notes = CASE
+                    WHEN architecture_notes IS NULL OR architecture_notes = '' THEN ?1
+                    ELSE architecture_notes || '\n\n' || ?1
+                END,
+                updated_at = ?2
+            WHERE id = ?3
+            "#,
+            params![proposed_value, now, project_id],
+        )?,
+        _ => 0,
+    };
+
+    if affected > 0 {
+        if let Some(updated_project) = get_project(conn, project_id)? {
+            let payload = serde_json::to_value(&updated_project)
+                .map_err(|e| AppError::System(format!("Project serialization failed: {}", e)))?;
+            crate::db::sync_outbox::record_mutation_in_tx(
+                conn,
+                "project",
+                &updated_project.id,
+                crate::db::sync_outbox::OutboxOperation::Update,
+                &payload,
+            )?;
+        }
+    }
+
+    Ok(affected > 0)
 }

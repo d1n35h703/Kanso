@@ -1,0 +1,56 @@
+# Maintainer: d1n35h703
+pkgname=personal-desktop-hub
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Local-first personal desktop library, project workspace, Telegram inbox, and zero-cost hybrid AI hub for Arch Linux & KDE Plasma"
+arch=('x86_64')
+url="https://github.com/d1n35h703/personal-desktop-hub"
+license=('custom:Personal')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'openssl' 'hicolor-icon-theme')
+makedepends=('cargo' 'rust' 'nodejs' 'pnpm')
+optdepends=(
+  'ollama: local privacy-first LLM inference for projects and offline AI'
+  'kwallet: KDE Plasma Secret Service keyring for secure credential storage'
+)
+install=personal-desktop-hub.install
+options=('!lto')
+
+build() {
+  local repo_root
+  repo_root="$(cd "${startdir}/../.." && pwd)"
+
+  if [[ -n "${PDH_PREBUILT_BIN:-}" && -f "${PDH_PREBUILT_BIN}" ]]; then
+    return 0
+  fi
+
+  cd "${repo_root}"
+  pnpm install --frozen-lockfile
+  pnpm build
+  cargo build --release --manifest-path src-tauri/Cargo.toml
+}
+
+package() {
+  local repo_root
+  repo_root="$(cd "${startdir}/../.." && pwd)"
+
+  local bin_path="${PDH_PREBUILT_BIN:-${repo_root}/src-tauri/target/release/personal-desktop-hub}"
+  install -Dm755 "${bin_path}" "${pkgdir}/usr/bin/personal-desktop-hub"
+
+  # Desktop entry (matches Wayland app_id & StartupWMClass for KDE Plasma taskbar icon)
+  install -Dm644 "${startdir}/personal-desktop-hub.desktop" \
+    "${pkgdir}/usr/share/applications/personal-desktop-hub.desktop"
+
+  # Freedesktop hicolor icon set + pixmaps fallback
+  install -Dm644 "${repo_root}/src-tauri/icons/32x32.png" \
+    "${pkgdir}/usr/share/icons/hicolor/32x32/apps/personal-desktop-hub.png"
+  install -Dm644 "${repo_root}/src-tauri/icons/64x64.png" \
+    "${pkgdir}/usr/share/icons/hicolor/64x64/apps/personal-desktop-hub.png"
+  install -Dm644 "${repo_root}/src-tauri/icons/128x128.png" \
+    "${pkgdir}/usr/share/icons/hicolor/128x128/apps/personal-desktop-hub.png"
+  install -Dm644 "${repo_root}/src-tauri/icons/128x128@2x.png" \
+    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/personal-desktop-hub.png"
+  install -Dm644 "${repo_root}/src-tauri/icons/icon.png" \
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/personal-desktop-hub.png"
+  install -Dm644 "${repo_root}/src-tauri/icons/icon.png" \
+    "${pkgdir}/usr/share/pixmaps/personal-desktop-hub.png"
+}

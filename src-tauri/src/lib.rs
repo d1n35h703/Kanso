@@ -42,6 +42,12 @@ pub fn run() {
                 ai_router,
             });
 
+            if let Some(window) = app.get_webview_window("main") {
+                if let Some(icon) = app.default_window_icon().cloned() {
+                    let _ = window.set_icon(icon);
+                }
+            }
+
             println!("[Tauri Setup] Phase 1 Desktop Foundation initialization complete");
             Ok(())
         })
@@ -154,6 +160,8 @@ pub fn run() {
             commands::ai::execute_routed_prompt_cmd,
             commands::ai::generate_ai_action_proposal_cmd,
             commands::ai::confirm_ai_action_proposal_cmd,
+            commands::ai::get_openrouter_config_cmd,
+            commands::ai::set_openrouter_config_cmd,
             commands::ideas::create_idea_cmd,
             commands::ideas::get_idea_cmd,
             commands::ideas::list_ideas_cmd,
@@ -170,6 +178,7 @@ pub fn run() {
             commands::sync::list_sync_inbox,
             commands::sync::update_sync_inbox_item,
             commands::sync::clear_inbox_history,
+            commands::sync::auto_sort_inbox,
             commands::sync::convert_capture_to_entity,
             commands::sync::sync_entities_now,
             commands::sync::list_sync_conflicts,

@@ -53,7 +53,7 @@ export function ConflictsList({
   if (conflicts.length === 0) {
     return (
       <Card className="flex flex-col items-center justify-center p-12 text-center space-y-3 border-dashed border-border/60 bg-muted/20">
-        <div className="p-3 rounded-full bg-emerald-500/10 text-emerald-500">
+        <div className="p-3 rounded-full bg-[var(--color-ok-soft)] text-emerald-500">
           <CheckCircle2 className="w-8 h-8" />
         </div>
         <div className="space-y-1">
@@ -78,7 +78,7 @@ export function ConflictsList({
           <span className="text-sm font-semibold text-foreground">
             {conflicts.length} Pending {conflicts.length === 1 ? "Conflict" : "Conflicts"}
           </span>
-          <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-amber-500/20 text-amber-500 font-bold uppercase">
+          <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-[var(--color-accent-soft)] text-amber-500 font-bold uppercase">
             Action Required
           </span>
         </div>
@@ -120,10 +120,10 @@ export function ConflictsList({
           return (
             <Card
               key={c.id}
-              className="p-4 transition-all hover:border-amber-500/40 bg-card border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="p-4 transition-colors hover:border-amber-500/40 bg-card border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="flex items-start gap-3.5 min-w-0">
-                <div className="p-2.5 rounded-lg bg-muted text-muted-foreground shrink-0 mt-0.5">
+                <div className="p-2.5 rounded-[2px] bg-muted text-muted-foreground shrink-0 mt-0.5">
                   <Icon className="w-5 h-5 text-amber-500" />
                 </div>
 
@@ -145,7 +145,7 @@ export function ConflictsList({
                     )}
 
                     {isLocalTombstone && !isRemoteTombstone && (
-                      <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-amber-500/10 text-amber-500 border border-amber-500/20 font-bold uppercase">
+                      <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-[var(--color-accent-soft)] text-amber-500 border border-amber-500/20 font-bold uppercase">
                         Local Tombstone
                       </span>
                     )}
@@ -174,7 +174,7 @@ export function ConflictsList({
                 variant="outline"
                 size="sm"
                 onClick={() => onSelectConflict(c)}
-                className="shrink-0 flex items-center gap-1.5 border-amber-500/30 hover:border-amber-500 hover:bg-amber-500/10 text-foreground font-medium"
+                className="shrink-0 flex items-center gap-1.5 border-amber-500/30 hover:border-amber-500 hover:bg-[var(--color-accent-soft)] text-foreground font-medium"
               >
                 Review Conflict
                 <ArrowRight className="w-4 h-4 text-amber-500" />

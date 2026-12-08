@@ -1,6 +1,7 @@
 use crate::credentials::{CredentialStore, KEY_SYNC_BEARER_TOKEN, KEY_SYNC_BRIDGE_URL};
 use crate::db::sync_outbox::OutboxMutationRecord;
 use crate::error::AppError;
+use crate::services::ai::{AutoSortSummary, InboxClassifier};
 use crate::services::sync::{
     ActiveConflictRecord, ConflictResolutionResult, ConvertCaptureResult, EntitySyncSummary,
     ResolveConflictInput, SyncClient, SyncEngine, SyncInboxItem, SyncStateInfo, SyncSummary,
@@ -138,6 +139,12 @@ pub fn update_sync_inbox_item(
 pub fn clear_inbox_history(state: State<'_, AppState>) -> Result<usize, AppError> {
     let db_guard = state.db.lock().map_err(|_| AppError::LockPoisoned)?;
     SyncEngine::clear_inbox_history(db_guard.connection()).map_err(AppError::Database)
+}
+
+#[tauri::command]
+pub async fn auto_sort_inbox(state: State<'_, AppState>) -> Result<AutoSortSummary, AppError> {
+    let client = crate::commands::ai::resolve_openrouter_client(&state)?;
+    InboxClassifier::auto_sort_pending(&state.db, client.as_ref()).await
 }
 
 #[tauri::command]

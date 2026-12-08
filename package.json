@@ -1,5 +1,6 @@
 {
   "name": "personal-desktop-hub",
+  "description": "Local-first personal desktop library, project workspace, Telegram inbox, and zero-cost hybrid AI hub for Arch Linux & KDE Plasma.",
   "private": true,
   "version": "0.1.0",
   "type": "module",

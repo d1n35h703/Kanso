@@ -70,7 +70,7 @@ describe("Personal Desktop Hub - Phase 2 Design System & App Shell", () => {
 
     // Brand and TopBar
     expect(screen.getByText("Personal Hub")).toBeInTheDocument();
-    expect(screen.getByText("Dashboard Overview")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Dashboard" })).toBeInTheDocument();
 
     // Module links in Sidebar
     expect(screen.getByRole("link", { name: /Dashboard/i })).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe("Personal Desktop Hub - Phase 2 Design System & App Shell", () => {
 
     // Wait for async backend data
     await waitFor(() => {
-      expect(screen.getByText("5 Launches")).toBeInTheDocument();
+      expect(screen.getByText("5 Sessions")).toBeInTheDocument();
     });
   });
 
@@ -98,8 +98,7 @@ describe("Personal Desktop Hub - Phase 2 Design System & App Shell", () => {
     fireEvent.click(websitesLink);
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { level: 1, name: "Websites & Bookmarks" })).toBeInTheDocument();
-      expect(screen.getByText("Phase 3 Vertical Slice")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "Websites" })).toBeInTheDocument();
     });
   });
 
@@ -110,10 +109,10 @@ describe("Personal Desktop Hub - Phase 2 Design System & App Shell", () => {
     fireEvent.click(settingsLink);
 
     await waitFor(() => {
-      expect(screen.getByText("System Settings & Preferences")).toBeInTheDocument();
-      expect(screen.getByText("Storage & Local Database")).toBeInTheDocument();
-      expect(screen.getByText("WAL (Write-Ahead Logging)")).toBeInTheDocument();
-      expect(screen.getByText("Strict ₹0/month")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+      expect(screen.getByText("Storage & Backup")).toBeInTheDocument();
+      expect(screen.getByText("AI Auto-Sort (OpenRouter Free)")).toBeInTheDocument();
+      expect(screen.getByText("₹0 / month")).toBeInTheDocument();
     });
   });
 

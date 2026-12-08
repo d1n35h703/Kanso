@@ -7,18 +7,18 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Badge({ className, variant = "default", ...props }: BadgeProps) {
   const variantStyles = {
-    default: "bg-[#252a2e] text-[#f3f0ea] border-[#2d3338]",
-    accent: "bg-[#d98b48]/15 text-[#f0b77d] border-[#d98b48]/30",
-    outline: "border-[#2d3338] text-[#a3a6a8]",
-    subtle: "bg-[#191d20] text-[#747a7d] border-[#202428]",
-    success: "bg-emerald-950/40 text-emerald-300 border-emerald-800/40",
-    warning: "bg-amber-950/40 text-amber-300 border-amber-800/40",
+    default: "bg-[var(--color-paper)] text-[var(--color-ink)] border-[var(--color-rule-subtle)]",
+    accent: "bg-[var(--color-accent-soft)] text-[var(--color-accent)] border-[var(--color-accent)]/40",
+    outline: "bg-transparent text-[var(--color-ink-2)] border-[var(--color-rule-subtle)]",
+    subtle: "bg-[var(--color-paper-2)] text-[var(--color-muted)] border-transparent",
+    success: "bg-[var(--color-ok-soft)] text-[var(--color-ok)] border-[var(--color-ok)]/30",
+    warning: "bg-[var(--color-warn-soft)] text-[var(--color-warn)] border-[var(--color-warn)]/30",
   };
 
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors select-none",
+        "inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 text-[11px] font-medium select-none",
         variantStyles[variant],
         className,
       )}

@@ -1,5 +1,6 @@
 use crate::error::AppError;
 use crate::services::ai::ollama::OllamaService;
+use crate::services::ai::openrouter::OpenRouterClient;
 use crate::services::ai::privacy::{PrivacyAnalysis, PrivacyGate, SensitivityLevel};
 use crate::services::ai::provider::{
     CloudFreeProvider, DeterministicFallbackProvider, ProviderHealth,
@@ -46,7 +47,7 @@ pub struct AiRouter {
 impl AiRouter {
     pub fn new(ollama: OllamaService) -> Self {
         let quota = Arc::new(ZeroCostQuotaManager::default());
-        let cloud_free = CloudFreeProvider::new("gemini-flash", Arc::clone(&quota), None, true);
+        let cloud_free = CloudFreeProvider::new("openrouter-free", Arc::clone(&quota), None, true);
         let deterministic = DeterministicFallbackProvider::new();
 
         Self {
@@ -59,7 +60,7 @@ impl AiRouter {
 
     pub fn with_custom_quota(ollama: OllamaService, daily_limit: u32, rpm_limit: u32) -> Self {
         let quota = Arc::new(ZeroCostQuotaManager::new(daily_limit, rpm_limit));
-        let cloud_free = CloudFreeProvider::new("gemini-flash", Arc::clone(&quota), None, true);
+        let cloud_free = CloudFreeProvider::new("openrouter-free", Arc::clone(&quota), None, true);
         let deterministic = DeterministicFallbackProvider::new();
 
         Self {
@@ -116,7 +117,7 @@ impl AiRouter {
             ollama_model: ollama_status.model_name,
             ollama_memory_mb: ollama_status.available_memory_mb,
             ollama_memory_sufficient: ollama_status.memory_sufficient,
-            cloud_provider_name: "gemini-flash".to_string(),
+            cloud_provider_name: self.cloud_free.provider_name().to_string(),
             cloud_quota_today: quota_status.requests_today,
             cloud_quota_limit: quota_status.daily_limit,
             cloud_quota_remaining: quota_status.requests_remaining_today,
@@ -132,6 +133,26 @@ impl AiRouter {
         system_prompt: Option<String>,
         user_consent_for_cloud: bool,
         preferred_provider: Option<&str>,
+    ) -> Result<RoutedInferenceResult, AppError> {
+        self.execute_with_cloud_client(
+            prompt,
+            system_prompt,
+            user_consent_for_cloud,
+            preferred_provider,
+            None,
+        )
+        .await
+    }
+
+    /// Evaluates privacy classification, user consent, local hardware, and quota to execute routed inference,
+    /// optionally using a live `OpenRouterClient` for `:free` cloud inference when cleared by the privacy gate.
+    pub async fn execute_with_cloud_client(
+        &self,
+        prompt: &str,
+        system_prompt: Option<String>,
+        user_consent_for_cloud: bool,
+        preferred_provider: Option<&str>,
+        live_cloud_client: Option<&OpenRouterClient>,
     ) -> Result<RoutedInferenceResult, AppError> {
         let start = Instant::now();
         let trimmed = prompt.trim();
@@ -184,7 +205,7 @@ impl AiRouter {
         // 3. Execution with Fallback Grace
         let (resp, provider_name, model_used, provenance, final_rationale) =
             match selected_provider.as_str() {
-                "cloud_free" => match self.cloud_free.generate(req.clone()) {
+                "cloud_free" => match self.cloud_free.generate(req.clone(), live_cloud_client).await {
                     Ok(resp) => (
                         resp.response,
                         "cloud_free".to_string(),

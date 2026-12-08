@@ -164,16 +164,16 @@ export function ProjectDetailDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="detail-title"
-        className="w-full max-w-2xl h-full bg-[#101214] border-l border-[#202428] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
+        className="w-full max-w-2xl h-full bg-[var(--color-paper)] border-l border-[var(--color-rule)] shadow-[6px_6px_0_var(--color-ink)] flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#202428] bg-[#14171a]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-rule)] bg-[var(--color-surface)]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#d98b48]/10 border border-[#d98b48]/30 flex items-center justify-center text-[#d98b48]">
+            <div className="w-9 h-9 rounded-[2px] bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
               <FolderGit2 className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="detail-title" className="text-base font-semibold text-[#f3f0ea]">
+              <h2 id="detail-title" className="text-base font-semibold text-[var(--color-ink)]">
                 {detail ? detail.project.title : "Project Details"}
               </h2>
               {detail && (
@@ -181,8 +181,8 @@ export function ProjectDetailDrawer({
                   <Badge variant="outline" className="text-[10px] capitalize">
                     {detail.project.category}
                   </Badge>
-                  <span className="text-xs text-[#747a7d]">•</span>
-                  <span className="text-xs text-[#a3a6a8] capitalize">
+                  <span className="text-xs text-[var(--color-muted)]">•</span>
+                  <span className="text-xs text-[var(--color-ink-2)] capitalize">
                     {detail.project.status}
                   </span>
                 </div>
@@ -196,12 +196,12 @@ export function ProjectDetailDrawer({
               onClick={() => onOpenComparison(projectId)}
               className="text-xs h-8 gap-1.5"
             >
-              <Scale className="w-3.5 h-3.5 text-[#d98b48]" />
+              <Scale className="w-3.5 h-3.5 text-[var(--color-accent)]" />
               Compare
             </Button>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-[#747a7d] hover:text-[#f3f0ea] hover:bg-[#191d20] transition-colors cursor-pointer"
+              className="p-1.5 rounded-[2px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
               title="Close Drawer (Esc)"
             >
               <X className="w-5 h-5" />
@@ -212,34 +212,34 @@ export function ProjectDetailDrawer({
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {errorMessage && (
-            <div className="p-3.5 rounded-lg bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
+            <div className="p-3.5 rounded-[2px] bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)] mt-0.5" />
               <div>{errorMessage}</div>
             </div>
           )}
 
           {isLoading || !detail ? (
             <div className="py-20 text-center space-y-3">
-              <div className="w-7 h-7 border-2 border-[#d98b48] border-t-transparent rounded-full animate-spin mx-auto" />
-              <p className="text-xs text-[#a3a6a8]">Loading project details...</p>
+              <div className="w-7 h-7 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin mx-auto" />
+              <p className="text-xs text-[var(--color-ink-2)]">Loading project details...</p>
             </div>
           ) : (
             <>
               {/* Progress & Overview */}
-              <div className="p-4 rounded-xl bg-[#14171a] border border-[#202428] space-y-3">
+              <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#a3a6a8] font-medium">Task Completion Progress</span>
-                  <span className="font-semibold text-[#d98b48]">
+                  <span className="text-[var(--color-ink-2)] font-medium">Task Completion Progress</span>
+                  <span className="font-semibold text-[var(--color-accent)]">
                     {detail.project.progress_percentage.toFixed(0)}%
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-[#191d20] overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-[var(--color-surface)] overflow-hidden">
                   <div
-                    className="h-full bg-[#d98b48] transition-all duration-300 rounded-full"
+                    className="h-full bg-[var(--color-accent)] transition-colors duration-300 rounded-full"
                     style={{ width: `${Math.min(detail.project.progress_percentage, 100)}%` }}
                   />
                 </div>
-                <p className="text-xs text-[#f3f0ea] leading-relaxed pt-1">
+                <p className="text-xs text-[var(--color-ink)] leading-relaxed pt-1">
                   {detail.project.description || "No description provided."}
                 </p>
               </div>
@@ -248,17 +248,17 @@ export function ProjectDetailDrawer({
               {(detail.project.problem_statement || detail.project.goals) && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {detail.project.problem_statement && (
-                    <div className="p-3.5 rounded-lg bg-[#14171a] border border-[#202428] space-y-1">
-                      <span className="text-[11px] font-medium text-[#747a7d]">Problem Statement</span>
-                      <p className="text-xs text-[#f3f0ea] leading-relaxed">
+                    <div className="p-3.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-1">
+                      <span className="text-[11px] font-medium text-[var(--color-muted)]">Problem Statement</span>
+                      <p className="text-xs text-[var(--color-ink)] leading-relaxed">
                         {detail.project.problem_statement}
                       </p>
                     </div>
                   )}
                   {detail.project.goals && (
-                    <div className="p-3.5 rounded-lg bg-[#14171a] border border-[#202428] space-y-1">
-                      <span className="text-[11px] font-medium text-[#747a7d]">Key Goals</span>
-                      <p className="text-xs text-[#f3f0ea] leading-relaxed">
+                    <div className="p-3.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-1">
+                      <span className="text-[11px] font-medium text-[var(--color-muted)]">Key Goals</span>
+                      <p className="text-xs text-[var(--color-ink)] leading-relaxed">
                         {detail.project.goals}
                       </p>
                     </div>
@@ -269,7 +269,7 @@ export function ProjectDetailDrawer({
               {/* Tech Stack */}
               {detail.project.tech_stack && (
                 <div className="space-y-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#d98b48] flex items-center gap-1.5">
+                  <span className="text-xs font-semibold  text-[var(--color-accent)] flex items-center gap-1.5">
                     <Code2 className="w-3.5 h-3.5" />
                     Detected / Declared Tech Stack
                   </span>
@@ -277,7 +277,7 @@ export function ProjectDetailDrawer({
                     {detail.project.tech_stack.split(",").map((t, idx) => (
                       <span
                         key={idx}
-                        className="px-2.5 py-1 rounded-md bg-[#191d20] border border-[#2d3338] text-xs font-mono text-[#f0b77d]"
+                        className="px-2.5 py-1 rounded-md bg-[var(--color-surface)] border border-[var(--color-rule)] text-xs font-mono text-[var(--color-accent)]"
                       >
                         {t.trim()}
                       </span>
@@ -287,9 +287,9 @@ export function ProjectDetailDrawer({
               )}
 
               {/* Tasks Section */}
-              <div className="space-y-3 pt-2 border-t border-[#202428]">
+              <div className="space-y-3 pt-2 border-t border-[var(--color-rule)]">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#d98b48]">
+                  <h3 className="text-xs font-semibold  text-[var(--color-accent)]">
                     Tasks ({detail.tasks.filter((t) => t.status === "done").length}/{detail.tasks.length})
                   </h3>
                 </div>
@@ -301,7 +301,7 @@ export function ProjectDetailDrawer({
                     placeholder="Add a new project task..."
                     value={newTaskTitle}
                     onChange={(e) => setNewTaskTitle(e.target.value)}
-                    className="flex-1 px-3 py-1.5 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] placeholder-[#747a7d] focus:outline-none focus:border-[#d98b48]"
+                    className="flex-1 px-3 py-1.5 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
                   />
                   <Button
                     type="submit"
@@ -317,28 +317,28 @@ export function ProjectDetailDrawer({
 
                 {/* Tasks list */}
                 {detail.tasks.length === 0 ? (
-                  <p className="text-xs text-[#747a7d] italic py-2">No tasks added yet.</p>
+                  <p className="text-xs text-[var(--color-muted)] italic py-2">No tasks added yet.</p>
                 ) : (
                   <div className="space-y-1.5">
                     {detail.tasks.map((task) => (
                       <div
                         key={task.id}
-                        className="flex items-center justify-between p-2.5 rounded-lg bg-[#191d20] border border-[#2d3338] hover:border-[#3d454c] transition-colors"
+                        className="flex items-center justify-between p-2.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] hover:border-[var(--color-accent)] transition-colors"
                       >
                         <button
                           onClick={() => handleToggleTask(task.id, task.status)}
                           className="flex items-center gap-2.5 text-left cursor-pointer group flex-1 mr-2"
                         >
                           {task.status === "done" ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                            <CheckCircle2 className="w-4 h-4 text-[var(--color-ok)] shrink-0" />
                           ) : (
-                            <Circle className="w-4 h-4 text-[#747a7d] group-hover:text-[#d98b48] shrink-0" />
+                            <Circle className="w-4 h-4 text-[var(--color-muted)] group-hover:text-[var(--color-accent)] shrink-0" />
                           )}
                           <span
                             className={`text-xs ${
                               task.status === "done"
-                                ? "line-through text-[#747a7d]"
-                                : "text-[#f3f0ea]"
+                                ? "line-through text-[var(--color-muted)]"
+                                : "text-[var(--color-ink)]"
                             }`}
                           >
                             {task.title}
@@ -346,7 +346,7 @@ export function ProjectDetailDrawer({
                         </button>
                         <button
                           onClick={() => handleDeleteTask(task.id)}
-                          className="p-1 rounded text-[#747a7d] hover:text-red-400 hover:bg-red-950/40 transition-colors"
+                          className="p-1 rounded text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-red-950/40 transition-colors"
                           title="Delete Task"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -358,8 +358,8 @@ export function ProjectDetailDrawer({
               </div>
 
               {/* Milestones Section */}
-              <div className="space-y-3 pt-2 border-t border-[#202428]">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#d98b48]">
+              <div className="space-y-3 pt-2 border-t border-[var(--color-rule)]">
+                <h3 className="text-xs font-semibold  text-[var(--color-accent)]">
                   Milestones ({detail.milestones.length})
                 </h3>
 
@@ -369,7 +369,7 @@ export function ProjectDetailDrawer({
                     placeholder="Add a milestone (e.g. Phase 1 Release)..."
                     value={newMilestoneTitle}
                     onChange={(e) => setNewMilestoneTitle(e.target.value)}
-                    className="flex-1 px-3 py-1.5 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] placeholder-[#747a7d] focus:outline-none focus:border-[#d98b48]"
+                    className="flex-1 px-3 py-1.5 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
                   />
                   <Button
                     type="submit"
@@ -384,17 +384,17 @@ export function ProjectDetailDrawer({
                 </form>
 
                 {detail.milestones.length === 0 ? (
-                  <p className="text-xs text-[#747a7d] italic py-2">No milestones defined yet.</p>
+                  <p className="text-xs text-[var(--color-muted)] italic py-2">No milestones defined yet.</p>
                 ) : (
                   <div className="space-y-1.5">
                     {detail.milestones.map((ms) => (
                       <div
                         key={ms.id}
-                        className="flex items-center justify-between p-2.5 rounded-lg bg-[#191d20] border border-[#2d3338]"
+                        className="flex items-center justify-between p-2.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)]"
                       >
                         <div className="flex items-center gap-2">
-                          <Layers className="w-3.5 h-3.5 text-[#d98b48]" />
-                          <span className="text-xs font-medium text-[#f3f0ea]">{ms.title}</span>
+                          <Layers className="w-3.5 h-3.5 text-[var(--color-accent)]" />
+                          <span className="text-xs font-medium text-[var(--color-ink)]">{ms.title}</span>
                         </div>
                         <Badge variant="outline" className="text-[10px] capitalize">
                           {ms.status}
@@ -409,7 +409,7 @@ export function ProjectDetailDrawer({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[#202428] bg-[#14171a] flex items-center justify-end">
+        <div className="p-4 border-t border-[var(--color-rule)] bg-[var(--color-surface)] flex items-center justify-end">
           <Button variant="ghost" size="sm" onClick={onClose}>
             Close
           </Button>

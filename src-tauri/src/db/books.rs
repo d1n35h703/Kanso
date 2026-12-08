@@ -508,7 +508,12 @@ pub fn delete_book(conn: &mut Connection, id: &str) -> Result<bool, AppError> {
 }
 
 pub fn list_books(conn: &Connection, filter: BookFilter) -> Result<Vec<BookRecord>, AppError> {
-    let mut sql = "SELECT DISTINCT b.id FROM books b".to_string();
+    let mut sql = "SELECT DISTINCT b.id, b.title, b.subtitle, b.authors, b.publisher, b.publication_year,
+                          b.isbn10, b.isbn13, b.remote_artwork_url, b.local_artwork_path,
+                          b.artwork_provider, b.page_count, b.current_page, b.status, b.rating,
+                          b.is_favorite, b.started_at, b.finished_at, b.notes, b.created_at, b.updated_at
+                   FROM books b"
+        .to_string();
     let mut conditions = Vec::new();
     let mut params_vec: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
 
@@ -555,14 +560,41 @@ pub fn list_books(conn: &Connection, filter: BookFilter) -> Result<Vec<BookRecor
 
     let params_slice: Vec<&dyn rusqlite::ToSql> = params_vec.iter().map(|p| p.as_ref()).collect();
     let mut stmt = conn.prepare(&sql)?;
-    let ids: Vec<String> = stmt
-        .query_map(&params_slice[..], |row| row.get(0))?
+    let mut result: Vec<BookRecord> = stmt
+        .query_map(&params_slice[..], |row| {
+            let is_fav_int: i64 = row.get(15)?;
+            Ok(BookRecord {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                subtitle: row.get(2)?,
+                authors: row.get(3)?,
+                publisher: row.get(4)?,
+                publication_year: row.get(5)?,
+                isbn10: row.get(6)?,
+                isbn13: row.get(7)?,
+                remote_artwork_url: row.get(8)?,
+                local_artwork_path: row.get(9)?,
+                artwork_provider: row.get(10)?,
+                page_count: row.get(11)?,
+                current_page: row.get(12)?,
+                status: row.get(13)?,
+                rating: row.get(14)?,
+                is_favorite: is_fav_int != 0,
+                started_at: row.get(16)?,
+                finished_at: row.get(17)?,
+                notes: row.get(18)?,
+                tags: Vec::new(),
+                created_at: row.get(19)?,
+                updated_at: row.get(20)?,
+            })
+        })?
         .collect::<Result<_, _>>()?;
 
-    let mut result = Vec::new();
-    for id in ids {
-        if let Some(item) = get_book(conn, &id)? {
-            result.push(item);
+    let ids: Vec<String> = result.iter().map(|b| b.id.clone()).collect();
+    let mut tags_map = crate::db::batch::batch_load_tags(conn, "book_tags", "book_id", &ids)?;
+    for b in &mut result {
+        if let Some(tags) = tags_map.remove(&b.id) {
+            b.tags = tags;
         }
     }
     Ok(result)

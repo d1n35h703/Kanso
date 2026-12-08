@@ -11,6 +11,7 @@ pub const KEY_STEAM_API_KEY: &str = "steam_api_key";
 pub const KEY_GITHUB_PAT: &str = "github_pat";
 pub const KEY_SYNC_BEARER_TOKEN: &str = "sync_bearer_token";
 pub const KEY_SYNC_BRIDGE_URL: &str = "sync_bridge_url";
+pub const KEY_OPENROUTER_API_KEY: &str = "openrouter_api_key";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CredentialStatus {
@@ -22,6 +23,8 @@ pub struct CredentialStatus {
     pub has_github_pat: bool,
     #[serde(default)]
     pub has_sync_bearer_token: bool,
+    #[serde(default)]
+    pub has_openrouter_api_key: bool,
 }
 
 pub struct CredentialStore;
@@ -69,6 +72,7 @@ impl CredentialStore {
         let has_steam = Self::get_secret(KEY_STEAM_API_KEY)?.is_some();
         let has_github_pat = Self::get_secret(KEY_GITHUB_PAT)?.is_some();
         let has_sync_bearer_token = Self::get_secret(KEY_SYNC_BEARER_TOKEN)?.is_some();
+        let has_openrouter_api_key = Self::get_secret(KEY_OPENROUTER_API_KEY)?.is_some();
 
         Ok(CredentialStatus {
             has_tmdb,
@@ -76,6 +80,7 @@ impl CredentialStore {
             has_steam,
             has_github_pat,
             has_sync_bearer_token,
+            has_openrouter_api_key,
         })
     }
 }

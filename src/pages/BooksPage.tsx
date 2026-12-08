@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useTransition } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { BookOpen, Plus, Star, Sparkles, Edit3, Trash2, Layers, Search, Bookmark } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -8,6 +9,7 @@ import { RatingStars } from "../components/media/RatingStars";
 import { ProgressBar } from "../components/media/ProgressBar";
 import { MediaToolbar } from "../components/media/MediaToolbar";
 import { CollectionModal } from "../components/media/CollectionModal";
+import { ConfirmDeleteModal } from "../components/ui/ConfirmDeleteModal";
 
 export interface Book {
   id: string;
@@ -91,16 +93,39 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const debouncedSearch = useDebouncedValue(searchQuery, 150);
+
   useEffect(() => {
-    loadData();
-  }, [selectedStatus, favoritesOnly, searchQuery]);
+    let active = true;
+    setIsLoading(true);
+    invoke<Book[]>("list_books_cmd", {
+      filter: {
+        query: debouncedSearch.trim() || null,
+        status: selectedStatus === "all" ? null : selectedStatus,
+        is_favorite: favoritesOnly ? true : null,
+      },
+    })
+      .then((res) => {
+        if (!active) return;
+        startTransition(() => {
+          setBooks(res);
+        });
+      })
+      .catch((err) => console.error("Failed to load books:", err))
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedStatus, favoritesOnly, debouncedSearch]);
 
   const loadData = async () => {
     try {
       setIsLoading(true);
       const res = await invoke<Book[]>("list_books_cmd", {
         filter: {
-          query: searchQuery.trim() || null,
+          query: debouncedSearch.trim() || null,
           status: selectedStatus === "all" ? null : selectedStatus,
           is_favorite: favoritesOnly ? true : null,
         },
@@ -343,16 +368,16 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
   };
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto bg-slate-900 text-slate-100 p-6 space-y-6">
+    <div className="flex flex-col h-full overflow-y-auto bg-[var(--color-paper)] text-[var(--color-ink)] p-6 space-y-6">
       {/* Page Title & Stats */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[var(--color-rule-subtle)]">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <BookOpen className="w-7 h-7 text-emerald-400" />
-            Books Library
+            <BookOpen className="w-7 h-7 text-[var(--color-ok)]" />
+            Books
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Track reading progress, library catalog, authors, and page milestones.
+          <p className="text-sm text-[var(--color-muted)] mt-1">
+            Track books you are reading or want to read.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -360,12 +385,12 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
             variant="outline"
             size="sm"
             onClick={() => setMetaSearchOpen(true)}
-            className="gap-1.5 border-emerald-500/30 text-emerald-300 hover:bg-emerald-950/40"
+            className="gap-1.5 border-emerald-500/30 text-[var(--color-ok)] hover:bg-[var(--color-ok-soft)]"
           >
-            <Sparkles className="w-4 h-4 text-emerald-400" />
-            Search Open Library
+            <Sparkles className="w-4 h-4 text-[var(--color-ok)]" />
+            Find Book Online
           </Button>
-          <Badge variant="outline" className="text-xs bg-slate-800/80 px-3 py-1">
+          <Badge variant="outline" className="text-xs bg-[var(--color-surface)] px-3 py-1">
             {books.length} Books
           </Badge>
         </div>
@@ -386,21 +411,21 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
       {/* Books Grid */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-20 text-slate-500">
+        <div className="flex items-center justify-center py-20 text-[var(--color-muted)]">
           Loading books...
         </div>
       ) : books.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 border border-dashed border-slate-800 rounded-xl bg-slate-900/40 text-center p-6">
+        <div className="flex flex-col items-center justify-center py-20 border border-dashed border-[var(--color-rule-subtle)] rounded-none bg-[var(--color-paper)] text-center p-6">
           <BookOpen className="w-12 h-12 text-slate-600 mb-3" />
-          <h3 className="text-lg font-medium text-slate-300">No books found</h3>
-          <p className="text-sm text-slate-500 max-w-sm mt-1">
+          <h3 className="text-lg font-medium text-[var(--color-ink-2)]">No books found</h3>
+          <p className="text-sm text-[var(--color-muted)] max-w-sm mt-1">
             {searchQuery || selectedStatus !== "all" || favoritesOnly
               ? "Try adjusting your search filters or status selection."
               : "Start by adding books you are reading or want to read."}
           </p>
           <div className="flex gap-2 mt-4">
             <Button onClick={() => setMetaSearchOpen(true)} variant="outline" size="sm" className="gap-1.5">
-              <Sparkles className="w-4 h-4 text-emerald-400" /> Search Open Library
+              <Sparkles className="w-4 h-4 text-[var(--color-ok)]" /> Search Open Library
             </Button>
             <Button onClick={openAddModal} size="sm" className="gap-1.5">
               <Plus className="w-4 h-4" /> Add Manually
@@ -412,11 +437,11 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
           {books.map((book) => (
             <Card
               key={book.id}
-              className="group overflow-hidden bg-slate-800/70 border-slate-700/60 hover:border-emerald-500/50 transition-all flex flex-col justify-between"
+              className="group overflow-hidden bg-[var(--color-surface)] border-[var(--color-rule-subtle)] hover:border-emerald-500/50 transition-colors flex flex-col justify-between"
             >
               <div>
                 {/* Book Cover (1:1.5 standard ratio) */}
-                <div className="aspect-[2/3] w-full relative bg-slate-950 overflow-hidden">
+                <div className="aspect-[2/3] w-full relative bg-[var(--color-paper-2)] overflow-hidden">
                   {book.remote_artwork_url ? (
                     <img
                       src={book.remote_artwork_url}
@@ -424,10 +449,10 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center text-slate-700 bg-slate-900/90 p-4 text-center">
+                    <div className="w-full h-full flex flex-col items-center justify-center text-slate-700 bg-[var(--color-paper)] p-4 text-center">
                       <BookOpen className="w-12 h-12 mb-2 text-slate-600" />
-                      <span className="text-xs font-semibold text-slate-400 line-clamp-2">{book.title}</span>
-                      <span className="text-[10px] text-slate-500 mt-1 line-clamp-1">{book.authors}</span>
+                      <span className="text-xs font-semibold text-[var(--color-muted)] line-clamp-2">{book.title}</span>
+                      <span className="text-[10px] text-[var(--color-muted)] mt-1 line-clamp-1">{book.authors}</span>
                     </div>
                   )}
 
@@ -437,14 +462,14 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                       variant="outline"
                       className={`text-xs px-2 py-0.5 backdrop-blur-md shadow-md ${
                         book.status === "Read"
-                          ? "bg-emerald-950/80 text-emerald-300 border-emerald-600/60"
+                          ? "bg-[var(--color-ok-soft)] text-[var(--color-ok)] border-emerald-600/60"
                           : book.status === "Reading"
                           ? "bg-sky-950/80 text-sky-300 border-sky-600/60"
                           : book.status === "On Hold"
-                          ? "bg-amber-950/80 text-amber-300 border-amber-600/60"
+                          ? "bg-amber-950/80 text-[var(--color-warn)] border-amber-600/60"
                           : book.status === "Dropped"
-                          ? "bg-rose-950/80 text-rose-300 border-rose-600/60"
-                          : "bg-slate-900/80 text-slate-300 border-slate-700/60"
+                          ? "bg-[var(--color-danger-soft)] text-[var(--color-danger)] border-rose-600/60"
+                          : "bg-[var(--color-paper)] text-[var(--color-ink-2)] border-[var(--color-rule-subtle)]"
                       }`}
                     >
                       {book.status}
@@ -456,20 +481,20 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     onClick={(e) => handleToggleFavorite(book, e)}
                     className={`absolute top-2 right-2 p-1.5 rounded-full backdrop-blur-md transition-colors ${
                       book.is_favorite
-                        ? "bg-rose-950/80 text-rose-400 hover:bg-rose-900"
-                        : "bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800"
+                        ? "bg-[var(--color-danger-soft)] text-[var(--color-danger)] hover:bg-rose-900"
+                        : "bg-[var(--color-paper)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface)]"
                     }`}
                     title={book.is_favorite ? "Favorited" : "Favorite"}
                   >
-                    <Star className={`w-4 h-4 ${book.is_favorite ? "fill-rose-400 text-rose-400" : ""}`} />
+                    <Star className={`w-4 h-4 ${book.is_favorite ? "fill-rose-400 text-[var(--color-danger)]" : ""}`} />
                   </button>
 
                   {/* Rating Stars Overlay at Bottom */}
                   {book.rating && (
-                    <div className="absolute bottom-2 left-2 bg-slate-950/80 px-2 py-0.5 rounded backdrop-blur-md flex items-center gap-1 text-xs text-amber-400">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <div className="absolute bottom-2 left-2 bg-[var(--color-paper-2)] px-2 py-0.5 rounded backdrop-blur-md flex items-center gap-1 text-xs text-[var(--color-accent)]">
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-[var(--color-accent)]" />
                       <span className="font-semibold">{book.rating}</span>
-                      <span className="text-[10px] text-slate-400">/10</span>
+                      <span className="text-[10px] text-[var(--color-muted)]">/10</span>
                     </div>
                   )}
                 </div>
@@ -477,18 +502,18 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 {/* Content */}
                 <div className="p-4 space-y-2.5">
                   <div>
-                    <h3 className="font-semibold text-slate-100 text-sm leading-snug line-clamp-1 group-hover:text-emerald-300 transition-colors">
+                    <h3 className="font-semibold text-[var(--color-ink)] text-sm leading-snug line-clamp-1 group-hover:text-[var(--color-ok)] transition-colors">
                       {book.title}
                     </h3>
                     {book.subtitle && (
-                      <p className="text-xs text-slate-400 line-clamp-1 italic mt-0.5">
+                      <p className="text-xs text-[var(--color-muted)] line-clamp-1 italic mt-0.5">
                         {book.subtitle}
                       </p>
                     )}
-                    <p className="text-xs text-slate-300 font-medium mt-1 line-clamp-1">
+                    <p className="text-xs text-[var(--color-ink-2)] font-medium mt-1 line-clamp-1">
                       by {book.authors}
                     </p>
-                    <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                    <div className="flex items-center gap-2 text-[11px] text-[var(--color-muted)] mt-0.5">
                       {book.publisher && <span>{book.publisher}</span>}
                       {book.publication_year && <span>• {book.publication_year}</span>}
                     </div>
@@ -501,7 +526,7 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                       total={book.page_count || undefined}
                       unit="pages"
                     />
-                    <div className="flex justify-between items-center text-[11px] text-slate-400">
+                    <div className="flex justify-between items-center text-[11px] text-[var(--color-muted)]">
                       <span>
                         Page {book.current_page} {book.page_count ? `/ ${book.page_count}` : ""}
                       </span>
@@ -510,7 +535,7 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                           setPageUpdateCandidate(book);
                           setTargetPageInput(book.current_page);
                         }}
-                        className="text-emerald-400 hover:text-emerald-300 hover:underline flex items-center gap-1 font-medium"
+                        className="text-[var(--color-ok)] hover:text-[var(--color-ok)] hover:underline flex items-center gap-1 font-medium"
                       >
                         <Bookmark className="w-3 h-3" /> Update
                       </button>
@@ -521,12 +546,12 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   {book.tags.length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-1">
                       {book.tags.slice(0, 3).map((tag) => (
-                        <span key={tag} className="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">
+                        <span key={tag} className="text-[10px] bg-[var(--color-surface)] text-[var(--color-muted)] px-1.5 py-0.5 rounded">
                           #{tag}
                         </span>
                       ))}
                       {book.tags.length > 3 && (
-                        <span className="text-[10px] text-slate-500">+{book.tags.length - 3}</span>
+                        <span className="text-[10px] text-[var(--color-muted)]">+{book.tags.length - 3}</span>
                       )}
                     </div>
                   )}
@@ -534,11 +559,11 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
               </div>
 
               {/* Card Footer Actions */}
-              <div className="p-3 pt-0 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400 mt-2">
+              <div className="p-3 pt-0 border-t border-[var(--color-rule-subtle)] flex items-center justify-between text-xs text-[var(--color-muted)] mt-2">
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => setCollectionCandidate(book)}
-                    className="p-1 hover:text-emerald-300 hover:bg-slate-700/60 rounded"
+                    className="p-1 hover:text-[var(--color-ok)] hover:bg-[var(--color-paper-2)] rounded"
                     title="Add to Collection"
                   >
                     <Layers className="w-4 h-4" />
@@ -547,14 +572,14 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => openEditModal(book)}
-                    className="p-1 hover:text-slate-200 hover:bg-slate-700/60 rounded"
+                    className="p-1 hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] rounded"
                     title="Edit Book"
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => setDeleteCandidate(book)}
-                    className="p-1 hover:text-rose-400 hover:bg-slate-700/60 rounded"
+                    className="p-1 hover:text-[var(--color-danger)] hover:bg-[var(--color-paper-2)] rounded"
                     title="Delete Book"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -571,18 +596,18 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleUpdateCurrentPage}
-            className="bg-slate-900 border border-slate-800 rounded-xl w-full max-w-sm p-6 space-y-4 shadow-2xl"
+            className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none w-full max-w-sm p-6 space-y-4 shadow-[6px_6px_0_var(--color-ink)]"
           >
-            <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
-              <Bookmark className="w-5 h-5 text-emerald-400" />
+            <h3 className="text-base font-bold text-[var(--color-ink)] flex items-center gap-2">
+              <Bookmark className="w-5 h-5 text-[var(--color-ok)]" />
               Update Reading Page
             </h3>
-            <p className="text-xs text-slate-400 line-clamp-1 font-medium">
+            <p className="text-xs text-[var(--color-muted)] line-clamp-1 font-medium">
               {pageUpdateCandidate.title}
             </p>
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">
+              <label className="text-xs font-semibold text-[var(--color-muted)]">
                 Current Page (out of {pageUpdateCandidate.page_count ?? "unknown"})
               </label>
               <input
@@ -591,7 +616,7 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 max={pageUpdateCandidate.page_count || undefined}
                 value={targetPageInput}
                 onChange={(e) => setTargetPageInput(Number(e.target.value))}
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1 font-mono"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1 font-mono"
                 autoFocus
               />
             </div>
@@ -616,14 +641,14 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       {/* Open Library Search Modal */}
       {metaSearchOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh]">
-            <div className="p-5 border-b border-slate-800 flex items-center justify-between">
+          <div className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none w-full max-w-2xl overflow-hidden shadow-[6px_6px_0_var(--color-ink)] flex flex-col max-h-[85vh]">
+            <div className="p-5 border-b border-[var(--color-rule-subtle)] flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-emerald-400" />
+                <h3 className="text-lg font-bold text-[var(--color-ink)] flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-[var(--color-ok)]" />
                   Search Open Library
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-[var(--color-muted)] mt-0.5">
                   Search book titles, authors, or ISBN via Open Library's free community catalog.
                 </p>
               </div>
@@ -636,13 +661,13 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
               </Button>
             </div>
 
-            <form onSubmit={handleSearchMeta} className="p-4 border-b border-slate-800 flex gap-2">
+            <form onSubmit={handleSearchMeta} className="p-4 border-b border-[var(--color-rule-subtle)] flex gap-2">
               <input
                 type="text"
                 placeholder="e.g. Dune Frank Herbert or 9780441172719..."
                 value={metaSearchQuery}
                 onChange={(e) => setMetaSearchQuery(e.target.value)}
-                className="flex-1 bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 placeholder-slate-500"
+                className="flex-1 bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] placeholder-slate-500"
                 autoFocus
               />
               <Button type="submit" disabled={isSearchingMeta || !metaSearchQuery.trim()} className="gap-1.5">
@@ -653,11 +678,11 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
             <div className="p-4 overflow-y-auto space-y-3 flex-1">
               {isSearchingMeta ? (
-                <div className="py-12 text-center text-sm text-slate-400">
+                <div className="py-12 text-center text-sm text-[var(--color-muted)]">
                   Querying Open Library metadata...
                 </div>
               ) : metaResults.length === 0 ? (
-                <div className="py-12 text-center text-sm text-slate-500">
+                <div className="py-12 text-center text-sm text-[var(--color-muted)]">
                   {metaSearchQuery
                     ? "No books found matching this query."
                     : "Enter a book title or author name to search."}
@@ -666,27 +691,27 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 metaResults.map((item, idx) => (
                   <div
                     key={idx}
-                    className="p-3 bg-slate-800/60 border border-slate-700/60 rounded-lg flex items-center justify-between gap-4 hover:border-emerald-500/40 transition-colors"
+                    className="p-3 bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-[2px] flex items-center justify-between gap-4 hover:border-emerald-500/40 transition-colors"
                   >
                     <div className="flex items-center gap-3 overflow-hidden">
                       {item.remote_artwork_url ? (
                         <img
                           src={item.remote_artwork_url}
                           alt={item.title}
-                          className="w-12 h-16 object-cover rounded bg-slate-950 shrink-0"
+                          className="w-12 h-16 object-cover rounded bg-[var(--color-paper-2)] shrink-0"
                         />
                       ) : (
-                        <div className="w-12 h-16 bg-slate-900 rounded flex items-center justify-center shrink-0">
+                        <div className="w-12 h-16 bg-[var(--color-paper)] rounded flex items-center justify-center shrink-0">
                           <BookOpen className="w-5 h-5 text-slate-600" />
                         </div>
                       )}
                       <div className="overflow-hidden">
-                        <h4 className="font-semibold text-sm text-slate-100 truncate">{item.title}</h4>
+                        <h4 className="font-semibold text-sm text-[var(--color-ink)] truncate">{item.title}</h4>
                         {item.subtitle && (
-                          <p className="text-xs text-slate-400 truncate italic">{item.subtitle}</p>
+                          <p className="text-xs text-[var(--color-muted)] truncate italic">{item.subtitle}</p>
                         )}
-                        <p className="text-xs text-slate-300 truncate">by {item.authors}</p>
-                        <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-1">
+                        <p className="text-xs text-[var(--color-ink-2)] truncate">by {item.authors}</p>
+                        <div className="flex items-center gap-2 text-[11px] text-[var(--color-muted)] mt-1">
                           {item.publisher && <span>{item.publisher}</span>}
                           {item.publication_year && <span>• {item.publication_year}</span>}
                           {item.page_count && <span>• {item.page_count} pages</span>}
@@ -713,132 +738,132 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleSaveBook}
-            className="bg-slate-900 border border-slate-800 rounded-xl w-full max-w-lg p-6 space-y-4 shadow-2xl my-8"
+            className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none w-full max-w-lg p-6 space-y-4 shadow-[6px_6px_0_var(--color-ink)] my-8"
           >
-            <h3 className="text-lg font-bold text-slate-100">
+            <h3 className="text-lg font-bold text-[var(--color-ink)]">
               {editBook ? "Edit Book" : "Add New Book"}
             </h3>
 
             {formError && (
-              <div className="bg-rose-950/60 border border-rose-700/60 text-rose-300 text-xs p-3 rounded">
+              <div className="bg-[var(--color-danger-soft)] border border-rose-700/60 text-[var(--color-danger)] text-xs p-3 rounded">
                 {formError}
               </div>
             )}
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">Title *</label>
+              <label className="text-xs font-semibold text-[var(--color-muted)]">Title *</label>
               <input
                 type="text"
                 required
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
                 placeholder="e.g. Clean Code"
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-400">Subtitle</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Subtitle</label>
                 <input
                   type="text"
                   value={formSubtitle}
                   onChange={(e) => setFormSubtitle(e.target.value)}
                   placeholder="e.g. A Handbook of Agile Craftsmanship"
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-400">Authors *</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Authors *</label>
                 <input
                   type="text"
                   required
                   value={formAuthors}
                   onChange={(e) => setFormAuthors(e.target.value)}
                   placeholder="e.g. Robert C. Martin"
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-400">Publisher</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Publisher</label>
                 <input
                   type="text"
                   value={formPublisher}
                   onChange={(e) => setFormPublisher(e.target.value)}
                   placeholder="e.g. Prentice Hall"
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-400">Publication Year</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Publication Year</label>
                 <input
                   type="number"
                   value={formYear}
                   onChange={(e) => setFormYear(e.target.value === "" ? "" : Number(e.target.value))}
                   placeholder="e.g. 2008"
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-400">ISBN-10</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">ISBN-10</label>
                 <input
                   type="text"
                   value={formIsbn10}
                   onChange={(e) => setFormIsbn10(e.target.value)}
                   placeholder="0132350882"
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-400">ISBN-13</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">ISBN-13</label>
                 <input
                   type="text"
                   value={formIsbn13}
                   onChange={(e) => setFormIsbn13(e.target.value)}
                   placeholder="9780132350884"
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-400">Total Pages</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Total Pages</label>
                 <input
                   type="number"
                   min={1}
                   value={formPageCount}
                   onChange={(e) => setFormPageCount(e.target.value === "" ? "" : Number(e.target.value))}
                   placeholder="e.g. 464"
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-400">Current Page</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Current Page</label>
                 <input
                   type="number"
                   min={0}
                   value={formCurrentPage}
                   onChange={(e) => setFormCurrentPage(Number(e.target.value))}
                   placeholder="e.g. 120"
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-400">Status</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Status</label>
                 <select
                   value={formStatus}
                   onChange={(e) => setFormStatus(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                  className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
                 >
                   {BOOK_STATUSES.map((st) => (
                     <option key={st} value={st}>
@@ -848,7 +873,7 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-400">Rating (1-10)</label>
+                <label className="text-xs font-semibold text-[var(--color-muted)]">Rating (1-10)</label>
                 <div className="mt-2">
                   <RatingStars value={formRating} onChange={setFormRating} />
                 </div>
@@ -856,35 +881,35 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">Cover Artwork URL</label>
+              <label className="text-xs font-semibold text-[var(--color-muted)]">Cover Artwork URL</label>
               <input
                 type="url"
                 value={formArtwork}
                 onChange={(e) => setFormArtwork(e.target.value)}
                 placeholder="https://covers.openlibrary.org/b/id/..."
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">Tags (Comma separated)</label>
+              <label className="text-xs font-semibold text-[var(--color-muted)]">Tags (Comma separated)</label>
               <input
                 type="text"
                 value={formTags}
                 onChange={(e) => setFormTags(e.target.value)}
                 placeholder="programming, architecture, clean-code"
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-400">Personal Notes</label>
+              <label className="text-xs font-semibold text-[var(--color-muted)]">Personal Notes</label>
               <textarea
                 rows={2}
                 value={formNotes}
                 onChange={(e) => setFormNotes(e.target.value)}
                 placeholder="Key takeaways, quotes, bookmarks..."
-                className="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 mt-1"
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded px-3 py-2 text-sm text-[var(--color-ink)] mt-1"
               />
             </div>
 
@@ -894,14 +919,14 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 id="book-fav"
                 checked={formFavorite}
                 onChange={(e) => setFormFavorite(e.target.checked)}
-                className="rounded border-slate-700 text-emerald-500 focus:ring-0"
+                className="rounded border-[var(--color-rule-subtle)] text-emerald-500 focus:ring-0"
               />
-              <label htmlFor="book-fav" className="text-sm text-slate-300">
+              <label htmlFor="book-fav" className="text-sm text-[var(--color-ink-2)]">
                 Mark as Favorite
               </label>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--color-rule-subtle)]">
               <Button
                 type="button"
                 variant="outline"
@@ -919,26 +944,20 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteCandidate && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-            <h3 className="text-lg font-bold text-slate-100">Delete Book?</h3>
-            <p className="text-sm text-slate-400">
-              Are you sure you want to delete{" "}
-              <span className="font-semibold text-slate-200">{deleteCandidate.title}</span>?
-              This will also remove all collection references.
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setDeleteCandidate(null)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" onClick={handleDelete}>
-                Delete
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDeleteModal
+        open={deleteCandidate !== null}
+        title="Delete Book?"
+        confirmLabel="Delete"
+        description={
+          <>
+            Are you sure you want to delete{" "}
+            <span className="font-semibold text-[var(--color-ink)]">{deleteCandidate?.title}</span>?
+            This will also remove all collection references.
+          </>
+        }
+        onCancel={() => setDeleteCandidate(null)}
+        onConfirm={handleDelete}
+      />
 
       {/* Cross-Media Collection Modal */}
       {collectionCandidate && (

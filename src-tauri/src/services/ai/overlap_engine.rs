@@ -5,8 +5,19 @@ use crate::services::ai::ollama::OllamaService;
 use crate::services::ai::types::InferenceRequest;
 use serde::Deserialize;
 use std::collections::HashSet;
+use std::sync::OnceLock;
 
 pub struct OverlapEngine;
+
+fn stop_words_set() -> &'static HashSet<&'static str> {
+    static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
+    SET.get_or_init(|| STOP_WORDS.iter().copied().collect())
+}
+
+fn known_techs_set() -> &'static HashSet<&'static str> {
+    static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
+    SET.get_or_init(|| KNOWN_TECHS.iter().copied().collect())
+}
 
 const STOP_WORDS: &[&str] = &[
     "a",
@@ -183,11 +194,13 @@ struct SemanticModelAnalysisOutput {
 impl OverlapEngine {
     /// Tokenizes input string into a set of lowercased alphanumeric keywords, excluding stop words.
     pub fn tokenize(text: &str) -> HashSet<String> {
+        let stop_words = stop_words_set();
+        let known_techs = known_techs_set();
         text.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
             .map(|s| s.trim().to_lowercase())
             .filter(|s| {
-                (s.len() >= 3 || KNOWN_TECHS.contains(&s.as_str()))
-                    && !STOP_WORDS.contains(&s.as_str())
+                (s.len() >= 3 || known_techs.contains(s.as_str()))
+                    && !stop_words.contains(s.as_str())
             })
             .collect()
     }
@@ -206,20 +219,23 @@ impl OverlapEngine {
         }
     }
 
-    /// Extracts recognizable technologies from a text corpus.
-    pub fn extract_technologies(text: &str) -> HashSet<String> {
-        let tokens = Self::tokenize(text);
+    /// Extracts recognizable technologies from a pre-tokenized set (avoids re-tokenizing).
+    fn extract_technologies_from_tokens(tokens: &HashSet<String>) -> HashSet<String> {
+        let known_techs = known_techs_set();
         tokens
-            .into_iter()
-            .filter(|t| KNOWN_TECHS.contains(&t.as_str()))
+            .iter()
+            .filter(|t| known_techs.contains(t.as_str()))
+            .cloned()
             .collect()
     }
 
-    /// Performs fast (<25ms) deterministic overlap scoring between an Idea and an existing Project.
-    pub fn calculate_deterministic_overlap(
-        idea: &IdeaRecord,
-        project: &ProjectRecord,
-    ) -> (f64, Vec<String>) {
+    /// Extracts recognizable technologies from a text corpus.
+    pub fn extract_technologies(text: &str) -> HashSet<String> {
+        let tokens = Self::tokenize(text);
+        Self::extract_technologies_from_tokens(&tokens)
+    }
+
+    fn build_idea_tokens(idea: &IdeaRecord) -> (HashSet<String>, HashSet<String>) {
         let idea_text = format!(
             "{} {} {} {}",
             idea.title,
@@ -227,7 +243,16 @@ impl OverlapEngine {
             idea.problem_statement.as_deref().unwrap_or_default(),
             idea.summary.as_deref().unwrap_or_default()
         );
+        let tokens = Self::tokenize(&idea_text);
+        let techs = Self::extract_technologies_from_tokens(&tokens);
+        (tokens, techs)
+    }
 
+    fn score_project_against_idea_tokens(
+        idea_tokens: &HashSet<String>,
+        idea_techs: &HashSet<String>,
+        project: &ProjectRecord,
+    ) -> (f64, Vec<String>) {
         let project_text = format!(
             "{} {} {} {} {}",
             project.title,
@@ -237,16 +262,12 @@ impl OverlapEngine {
             project.tech_stack.as_deref().unwrap_or_default()
         );
 
-        let idea_tokens = Self::tokenize(&idea_text);
         let project_tokens = Self::tokenize(&project_text);
+        let text_similarity = Self::jaccard_similarity(idea_tokens, &project_tokens);
 
-        let text_similarity = Self::jaccard_similarity(&idea_tokens, &project_tokens);
+        let project_techs = Self::extract_technologies_from_tokens(&project_tokens);
+        let tech_similarity = Self::jaccard_similarity(idea_techs, &project_techs);
 
-        let idea_techs = Self::extract_technologies(&idea_text);
-        let project_techs = Self::extract_technologies(&project_text);
-        let tech_similarity = Self::jaccard_similarity(&idea_techs, &project_techs);
-
-        // Find shared keywords and tech
         let shared_keywords: Vec<String> = idea_tokens
             .intersection(&project_tokens)
             .cloned()
@@ -261,6 +282,15 @@ impl OverlapEngine {
         };
 
         (combined_score, shared_keywords)
+    }
+
+    /// Performs fast (<25ms) deterministic overlap scoring between an Idea and an existing Project.
+    pub fn calculate_deterministic_overlap(
+        idea: &IdeaRecord,
+        project: &ProjectRecord,
+    ) -> (f64, Vec<String>) {
+        let (idea_tokens, idea_techs) = Self::build_idea_tokens(idea);
+        Self::score_project_against_idea_tokens(&idea_tokens, &idea_techs, project)
     }
 
     /// Analyzes an Idea against all active/future projects using deterministic matching
@@ -286,11 +316,13 @@ impl OverlapEngine {
             });
         }
 
-        // 2. Deterministic scoring across all existing projects
+        // 2. Deterministic scoring across all existing projects (tokenize idea ONCE outside the loop)
+        let (idea_tokens, idea_techs) = Self::build_idea_tokens(idea);
         let mut scored_projects: Vec<(&ProjectRecord, f64, Vec<String>)> = projects
             .iter()
             .map(|p| {
-                let (score, shared) = Self::calculate_deterministic_overlap(idea, p);
+                let (score, shared) =
+                    Self::score_project_against_idea_tokens(&idea_tokens, &idea_techs, p);
                 (p, score, shared)
             })
             .collect();

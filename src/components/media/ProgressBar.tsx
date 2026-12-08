@@ -21,7 +21,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   return (
     <div className={`space-y-1 w-full ${className}`}>
       {showText && (
-        <div className="flex items-center justify-between text-[11px] font-mono text-[#a3a6a8]">
+        <div className="flex items-center justify-between text-[11px] font-mono text-[var(--color-muted)] tabular-nums">
           <span>
             {current}
             {hasTotal ? ` / ${total}` : ""}{unit ? ` ${unit}` : ""}
@@ -34,10 +34,10 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
         aria-valuemin={0}
         aria-valuemax={hasTotal ? total : undefined}
         aria-valuenow={current}
-        className="h-1.5 w-full bg-[#101214] border border-[#252a2e] rounded-full overflow-hidden"
+        className="h-1.5 w-full bg-[var(--color-paper-2)] border border-[var(--color-rule-subtle)] rounded-none overflow-hidden"
       >
         <div
-          className="h-full bg-gradient-to-r from-[#d98b48] to-[#f0b77d] transition-all duration-300 rounded-full"
+          className="h-full bg-[var(--color-accent)]"
           style={{ width: `${hasTotal ? percentage : total === 0 ? 0 : Math.min(100, current > 0 ? 50 : 0)}%` }}
         />
       </div>

@@ -14,7 +14,7 @@
 -   Conflicts ask owner; preserve both versions.
 -   Cloud retains submissions/approved records until explicit deletion.
 -   Strict Telegram numeric user ID allowlist.
--   Cloud AI requires consent for private notes/projects/files.
+-   Cloud AI requires consent for private project source, repositories, and project notes; all non-project items (movies, books, series, anime, games, websites, general inbox captures) may be routed to OpenRouter (`:free` models) automatically.
 -   Ollama + multiple cloud providers; intelligent routing.
 -   Strict ₹0/month; no paid fallback; queue when unavailable; local
     Ollama can process later.
@@ -115,6 +115,15 @@
   6. **Anti-Resurrection Tombstones:** Entity deletions write tombstones locally to `deletion_tombstones` and replicate `is_deleted = 1` mutations. D1 retains tombstone records indefinitely (or minimum 90 days), rejecting updates from stale offline devices with `409 Conflict (entity_deleted)` to prevent zombie resurrection.
   7. **Strict ₹0/Month Budget:** Operations run strictly within Cloudflare Free Tier quotas. Batched sync cycles (every 15 min or on manual trigger) generate <200 requests/day (<0.2% of daily quota) and utilize <25 MB of D1 storage (<0.5% of 5 GB). Quota exhaustion (HTTP 429/507) defers sync safely without dropping local outbox items.
   8. **Infrastructure Scope Boundary:** All replication routes reside exclusively on the dedicated `personal-hub-api` Worker and `personal-hub-db` D1 database. The owner's separate portfolio Worker `dineshdibbada` is strictly out of scope.
+
+### ADR 009: OpenRouter Free Cloud AI Routing & Inbox Auto-Save Policy
+- **Status:** CONFIRMED (Approved by Owner on 2026-12-08).
+- **Context:** Tiny local models (`qwen3.5:0.8b`) lack broad pop-culture/catalog knowledge needed to reliably classify movie, book, series, anime, and game titles by name. The owner confirmed that apart from **Projects** (local repos, source code, private project notes), all other personal library items are non-sensitive and can be sent to free cloud AI.
+- **Decision:**
+  1. **Scope Split:** All **non-project** items (movies, books, series, anime, games, websites, ideas, general inbox captures) may be routed automatically to **OpenRouter (`:free` models)** at ₹0/month. **Projects** and repository analysis remain strictly local unless the owner grants explicit consent.
+  2. **Credential Storage:** The OpenRouter API key is stored exclusively in the OS Keyring (`ksecretd`), never in plaintext SQLite, frontend code, logs, or git.
+  3. **Confidence-Based Auto-Save:** When classifying an Inbox capture, high-confidence non-project results are auto-approved and auto-saved into the target library table (logged in History). Ambiguous or low-confidence results (e.g., titles that could be either a book or a movie) remain in Inbox with AI suggestions so the owner can confirm with one click.
+  4. **Zero-Cost & Offline Safety:** Only `:free` models are permitted; rate limits, quota exhaustion, or offline state fall back gracefully to local rules/Ollama and leave unsure items in Inbox.
 
 ## Proposed technical decisions
 

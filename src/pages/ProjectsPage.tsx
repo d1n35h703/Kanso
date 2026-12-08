@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import {
   FolderGit2,
   Lightbulb,
@@ -80,32 +81,51 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
   const [newRepoPath, setNewRepoPath] = useState<string>("");
   const [scanningRepoId, setScanningRepoId] = useState<string | null>(null);
 
-  // Load all primary data
-  const loadData = useCallback(async () => {
+  const debouncedSearch = useDebouncedValue(searchQuery, 150);
+
+  // Load projects (filtered server-side, debounced on search)
+  const loadProjects = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage(null);
-
     try {
-      const [projList, ideaList, repoList] = await Promise.all([
-        invoke<ProjectRecord[]>("list_projects_cmd", {
-          filter: {
-            status: statusFilter === "all" ? null : statusFilter,
-            category: categoryFilter === "all" ? null : categoryFilter,
-            search: searchQuery.trim() || null,
-          },
-        }),
+      const projList = await invoke<ProjectRecord[]>("list_projects_cmd", {
+        filter: {
+          status: statusFilter === "all" ? null : statusFilter,
+          category: categoryFilter === "all" ? null : categoryFilter,
+          search: debouncedSearch.trim() || null,
+        },
+      });
+      setProjects(Array.isArray(projList) ? projList : []);
+    } catch (err: unknown) {
+      console.warn("Failed to load projects data:", err);
+      if (!isTauriEnv) {
+        setProjects([]);
+      } else {
+        const msg =
+          typeof err === "object" && err !== null && "message" in err
+            ? (err as { message: string }).message
+            : String(err);
+        setErrorMessage(msg);
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, [debouncedSearch, statusFilter, categoryFilter, isTauriEnv]);
+
+  // Load ideas, their latest analyses, and repositories (independent of project search/filters)
+  const loadIdeasAndRepos = useCallback(async () => {
+    try {
+      const [ideaList, repoList] = await Promise.all([
         invoke<IdeaRecord[]>("list_ideas_cmd"),
         invoke<RepositoryRecord[]>("list_repositories_cmd").catch(() => []),
       ]);
-
-      setProjects(Array.isArray(projList) ? projList : []);
-      setIdeas(Array.isArray(ideaList) ? ideaList : []);
+      const safeIdeas = Array.isArray(ideaList) ? ideaList : [];
+      setIdeas(safeIdeas);
       setRepositories(Array.isArray(repoList) ? repoList : []);
 
-      // Fetch latest analysis for each idea in parallel
-      if (Array.isArray(ideaList) && ideaList.length > 0) {
+      if (safeIdeas.length > 0) {
         const analysisEntries = await Promise.all(
-          ideaList.map(async (idea) => {
+          safeIdeas.map(async (idea) => {
             try {
               const res = await invoke<IdeaAnalysisRecord | null>("get_latest_idea_analysis_cmd", {
                 ideaId: idea.id,
@@ -121,28 +141,29 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
           if (entry) map[entry[0]] = entry[1];
         }
         setAnalyses(map);
+      } else {
+        setAnalyses({});
       }
-    } catch (err: unknown) {
-      console.warn("Failed to load projects data:", err);
+    } catch {
       if (!isTauriEnv) {
-        setProjects([]);
         setIdeas([]);
         setRepositories([]);
-      } else {
-        const msg =
-          typeof err === "object" && err !== null && "message" in err
-            ? (err as { message: string }).message
-            : String(err);
-        setErrorMessage(msg);
       }
-    } finally {
-      setIsLoading(false);
     }
-  }, [searchQuery, statusFilter, categoryFilter, isTauriEnv]);
+  }, [isTauriEnv]);
+
+  // Combined refresh helper for mutations
+  const loadData = useCallback(async () => {
+    await Promise.all([loadProjects(), loadIdeasAndRepos()]);
+  }, [loadProjects, loadIdeasAndRepos]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadProjects();
+  }, [loadProjects]);
+
+  useEffect(() => {
+    loadIdeasAndRepos();
+  }, [loadIdeasAndRepos]);
 
   // Derived metrics
   const metrics = useMemo(() => {
@@ -262,25 +283,20 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#101214] text-[#f3f0ea] overflow-y-auto select-none">
+    <div className="flex-1 flex flex-col h-full bg-[var(--color-paper)] text-[var(--color-ink)] overflow-y-auto select-none">
       {/* Workspace Header */}
-      <div className="px-8 pt-8 pb-6 border-b border-[#202428] bg-[#101214]">
+      <div className="px-8 pt-8 pb-6 border-b border-[var(--color-rule-subtle)] bg-[var(--color-paper)]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#d98b48]/15 border border-[#d98b48]/30 flex items-center justify-center text-[#d98b48] shadow-[0_0_16px_rgba(217,139,72,0.15)]">
+            <div className="w-10 h-10 rounded-none bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)] shadow-[2px_2px_0_var(--color-ink)]">
               <FolderGit2 className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-[#f3f0ea] tracking-tight">
-                  Projects & Ideas Intelligence
-                </h1>
-                <Badge variant="accent" className="text-[10px] tracking-wider uppercase font-mono">
-                  Phase 5
-                </Badge>
-              </div>
-              <p className="text-xs text-[#a3a6a8] mt-0.5">
-                Centralized workspace for software projects, ideas capture, repository scans, and overlap analysis.
+              <h1 className="text-xl font-bold text-[var(--color-ink)] tracking-tight">
+                Projects
+              </h1>
+              <p className="text-xs text-[var(--color-ink-2)] mt-0.5">
+                Track your coding projects, ideas, and local folders.
               </p>
             </div>
           </div>
@@ -292,8 +308,8 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
               onClick={() => handleOpenComparison()}
               className="text-xs h-9 gap-1.5"
             >
-              <Scale className="w-4 h-4 text-[#d98b48]" />
-              Compare Projects
+              <Scale className="w-4 h-4 text-[var(--color-accent)]" />
+              Compare
             </Button>
             <Button
               size="sm"
@@ -304,8 +320,8 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
               }}
               className="text-xs h-9 gap-1.5"
             >
-              <Lightbulb className="w-4 h-4 text-[#d98b48]" />
-              Capture Idea
+              <Lightbulb className="w-4 h-4 text-[var(--color-accent)]" />
+              New Idea
             </Button>
             <Button
               size="sm"
@@ -321,43 +337,43 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
 
         {/* Overview Metric Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-6">
-          <div className="p-3.5 rounded-xl bg-[#14171a] border border-[#202428]">
-            <span className="text-[11px] font-medium text-[#747a7d]">Total Projects</span>
-            <div className="text-xl font-bold text-[#f3f0ea] mt-1">{metrics.total}</div>
+          <div className="p-3.5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)]">
+            <span className="text-[11px] font-medium text-[var(--color-muted)]">Total</span>
+            <div className="text-xl font-bold text-[var(--color-ink)] mt-1">{metrics.total}</div>
           </div>
-          <div className="p-3.5 rounded-xl bg-[#14171a] border border-[#202428]">
-            <span className="text-[11px] font-medium text-emerald-400">Active / Current</span>
-            <div className="text-xl font-bold text-emerald-400 mt-1">{metrics.active}</div>
+          <div className="p-3.5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)]">
+            <span className="text-[11px] font-medium text-[var(--color-ok)]">Active</span>
+            <div className="text-xl font-bold text-[var(--color-ok)] mt-1">{metrics.active}</div>
           </div>
-          <div className="p-3.5 rounded-xl bg-[#14171a] border border-[#202428]">
-            <span className="text-[11px] font-medium text-amber-400">Future Backlog</span>
-            <div className="text-xl font-bold text-amber-400 mt-1">{metrics.future}</div>
+          <div className="p-3.5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)]">
+            <span className="text-[11px] font-medium text-[var(--color-accent)]">Planned</span>
+            <div className="text-xl font-bold text-[var(--color-accent)] mt-1">{metrics.future}</div>
           </div>
-          <div className="p-3.5 rounded-xl bg-[#14171a] border border-[#202428]">
-            <span className="text-[11px] font-medium text-[#747a7d]">Completed</span>
-            <div className="text-xl font-bold text-[#f3f0ea] mt-1">{metrics.completed}</div>
+          <div className="p-3.5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)]">
+            <span className="text-[11px] font-medium text-[var(--color-muted)]">Done</span>
+            <div className="text-xl font-bold text-[var(--color-ink)] mt-1">{metrics.completed}</div>
           </div>
-          <div className="p-3.5 rounded-xl bg-[#14171a] border border-[#202428]">
+          <div className="p-3.5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)]">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[#d98b48]">Ideas Captured</span>
+              <span className="text-[11px] font-medium text-[var(--color-accent)]">Ideas</span>
               {metrics.pendingAnalyses > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-mono">
+                <span className="px-1.5 py-0.2 rounded-full bg-[var(--color-accent-soft)] text-[var(--color-warn)] text-[10px] font-mono">
                   {metrics.pendingAnalyses} pending
                 </span>
               )}
             </div>
-            <div className="text-xl font-bold text-[#d98b48] mt-1">{metrics.ideasCount}</div>
+            <div className="text-xl font-bold text-[var(--color-accent)] mt-1">{metrics.ideasCount}</div>
           </div>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-1 mt-6 border-b border-[#202428]">
+        <div className="flex items-center gap-1 mt-6 border-b border-[var(--color-rule-subtle)]">
           <button
             onClick={() => setActiveTab("projects")}
-            className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
               activeTab === "projects"
-                ? "border-[#d98b48] text-[#f0b77d] font-semibold"
-                : "border-transparent text-[#747a7d] hover:text-[#f3f0ea]"
+                ? "border-[var(--color-accent)] text-[var(--color-accent)] font-semibold"
+                : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"
             }`}
           >
             <FolderGit2 className="w-3.5 h-3.5" />
@@ -365,24 +381,24 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
           </button>
           <button
             onClick={() => setActiveTab("ideas")}
-            className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
               activeTab === "ideas"
-                ? "border-[#d98b48] text-[#f0b77d] font-semibold"
-                : "border-transparent text-[#747a7d] hover:text-[#f3f0ea]"
+                ? "border-[var(--color-accent)] text-[var(--color-accent)] font-semibold"
+                : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"
             }`}
           >
             <Lightbulb className="w-3.5 h-3.5" />
             Ideas Hub ({ideas.length})
             {metrics.pendingAnalyses > 0 && (
-              <span className="w-2 h-2 rounded-full bg-[#d98b48] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[var(--color-accent)] animate-pulse" />
             )}
           </button>
           <button
             onClick={() => setActiveTab("repositories")}
-            className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
               activeTab === "repositories"
-                ? "border-[#d98b48] text-[#f0b77d] font-semibold"
-                : "border-transparent text-[#747a7d] hover:text-[#f3f0ea]"
+                ? "border-[var(--color-accent)] text-[var(--color-accent)] font-semibold"
+                : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"
             }`}
           >
             <GitBranch className="w-3.5 h-3.5" />
@@ -394,11 +410,11 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
       {/* Main Workspace Body */}
       <div className="p-8 space-y-6">
         {errorMessage && (
-          <div className="p-4 rounded-xl bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 shrink-0 text-red-400 mt-0.5" />
+          <div className="p-4 rounded-none bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 shrink-0 text-[var(--color-danger)] mt-0.5" />
             <div>
               <p className="font-semibold text-red-100">Unable to load workspace data</p>
-              <p className="mt-0.5 text-red-300">{errorMessage}</p>
+              <p className="mt-0.5 text-[var(--color-danger)]">{errorMessage}</p>
             </div>
           </div>
         )}
@@ -406,13 +422,13 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
         {/* Toolbar: Search & Filters */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#747a7d]" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)]" />
             <input
               type="text"
               placeholder={`Search ${activeTab}...`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl bg-[#14171a] border border-[#202428] text-[#f3f0ea] placeholder-[#747a7d] focus:outline-none focus:border-[#d98b48]"
+              className="w-full pl-9 pr-4 py-2 text-xs rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
             />
           </div>
 
@@ -422,7 +438,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs rounded-xl bg-[#14171a] border border-[#202428] text-[#a3a6a8] focus:outline-none focus:border-[#d98b48]"
+                className="px-3 py-1.5 text-xs rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="all">All Statuses</option>
                 <option value="current">Current</option>
@@ -436,7 +452,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs rounded-xl bg-[#14171a] border border-[#202428] text-[#a3a6a8] focus:outline-none focus:border-[#d98b48]"
+                className="px-3 py-1.5 text-xs rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="all">All Categories</option>
                 <option value="software">Software</option>
@@ -450,7 +466,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as "updated" | "title" | "progress")}
-                className="px-3 py-1.5 text-xs rounded-xl bg-[#14171a] border border-[#202428] text-[#a3a6a8] focus:outline-none focus:border-[#d98b48]"
+                className="px-3 py-1.5 text-xs rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="updated">Recently Updated</option>
                 <option value="title">Title (A-Z)</option>
@@ -465,14 +481,14 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
           <div>
             {isLoading ? (
               <div className="py-24 text-center space-y-3">
-                <div className="w-8 h-8 border-2 border-[#d98b48] border-t-transparent rounded-full animate-spin mx-auto" />
-                <p className="text-xs text-[#a3a6a8]">Loading projects...</p>
+                <div className="w-8 h-8 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin mx-auto" />
+                <p className="text-xs text-[var(--color-ink-2)]">Loading projects...</p>
               </div>
             ) : sortedProjects.length === 0 ? (
-              <div className="py-20 text-center rounded-2xl border border-dashed border-[#202428] bg-[#14171a]/50 p-8 space-y-3">
-                <FolderGit2 className="w-10 h-10 text-[#747a7d] mx-auto" />
-                <h3 className="text-sm font-semibold text-[#f3f0ea]">No projects found</h3>
-                <p className="text-xs text-[#747a7d] max-w-sm mx-auto">
+              <div className="py-20 text-center rounded-none border border-dashed border-[var(--color-rule-subtle)] bg-[var(--color-surface)] p-8 space-y-3">
+                <FolderGit2 className="w-10 h-10 text-[var(--color-muted)] mx-auto" />
+                <h3 className="text-sm font-semibold text-[var(--color-ink)]">No projects found</h3>
+                <p className="text-xs text-[var(--color-muted)] max-w-sm mx-auto">
                   {searchQuery || statusFilter !== "all" || categoryFilter !== "all"
                     ? "Try adjusting your search query or status/category filters."
                     : "Create your first project or scan a local repository to populate this workspace."}
@@ -493,7 +509,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                   <div
                     key={project.id}
                     onClick={() => setSelectedProjectId(project.id)}
-                    className="p-5 rounded-2xl bg-[#14171a] border border-[#202428] hover:border-[#d98b48]/50 hover:shadow-[0_0_20px_rgba(217,139,72,0.06)] transition-all cursor-pointer flex flex-col justify-between group space-y-4"
+                    className="p-5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] hover:border-[var(--color-accent)] hover:shadow-[4px_4px_0_var(--color-ink)] transition-colors cursor-pointer flex flex-col justify-between group space-y-4"
                   >
                     <div>
                       {/* Top Badges */}
@@ -505,25 +521,25 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-medium capitalize ${
                               project.status === "current"
-                                ? "bg-emerald-950/60 text-emerald-300 border border-emerald-800/40"
+                                ? "bg-[var(--color-ok-soft)] text-[var(--color-ok)] border border-[var(--color-ok)]"
                                 : project.status === "future"
-                                ? "bg-amber-950/60 text-amber-300 border border-amber-800/40"
-                                : "bg-[#191d20] text-[#a3a6a8] border border-[#2d3338]"
+                                ? "bg-amber-950/60 text-[var(--color-warn)] border border-amber-800/40"
+                                : "bg-[var(--color-surface)] text-[var(--color-ink-2)] border border-[var(--color-rule-subtle)]"
                             }`}
                           >
                             {project.status}
                           </span>
-                          <span className="text-[10px] text-[#747a7d] font-mono capitalize">
+                          <span className="text-[10px] text-[var(--color-muted)] font-mono capitalize">
                             {project.priority}
                           </span>
                         </div>
                       </div>
 
                       {/* Title & Description */}
-                      <h3 className="text-sm font-bold text-[#f3f0ea] group-hover:text-[#f0b77d] transition-colors mt-2">
+                      <h3 className="text-sm font-bold text-[var(--color-ink)] group-hover:text-[var(--color-accent)] transition-colors mt-2">
                         {project.title}
                       </h3>
-                      <p className="text-xs text-[#a3a6a8] line-clamp-2 mt-1 leading-relaxed">
+                      <p className="text-xs text-[var(--color-ink-2)] line-clamp-2 mt-1 leading-relaxed">
                         {project.description || "No description provided."}
                       </p>
 
@@ -533,13 +549,13 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                           {project.tech_stack.split(",").slice(0, 3).map((t, idx) => (
                             <span
                               key={idx}
-                              className="px-2 py-0.5 rounded bg-[#191d20] border border-[#2d3338] text-[10px] font-mono text-[#a3a6a8]"
+                              className="px-2 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[10px] font-mono text-[var(--color-ink-2)]"
                             >
                               {t.trim()}
                             </span>
                           ))}
                           {project.tech_stack.split(",").length > 3 && (
-                            <span className="text-[10px] text-[#747a7d] px-1 self-center">
+                            <span className="text-[10px] text-[var(--color-muted)] px-1 self-center">
                               +{project.tech_stack.split(",").length - 3}
                             </span>
                           )}
@@ -548,20 +564,20 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                     </div>
 
                     {/* Bottom Progress & Actions */}
-                    <div className="pt-3 border-t border-[#202428] space-y-2">
+                    <div className="pt-3 border-t border-[var(--color-rule-subtle)] space-y-2">
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-[#747a7d]">Progress</span>
-                        <span className="font-semibold text-[#d98b48]">
+                        <span className="text-[var(--color-muted)]">Progress</span>
+                        <span className="font-semibold text-[var(--color-accent)]">
                           {project.progress_percentage.toFixed(0)}%
                         </span>
                       </div>
-                      <div className="w-full h-1.5 rounded-full bg-[#191d20] overflow-hidden">
+                      <div className="w-full h-1.5 rounded-full bg-[var(--color-surface)] overflow-hidden">
                         <div
-                          className="h-full bg-[#d98b48] rounded-full transition-all duration-300"
+                          className="h-full bg-[var(--color-accent)] rounded-full transition-colors duration-300"
                           style={{ width: `${Math.min(project.progress_percentage, 100)}%` }}
                         />
                       </div>
-                      <div className="flex items-center justify-between pt-1 text-[11px] text-[#747a7d]">
+                      <div className="flex items-center justify-between pt-1 text-[11px] text-[var(--color-muted)]">
                         <span>Updated {new Date(project.updated_at).toLocaleDateString()}</span>
                         <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                           <button
@@ -569,14 +585,14 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                               e.stopPropagation();
                               handleOpenComparison(project.id);
                             }}
-                            className="p-1 rounded text-[#747a7d] hover:text-[#d98b48] hover:bg-[#191d20]"
+                            className="p-1 rounded text-[var(--color-muted)] hover:text-[var(--color-accent)] hover:bg-[var(--color-paper-2)]"
                             title="Compare Project"
                           >
                             <Scale className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={(e) => handleDeleteProject(project.id, e)}
-                            className="p-1 rounded text-[#747a7d] hover:text-red-400 hover:bg-red-950/40"
+                            className="p-1 rounded text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-red-950/40"
                             title="Delete Project"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -595,10 +611,10 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
         {activeTab === "ideas" && (
           <div className="space-y-4">
             {filteredIdeas.length === 0 ? (
-              <div className="py-20 text-center rounded-2xl border border-dashed border-[#202428] bg-[#14171a]/50 p-8 space-y-3">
-                <Lightbulb className="w-10 h-10 text-[#747a7d] mx-auto" />
-                <h3 className="text-sm font-semibold text-[#f3f0ea]">No ideas captured yet</h3>
-                <p className="text-xs text-[#747a7d] max-w-sm mx-auto">
+              <div className="py-20 text-center rounded-none border border-dashed border-[var(--color-rule-subtle)] bg-[var(--color-surface)] p-8 space-y-3">
+                <Lightbulb className="w-10 h-10 text-[var(--color-muted)] mx-auto" />
+                <h3 className="text-sm font-semibold text-[var(--color-ink)]">No ideas captured yet</h3>
+                <p className="text-xs text-[var(--color-muted)] max-w-sm mx-auto">
                   Jot down rough technical thoughts, prospective tools, or features. Run overlap analysis to evaluate synergies with active projects.
                 </p>
                 <Button
@@ -621,11 +637,11 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                   return (
                     <div
                       key={idea.id}
-                      className="p-5 rounded-2xl bg-[#14171a] border border-[#202428] hover:border-[#2d3338] transition-all flex flex-col justify-between space-y-3"
+                      className="p-5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] hover:border-[var(--color-accent)] transition-colors flex flex-col justify-between space-y-3"
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[#f3f0ea] truncate">
+                          <span className="text-xs font-semibold text-[var(--color-ink)] truncate">
                             {idea.title}
                           </span>
                           <Badge variant="outline" className="text-[10px] capitalize shrink-0">
@@ -633,13 +649,13 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                           </Badge>
                         </div>
 
-                        <p className="text-xs text-[#a3a6a8] line-clamp-3 leading-relaxed">
+                        <p className="text-xs text-[var(--color-ink-2)] line-clamp-3 leading-relaxed">
                           {idea.raw_input}
                         </p>
 
                         {idea.summary && (
-                          <div className="text-[11px] text-[#747a7d] pt-1">
-                            <span className="font-medium text-[#a3a6a8]">Summary: </span>
+                          <div className="text-[11px] text-[var(--color-muted)] pt-1">
+                            <span className="font-medium text-[var(--color-ink-2)]">Summary: </span>
                             {idea.summary}
                           </div>
                         )}
@@ -647,26 +663,26 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
 
                       {/* Overlap Intelligence Snapshot */}
                       {analysis && (
-                        <div className="p-3 rounded-xl bg-[#191d20] border border-[#2d3338] space-y-2">
+                        <div className="p-3 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] space-y-2">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-1.5">
-                              <Sparkles className="w-3.5 h-3.5 text-[#d98b48]" />
-                              <span className="text-[11px] text-[#a3a6a8] font-medium">Recommendation:</span>
+                              <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent)]" />
+                              <span className="text-[11px] text-[var(--color-ink-2)] font-medium">Recommendation:</span>
                             </div>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-[#d98b48]/15 text-[#f0b77d] border border-[#d98b48]/30 font-mono">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold  bg-[var(--color-accent-soft)] text-[var(--color-accent)] border border-[var(--color-accent)] font-mono">
                               {analysis.recommendation}
                             </span>
                           </div>
-                          <p className="text-xs text-[#f3f0ea] line-clamp-2 leading-relaxed">
+                          <p className="text-xs text-[var(--color-ink)] line-clamp-2 leading-relaxed">
                             {analysis.reasoning}
                           </p>
                           <div className="flex items-center justify-between pt-1">
-                            <span className="text-[10px] text-[#747a7d] font-mono">
+                            <span className="text-[10px] text-[var(--color-muted)] font-mono">
                               Match: {(analysis.deterministic_score * 100).toFixed(0)}% • Status: {analysis.status}
                             </span>
                             <button
                               onClick={() => handleOpenReview(idea, analysis)}
-                              className="text-xs text-[#d98b48] hover:text-[#f0b77d] font-medium cursor-pointer"
+                              className="text-xs text-[var(--color-accent)] hover:text-[var(--color-accent)] font-medium cursor-pointer"
                             >
                               Review & Decide →
                             </button>
@@ -675,8 +691,8 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                       )}
 
                       {/* Idea Card Footer */}
-                      <div className="flex items-center justify-between pt-2 border-t border-[#202428]">
-                        <span className="text-[10px] text-[#747a7d]">
+                      <div className="flex items-center justify-between pt-2 border-t border-[var(--color-rule-subtle)]">
+                        <span className="text-[10px] text-[var(--color-muted)]">
                           Captured {new Date(idea.created_at).toLocaleDateString()}
                         </span>
                         <div className="flex items-center gap-2">
@@ -693,7 +709,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                           </Button>
                           <button
                             onClick={(e) => handleDeleteIdea(idea.id, e)}
-                            className="p-1 rounded text-[#747a7d] hover:text-red-400 hover:bg-red-950/40"
+                            className="p-1 rounded text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-red-950/40"
                             title="Delete Idea"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -712,7 +728,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
         {activeTab === "repositories" && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-[#a3a6a8]">
+              <span className="text-xs text-[var(--color-ink-2)]">
                 Read-only technical profiles of local and connected repositories.
               </span>
               <Button
@@ -727,10 +743,10 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
             </div>
 
             {repositories.length === 0 ? (
-              <div className="py-20 text-center rounded-2xl border border-dashed border-[#202428] bg-[#14171a]/50 p-8 space-y-3">
-                <GitBranch className="w-10 h-10 text-[#747a7d] mx-auto" />
-                <h3 className="text-sm font-semibold text-[#f3f0ea]">No scanned repositories</h3>
-                <p className="text-xs text-[#747a7d] max-w-sm mx-auto">
+              <div className="py-20 text-center rounded-none border border-dashed border-[var(--color-rule-subtle)] bg-[var(--color-surface)] p-8 space-y-3">
+                <GitBranch className="w-10 h-10 text-[var(--color-muted)] mx-auto" />
+                <h3 className="text-sm font-semibold text-[var(--color-ink)]">No scanned repositories</h3>
+                <p className="text-xs text-[var(--color-muted)] max-w-sm mx-auto">
                   Local repository inspection runs strictly read-only and extracts branch, commit, manifest files, and framework configurations.
                 </p>
                 <Button
@@ -748,50 +764,50 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                 {repositories.map((repo) => (
                   <div
                     key={repo.id}
-                    className="p-5 rounded-2xl bg-[#14171a] border border-[#202428] flex flex-col justify-between space-y-3"
+                    className="p-5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] flex flex-col justify-between space-y-3"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-bold text-[#f3f0ea]">{repo.name}</span>
+                        <span className="text-sm font-bold text-[var(--color-ink)]">{repo.name}</span>
                         <Badge variant="outline" className="text-[10px] uppercase font-mono">
                           {repo.repo_type}
                         </Badge>
                       </div>
 
                       {repo.local_path && (
-                        <p className="text-xs font-mono text-[#747a7d] truncate" title={repo.local_path}>
+                        <p className="text-xs font-mono text-[var(--color-muted)] truncate" title={repo.local_path}>
                           {repo.local_path}
                         </p>
                       )}
 
-                      <div className="flex items-center gap-3 text-xs text-[#a3a6a8]">
+                      <div className="flex items-center gap-3 text-xs text-[var(--color-ink-2)]">
                         {repo.current_branch && (
                           <div className="flex items-center gap-1">
-                            <GitBranch className="w-3.5 h-3.5 text-[#d98b48]" />
+                            <GitBranch className="w-3.5 h-3.5 text-[var(--color-accent)]" />
                             <span>{repo.current_branch}</span>
                           </div>
                         )}
                         {repo.last_commit_hash && (
-                          <span className="font-mono text-[10px] text-[#747a7d]">
+                          <span className="font-mono text-[10px] text-[var(--color-muted)]">
                             {repo.last_commit_hash.slice(0, 7)}
                           </span>
                         )}
                       </div>
 
                       {repo.detected_tech_stack && (
-                        <div className="pt-2 border-t border-[#202428]">
-                          <span className="text-[10px] font-medium text-[#747a7d] uppercase tracking-wider">
+                        <div className="pt-2 border-t border-[var(--color-rule-subtle)]">
+                          <span className="text-[10px] font-medium text-[var(--color-muted)] ">
                             Detected Tech
                           </span>
-                          <p className="text-xs font-mono text-[#f0b77d] mt-0.5">
+                          <p className="text-xs font-mono text-[var(--color-accent)] mt-0.5">
                             {repo.detected_tech_stack}
                           </p>
                         </div>
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[#202428]">
-                      <span className="text-[10px] text-[#747a7d]">
+                    <div className="flex items-center justify-between pt-2 border-t border-[var(--color-rule-subtle)]">
+                      <span className="text-[10px] text-[var(--color-muted)]">
                         {repo.last_scanned_at
                           ? `Scanned ${new Date(repo.last_scanned_at).toLocaleDateString()}`
                           : "Never scanned"}
@@ -809,7 +825,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                         </Button>
                         <button
                           onClick={() => handleDeleteRepo(repo.id)}
-                          className="p-1 rounded text-[#747a7d] hover:text-red-400 hover:bg-red-950/40"
+                          className="p-1 rounded text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-red-950/40"
                           title="Remove Repository"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -827,15 +843,15 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
       {/* Register Repository Modal */}
       {registerRepoOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-[#101214] border border-[#202428] rounded-2xl shadow-2xl overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#202428] pb-3">
+          <div className="w-full max-w-md bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none shadow-[6px_6px_0_var(--color-ink)] overflow-hidden p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-[var(--color-rule-subtle)] pb-3">
               <div className="flex items-center gap-2">
-                <GitBranch className="w-4 h-4 text-[#d98b48]" />
-                <h3 className="text-sm font-semibold text-[#f3f0ea]">Register Local Repository</h3>
+                <GitBranch className="w-4 h-4 text-[var(--color-accent)]" />
+                <h3 className="text-sm font-semibold text-[var(--color-ink)]">Register Local Repository</h3>
               </div>
               <button
                 onClick={() => setRegisterRepoOpen(false)}
-                className="text-[#747a7d] hover:text-[#f3f0ea]"
+                className="text-[var(--color-muted)] hover:text-[var(--color-ink)]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -843,26 +859,26 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
 
             <form onSubmit={handleRegisterRepo} className="space-y-3">
               <div className="space-y-1">
-                <label className="text-xs font-medium text-[#a3a6a8]">Repository Name</label>
+                <label className="text-xs font-medium text-[var(--color-ink-2)]">Repository Name</label>
                 <input
                   type="text"
                   placeholder="e.g. personal-desktop-hub"
                   value={newRepoName}
                   onChange={(e) => setNewRepoName(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] focus:outline-none focus:border-[#d98b48]"
+                  className="w-full px-3 py-1.5 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-[#a3a6a8]">Absolute Directory Path</label>
+                <label className="text-xs font-medium text-[var(--color-ink-2)]">Absolute Directory Path</label>
                 <input
                   type="text"
                   placeholder="/home/user/Projects/my-project"
                   value={newRepoPath}
                   onChange={(e) => setNewRepoPath(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-[#191d20] border border-[#2d3338] text-[#f3f0ea] focus:outline-none focus:border-[#d98b48] font-mono"
+                  className="w-full px-3 py-1.5 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)] font-mono"
                 />
-                <p className="text-[10px] text-[#747a7d]">
+                <p className="text-[10px] text-[var(--color-muted)]">
                   Inspection is read-only. Scripts and build commands are never executed.
                 </p>
               </div>

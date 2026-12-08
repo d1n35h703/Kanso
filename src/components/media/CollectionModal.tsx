@@ -147,36 +147,36 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-[#191d20] border border-[#2d3338] rounded-2xl shadow-2xl p-6 space-y-5"
+        className="w-full max-w-md bg-[var(--color-surface)] border border-[var(--color-rule)] rounded-none shadow-[6px_6px_0_var(--color-ink)] p-6 space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#202428] pb-3">
+        <div className="flex items-center justify-between border-b border-[var(--color-rule)] pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#101214] border border-[#252a2e] flex items-center justify-center text-[#d98b48]">
+            <div className="w-8 h-8 rounded-[2px] bg-[var(--color-paper)] border border-[var(--color-rule)] flex items-center justify-center text-[var(--color-accent)]">
               <Folder className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-[#f3f0ea]">
+              <h2 className="text-sm font-bold text-[var(--color-ink)]">
                 {entityTitle ? `Add "${entityTitle}" to Collection` : "Manage Collections"}
               </h2>
-              <p className="text-[11px] text-[#a3a6a8]">Cross-media curated lists and shelves</p>
+              <p className="text-[11px] text-[var(--color-ink-2)]">Cross-media curated lists and shelves</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 text-[#747a7d] hover:text-[#f3f0ea]">
+          <button onClick={onClose} className="p-1 text-[var(--color-muted)] hover:text-[var(--color-ink)]">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Create Collection Form */}
         {isCreating ? (
-          <form onSubmit={handleCreateCollection} className="space-y-3 bg-[#101214] border border-[#252a2e] p-3 rounded-xl">
-            <h3 className="text-xs font-semibold text-[#f3f0ea]">Create New Collection</h3>
+          <form onSubmit={handleCreateCollection} className="space-y-3 bg-[var(--color-paper)] border border-[var(--color-rule)] p-3 rounded-none">
+            <h3 className="text-xs font-semibold text-[var(--color-ink)]">Create New Collection</h3>
             <input
               type="text"
               placeholder="Collection Name (e.g. Cyberpunk Favorites)"
               value={newColName}
               onChange={(e) => setNewColName(e.target.value)}
-              className="w-full bg-[#191d20] border border-[#2d3338] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+              className="w-full bg-[var(--color-surface)] border border-[var(--color-rule)] rounded-[2px] px-2.5 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
               autoFocus
             />
             <input
@@ -184,7 +184,7 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
               placeholder="Description (optional)"
               value={newColDesc}
               onChange={(e) => setNewColDesc(e.target.value)}
-              className="w-full bg-[#191d20] border border-[#2d3338] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f0ea] outline-none focus:border-[#d98b48]"
+              className="w-full bg-[var(--color-surface)] border border-[var(--color-rule)] rounded-[2px] px-2.5 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
             />
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="ghost" size="sm" type="button" onClick={() => setIsCreating(false)}>
@@ -210,9 +210,9 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
         {/* Collections List */}
         <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
           {isLoading ? (
-            <p className="text-xs text-[#747a7d] py-4 text-center">Loading collections...</p>
+            <p className="text-xs text-[var(--color-muted)] py-4 text-center">Loading collections...</p>
           ) : collections.length === 0 ? (
-            <p className="text-xs text-[#747a7d] py-4 text-center border border-dashed border-[#202428] rounded-xl">
+            <p className="text-xs text-[var(--color-muted)] py-4 text-center border border-dashed border-[var(--color-rule)] rounded-none">
               No collections created yet.
             </p>
           ) : (
@@ -223,19 +223,19 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
               return (
                 <div
                   key={colId}
-                  className={`flex items-center justify-between p-2.5 rounded-xl border transition-colors ${
+                  className={`flex items-center justify-between p-2.5 rounded-none border transition-colors ${
                     isIn
-                      ? "bg-[#d98b48]/10 border-[#d98b48]/40"
-                      : "bg-[#101214] border-[#252a2e] hover:border-[#373e44]"
+                      ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)]"
+                      : "bg-[var(--color-paper)] border-[var(--color-rule)] hover:border-[var(--color-rule)]"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                    <Tag className="w-3.5 h-3.5 text-[#d98b48] shrink-0" />
+                    <Tag className="w-3.5 h-3.5 text-[var(--color-accent)] shrink-0" />
                     <div className="truncate">
-                      <div className="text-xs font-semibold text-[#f3f0ea] truncate">
+                      <div className="text-xs font-semibold text-[var(--color-ink)] truncate">
                         {String(col.name)}
                       </div>
-                      <div className="text-[10px] text-[#747a7d]">
+                      <div className="text-[10px] text-[var(--color-muted)]">
                         {col.item_count} items
                       </div>
                     </div>
@@ -245,10 +245,10 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
                     {entityId && (
                       <button
                         onClick={() => handleToggleMembership(colId)}
-                        className={`p-1.5 rounded-lg border text-xs flex items-center gap-1 cursor-pointer transition-colors ${
+                        className={`p-1.5 rounded-[2px] border text-xs flex items-center gap-1 cursor-pointer transition-colors ${
                           isIn
-                            ? "bg-[#d98b48] text-[#101214] border-[#d98b48]"
-                            : "bg-[#191d20] border-[#2d3338] text-[#a3a6a8] hover:text-[#f3f0ea]"
+                            ? "bg-[var(--color-accent)] text-[var(--color-accent-ink)] border-[var(--color-accent)]"
+                            : "bg-[var(--color-surface)] border-[var(--color-rule)] text-[var(--color-ink-2)] hover:text-[var(--color-ink)]"
                         }`}
                       >
                         {isIn ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
@@ -259,7 +259,7 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
                     <button
                       onClick={() => handleDeleteCollection(colId)}
                       title="Delete collection"
-                      className="p-1.5 rounded hover:bg-red-950/60 text-[#747a7d] hover:text-red-400 transition-colors cursor-pointer"
+                      className="p-1.5 rounded hover:bg-red-950/60 text-[var(--color-muted)] hover:text-[var(--color-danger)] transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -270,7 +270,7 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
           )}
         </div>
 
-        <div className="flex justify-end pt-2 border-t border-[#202428]">
+        <div className="flex justify-end pt-2 border-t border-[var(--color-rule)]">
           <Button variant="ghost" size="sm" onClick={onClose}>
             Done
           </Button>

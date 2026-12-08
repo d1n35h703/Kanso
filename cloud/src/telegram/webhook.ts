@@ -1,6 +1,10 @@
 import { Env, TelegramUpdate } from "../types";
 import { validateTelegramWebhookSecret, validateTelegramOwner, validateSyncBearerToken } from "../auth";
-import { parseTelegramMessage } from "./parser";
+import {
+  CATEGORY_COMMAND_PROMPTS,
+  detectBareCommand,
+  parseTelegramMessage,
+} from "./parser";
 
 export async function handleTelegramWebhook(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") {
@@ -50,6 +54,51 @@ export async function handleTelegramWebhook(request: Request, env: Env): Promise
       status: 403,
       headers: { "Content-Type": "application/json" }
     });
+  }
+
+  // 3. Handle bare slash commands (e.g., tapping "/movie" in Telegram's menu without a title)
+  // Instead of saving an empty capture to D1, reply via Telegram's webhook response API
+  // with force_reply so Telegram opens the input box for the actual title.
+  const rawText = (message.text || message.caption || "").trim();
+  const bareCmd = detectBareCommand(rawText);
+  if (bareCmd) {
+    if (bareCmd === "/start" || bareCmd === "/help") {
+      return new Response(
+        JSON.stringify({
+          method: "sendMessage",
+          chat_id: message.chat.id,
+          text: "Send any title or link directly, or tap a command like /movie, /book, /series, /anime, /game, /website, /idea, or /project.",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    if (bareCmd === "/cancel") {
+      return new Response(
+        JSON.stringify({
+          method: "sendMessage",
+          chat_id: message.chat.id,
+          text: "Cancelled.",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    const promptInfo = CATEGORY_COMMAND_PROMPTS[bareCmd];
+    if (promptInfo) {
+      return new Response(
+        JSON.stringify({
+          method: "sendMessage",
+          chat_id: message.chat.id,
+          text: promptInfo.prompt,
+          reply_markup: {
+            force_reply: true,
+            input_field_placeholder: promptInfo.placeholder,
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
   }
 
   const externalId = String(update.update_id);

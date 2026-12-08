@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { HardwareSwitch } from '../components/ui/HardwareSwitch';
 import type {
   PlatformAiStatus,
   PrivacyAnalysis,
@@ -333,15 +334,15 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/40 pb-5">
         <div>
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
+            <div className="p-2.5 rounded-none bg-[var(--color-accent-soft)] border border-amber-500/20 text-[var(--color-accent)]">
               <Bot className="w-6 h-6" />
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                AI Assistant Workspace
+                AI Assistant
               </h1>
               <p className="text-sm text-muted-foreground">
-                Hybrid local & zero-cost cloud routing with strict privacy classification
+                Ask questions or quickly save ideas and tasks.
               </p>
             </div>
           </div>
@@ -356,7 +357,7 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
             className="flex items-center gap-2"
           >
             <RefreshCw className={`w-4 h-4 ${loadingStatus ? 'animate-spin' : ''}`} />
-            Refresh Status
+            Refresh
           </Button>
         </div>
       </div>
@@ -364,20 +365,20 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
       {/* Status Indicators */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Local Ollama Card */}
-        <div className="rounded-xl border border-border/60 bg-card p-4 flex flex-col justify-between">
+        <div className="rounded-none border border-border/60 bg-card p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <Cpu className="w-4 h-4 text-emerald-400" /> Local Ollama
+            <span className="text-xs font-semibold  text-muted-foreground flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-[var(--color-ok)]" /> Local AI (Ollama)
             </span>
             <Badge
               variant={platformStatus?.ollama_available ? 'success' : 'outline'}
               className={
                 platformStatus?.ollama_available
-                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                  : 'bg-red-500/15 text-red-400 border-red-500/30'
+                  ? 'bg-[var(--color-ok-soft)] text-[var(--color-ok)] border-emerald-500/30'
+                  : 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] border-red-500/30'
               }
             >
-              {platformStatus?.ollama_available ? 'Available' : 'Offline'}
+              {platformStatus?.ollama_available ? 'Ready' : 'Offline'}
             </Badge>
           </div>
           <div>
@@ -385,112 +386,111 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
               {platformStatus?.ollama_model || 'qwen3.5:0.8b'}
             </div>
             <div className="text-xs text-muted-foreground mt-1">
-              Memory: {platformStatus ? `${platformStatus.ollama_memory_mb} MB available` : 'Checking...'}
+              RAM: {platformStatus ? `${platformStatus.ollama_memory_mb} MB free` : 'Checking...'}
               {platformStatus?.ollama_memory_sufficient === false && ' (Low RAM)'}
             </div>
           </div>
         </div>
 
         {/* Free Cloud Quota Card */}
-        <div className="rounded-xl border border-border/60 bg-card p-4 flex flex-col justify-between">
+        <div className="rounded-none border border-border/60 bg-card p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <Cloud className="w-4 h-4 text-sky-400" /> Free Cloud Tier
+            <span className="text-xs font-semibold  text-muted-foreground flex items-center gap-1.5">
+              <Cloud className="w-4 h-4 text-sky-400" /> Free Cloud AI
             </span>
-            <Badge variant="outline" className="text-amber-400 border-amber-500/30 bg-amber-500/10">
-              Strict ₹0 / Month
+            <Badge variant="outline" className="text-[var(--color-accent)] border-amber-500/30 bg-[var(--color-accent-soft)]">
+              ₹0 / Month
             </Badge>
           </div>
           <div>
             <div className="text-base font-medium text-foreground">
-              {platformStatus ? `${platformStatus.cloud_quota_remaining} / ${platformStatus.cloud_quota_limit} calls left` : 'Checking quota...'}
+              {platformStatus ? `${platformStatus.cloud_quota_remaining} / ${platformStatus.cloud_quota_limit} calls left` : 'Checking...'}
             </div>
             <div className="text-xs text-muted-foreground mt-1">
-              Cost Incurred: ₹0.00 (Zero paid fallback invariant active)
+              Always free — no paid fallback
             </div>
           </div>
         </div>
 
-        {/* Privacy Gate Card */}
-        <div className="rounded-xl border border-border/60 bg-card p-4 flex flex-col justify-between">
+        {/* Privacy Card */}
+        <div className="rounded-none border border-border/60 bg-card p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-amber-400" /> Privacy Gate
+            <span className="text-xs font-semibold  text-muted-foreground flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-[var(--color-accent)]" /> Privacy
             </span>
-            <Badge variant="outline" className="text-emerald-400 border-emerald-500/30 bg-emerald-500/10">
-              Fail-Closed
+            <Badge variant="outline" className="text-[var(--color-ok)] border-emerald-500/30 bg-[var(--color-ok-soft)]">
+              Protected
             </Badge>
           </div>
           <div>
             <div className="text-base font-medium text-foreground">
-              Zero Secret Exfiltration
+              Projects Stay Local
             </div>
             <div className="text-xs text-muted-foreground mt-1">
-              Credentials & keys strictly blocked from network routing
+              Keys and private project files are never sent to cloud AI
             </div>
           </div>
         </div>
       </div>
 
       {/* Privacy Consent Banner */}
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-none border border-amber-500/30 bg-[var(--color-accent-soft)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <Lock className="w-5 h-5 text-amber-400 mt-0.5 shrink-0" />
+          <Lock className="w-5 h-5 text-[var(--color-accent)] mt-0.5 shrink-0" />
           <div className="text-xs sm:text-sm">
             <span className="font-semibold text-foreground">
-              Cloud Routing Consent Policy:
+              Project Privacy:
             </span>{' '}
             <span className="text-muted-foreground">
-              By default, private project notes and code remain strictly local. Check the box to permit free cloud routing for non-secret queries when local Ollama is offline.
+              Private project questions stay local by default. Turn this on only if you want free cloud AI to answer them when Ollama is offline.
             </span>
           </div>
         </div>
-        <label className="flex items-center gap-2 cursor-pointer select-none shrink-0 text-sm font-medium text-foreground">
-          <input
-            type="checkbox"
+        <div className="flex items-center gap-2.5 shrink-0 text-xs font-medium text-foreground">
+          <HardwareSwitch
+            ariaLabel="Allow Cloud for Projects"
             checked={cloudConsent}
-            onChange={(e) => setCloudConsent(e.target.checked)}
-            className="w-4 h-4 rounded border-border text-amber-500 focus:ring-amber-500 bg-background"
+            onChange={setCloudConsent}
           />
-          Allow Cloud for Private Data
-        </label>
+          <span>Allow Cloud for Projects</span>
+        </div>
       </div>
 
       {/* Error Banner */}
       {errorMsg && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-400 flex items-center gap-2">
+        <div className="rounded-none border border-red-500/30 bg-[var(--color-danger-soft)] p-4 text-xs text-[var(--color-danger)] flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {/* Conversation Feed */}
-      <div className="flex-1 min-h-[300px] max-h-[500px] overflow-y-auto rounded-xl border border-border/60 bg-card/40 p-4 space-y-4">
+      <div className="flex-1 min-h-[300px] max-h-[500px] overflow-y-auto rounded-none border border-border/60 bg-card/40 p-4 space-y-4">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-3">
             <div className="p-3 rounded-full bg-muted/30 text-muted-foreground">
-              <Sparkles className="w-8 h-8 text-amber-400/80" />
+              <Sparkles className="w-8 h-8 text-[var(--color-accent)]/80" />
             </div>
-            <h3 className="font-semibold text-foreground">How can I assist your workflow today?</h3>
+            <h3 className="font-semibold text-foreground">How can I help?</h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              Ask general questions or use structured commands to capture ideas, create projects, or log tasks with human-in-the-loop preview.
+              Ask a question, or use a quick command to save an idea, project, or task.
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-2">
               <button
                 onClick={() => handleSendMessage('Create idea: Local audio visualizer for Wayland')}
-                className="text-xs px-3 py-1.5 rounded-lg border border-border/80 bg-background hover:bg-muted/40 transition-colors text-muted-foreground hover:text-foreground"
+                className="text-xs px-3 py-1.5 rounded-[2px] border border-border/80 bg-background hover:bg-muted/40 transition-colors text-muted-foreground hover:text-foreground"
               >
                 Idea: Local audio visualizer
               </button>
               <button
                 onClick={() => handleSendMessage('Create project: Distributed SQLite Backup Daemon')}
-                className="text-xs px-3 py-1.5 rounded-lg border border-border/80 bg-background hover:bg-muted/40 transition-colors text-muted-foreground hover:text-foreground"
+                className="text-xs px-3 py-1.5 rounded-[2px] border border-border/80 bg-background hover:bg-muted/40 transition-colors text-muted-foreground hover:text-foreground"
               >
                 Project: Backup Daemon
               </button>
               <button
                 onClick={() => handleSendMessage('What is SQLite WAL mode and why is synchronous=FULL recommended?')}
-                className="text-xs px-3 py-1.5 rounded-lg border border-border/80 bg-background hover:bg-muted/40 transition-colors text-muted-foreground hover:text-foreground"
+                className="text-xs px-3 py-1.5 rounded-[2px] border border-border/80 bg-background hover:bg-muted/40 transition-colors text-muted-foreground hover:text-foreground"
               >
                 Explain SQLite WAL Mode
               </button>
@@ -505,7 +505,7 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
               }`}
             >
               <div
-                className={`max-w-[85%] rounded-2xl p-4 space-y-2 ${
+                className={`max-w-[85%] rounded-none p-4 space-y-2 ${
                   msg.sender === 'user'
                     ? 'bg-amber-500/15 border border-amber-500/30 text-foreground'
                     : 'bg-card border border-border/70 text-foreground shadow-sm'
@@ -522,10 +522,10 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
                         variant="outline"
                         className={
                           msg.privacy.level === 'secret'
-                            ? 'border-red-500/40 text-red-400 bg-red-500/10'
+                            ? 'border-red-500/40 text-[var(--color-danger)] bg-[var(--color-danger-soft)]'
                             : msg.privacy.level === 'private'
-                            ? 'border-amber-500/40 text-amber-400 bg-amber-500/10'
-                            : 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10'
+                            ? 'border-amber-500/40 text-[var(--color-accent)] bg-[var(--color-accent-soft)]'
+                            : 'border-emerald-500/40 text-[var(--color-ok)] bg-[var(--color-ok-soft)]'
                         }
                       >
                         {msg.privacy.level.toUpperCase()}
@@ -545,9 +545,9 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
 
                 {/* Proposal Action Card (Human-in-the-loop preview) */}
                 {msg.proposal && (
-                  <div className="mt-3 p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/5 space-y-3">
+                  <div className="mt-3 p-3.5 rounded-none border border-amber-500/40 bg-[var(--color-accent-soft)] space-y-3">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-amber-400 uppercase tracking-wider">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--color-accent)] ">
                         {msg.proposal.action_type === 'create_idea' && <Lightbulb className="w-4 h-4" />}
                         {msg.proposal.action_type === 'create_project' && <FolderGit2 className="w-4 h-4" />}
                         {msg.proposal.action_type === 'create_task' && <CheckSquare className="w-4 h-4" />}
@@ -557,10 +557,10 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
                         variant="outline"
                         className={
                           msg.proposal.status === 'applied'
-                            ? 'border-emerald-500 text-emerald-400'
+                            ? 'border-emerald-500 text-[var(--color-ok)]'
                             : msg.proposal.status === 'rejected'
-                            ? 'border-red-500 text-red-400'
-                            : 'border-amber-500 text-amber-400'
+                            ? 'border-red-500 text-[var(--color-danger)]'
+                            : 'border-amber-500 text-[var(--color-accent)]'
                         }
                       >
                         {msg.proposal.status.toUpperCase()}
@@ -583,7 +583,7 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
                           size="sm"
                           variant="ghost"
                           onClick={() => handleDismissProposal(msg.id)}
-                          className="text-muted-foreground hover:text-red-400 flex items-center gap-1.5"
+                          className="text-muted-foreground hover:text-[var(--color-danger)] flex items-center gap-1.5"
                         >
                           <XCircle className="w-4 h-4" /> Dismiss
                         </Button>
@@ -591,7 +591,7 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
                     )}
 
                     {msg.appliedResult && (
-                      <div className="text-xs text-emerald-400 flex items-center gap-1.5 pt-1">
+                      <div className="text-xs text-[var(--color-ok)] flex items-center gap-1.5 pt-1">
                         <CheckCircle2 className="w-4 h-4" />
                         {msg.appliedResult.message}
                       </div>
@@ -612,15 +612,15 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
             <div className="flex items-center gap-1.5">
               {liveSensitivity.level === 'secret' ? (
                 <>
-                  <ShieldAlert className="w-3.5 h-3.5 text-red-400" />
-                  <span className="text-red-400 font-medium">
+                  <ShieldAlert className="w-3.5 h-3.5 text-[var(--color-danger)]" />
+                  <span className="text-[var(--color-danger)] font-medium">
                     Secrets detected! Cloud transmission will be strictly blocked.
                   </span>
                 </>
               ) : liveSensitivity.level === 'private' ? (
                 <>
-                  <Lock className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="text-amber-400 font-medium">
+                  <Lock className="w-3.5 h-3.5 text-[var(--color-accent)]" />
+                  <span className="text-[var(--color-accent)] font-medium">
                     Private code/data detected.{' '}
                     {cloudConsent
                       ? 'Cloud permitted via explicit consent.'
@@ -629,8 +629,8 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
                 </>
               ) : (
                 <>
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-400 font-medium">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-ok)]" />
+                  <span className="text-[var(--color-ok)] font-medium">
                     Public content: eligible for local or free cloud routing.
                   </span>
                 </>
@@ -651,12 +651,12 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
             onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
             placeholder="Ask a question or enter 'Create idea: <title>' / 'Create project: <name>'..."
             disabled={submitting}
-            className="flex-1 rounded-xl border border-border/70 bg-card px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+            className="flex-1 rounded-none border border-border/70 bg-card px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-500/50"
           />
           <Button
             onClick={() => handleSendMessage()}
             disabled={submitting || !promptInput.trim()}
-            className="bg-amber-500 hover:bg-amber-600 text-black font-semibold px-5 py-3 rounded-xl flex items-center gap-2 shrink-0"
+            className="bg-amber-500 hover:bg-amber-600 text-black font-semibold px-5 py-3 rounded-none flex items-center gap-2 shrink-0"
           >
             {submitting ? (
               <RefreshCw className="w-4 h-4 animate-spin" />
