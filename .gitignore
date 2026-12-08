@@ -59,6 +59,10 @@ test-results/
 __pycache__/
 *.pyc
 
+# Markdown Docs (keep README.md visible on GitHub)
+*.md
+!README.md
+
 # Linux Packages & Release Artifacts
 *.deb
 *.rpm
