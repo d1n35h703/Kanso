@@ -1,8 +1,8 @@
 # Maintainer: d1n35h703
-pkgname=personal-desktop-hub
+pkgname=kanso
 pkgver=0.1.0
 pkgrel=1
-pkgdesc="Local-first personal desktop library, project workspace, Telegram inbox, and zero-cost hybrid AI hub for Arch Linux & KDE Plasma"
+pkgdesc="Kanso — Local-first personal desktop library, project workspace, Telegram inbox, and zero-cost hybrid AI hub"
 arch=('x86_64')
 url="https://github.com/d1n35h703/personal-desktop-hub"
 license=('custom:Personal')
@@ -12,45 +12,47 @@ optdepends=(
   'ollama: local privacy-first LLM inference for projects and offline AI'
   'kwallet: KDE Plasma Secret Service keyring for secure credential storage'
 )
-install=personal-desktop-hub.install
+replaces=('personal-desktop-hub')
+conflicts=('personal-desktop-hub')
+install=kanso.install
 options=('!lto')
 
 build() {
   local repo_root
   repo_root="$(cd "${startdir}/../.." && pwd)"
 
-  if [[ -n "${PDH_PREBUILT_BIN:-}" && -f "${PDH_PREBUILT_BIN}" ]]; then
+  if [[ -n "${KANSO_PREBUILT_BIN:-}" && -f "${KANSO_PREBUILT_BIN}" ]]; then
     return 0
   fi
 
   cd "${repo_root}"
   pnpm install --frozen-lockfile
   pnpm build
-  cargo build --release --manifest-path src-tauri/Cargo.toml
+  cargo build --release --bin kanso --manifest-path src-tauri/Cargo.toml
 }
 
 package() {
   local repo_root
   repo_root="$(cd "${startdir}/../.." && pwd)"
 
-  local bin_path="${PDH_PREBUILT_BIN:-${repo_root}/src-tauri/target/release/personal-desktop-hub}"
-  install -Dm755 "${bin_path}" "${pkgdir}/usr/bin/personal-desktop-hub"
+  local bin_path="${KANSO_PREBUILT_BIN:-${repo_root}/src-tauri/target/release/kanso}"
+  install -Dm755 "${bin_path}" "${pkgdir}/usr/bin/kanso"
 
   # Desktop entry (matches Wayland app_id & StartupWMClass for KDE Plasma taskbar icon)
-  install -Dm644 "${startdir}/personal-desktop-hub.desktop" \
-    "${pkgdir}/usr/share/applications/personal-desktop-hub.desktop"
+  install -Dm644 "${startdir}/kanso.desktop" \
+    "${pkgdir}/usr/share/applications/kanso.desktop"
 
   # Freedesktop hicolor icon set + pixmaps fallback
   install -Dm644 "${repo_root}/src-tauri/icons/32x32.png" \
-    "${pkgdir}/usr/share/icons/hicolor/32x32/apps/personal-desktop-hub.png"
+    "${pkgdir}/usr/share/icons/hicolor/32x32/apps/kanso.png"
   install -Dm644 "${repo_root}/src-tauri/icons/64x64.png" \
-    "${pkgdir}/usr/share/icons/hicolor/64x64/apps/personal-desktop-hub.png"
+    "${pkgdir}/usr/share/icons/hicolor/64x64/apps/kanso.png"
   install -Dm644 "${repo_root}/src-tauri/icons/128x128.png" \
-    "${pkgdir}/usr/share/icons/hicolor/128x128/apps/personal-desktop-hub.png"
+    "${pkgdir}/usr/share/icons/hicolor/128x128/apps/kanso.png"
   install -Dm644 "${repo_root}/src-tauri/icons/128x128@2x.png" \
-    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/personal-desktop-hub.png"
+    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/kanso.png"
   install -Dm644 "${repo_root}/src-tauri/icons/icon.png" \
-    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/personal-desktop-hub.png"
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/kanso.png"
   install -Dm644 "${repo_root}/src-tauri/icons/icon.png" \
-    "${pkgdir}/usr/share/pixmaps/personal-desktop-hub.png"
+    "${pkgdir}/usr/share/pixmaps/kanso.png"
 }

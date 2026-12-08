@@ -1,12 +1,12 @@
 [Desktop Entry]
-Name=Personal Desktop Hub
+Name=Kanso
 GenericName=Personal Library & Workspace Hub
 Comment=Local-first personal library, project workspace, Telegram inbox, and hybrid AI hub
-Exec=/usr/bin/personal-desktop-hub %U
-Icon=personal-desktop-hub
+Exec=/usr/bin/kanso %U
+Icon=kanso
 Terminal=false
 Type=Application
 Categories=Utility;Office;Development;
-StartupWMClass=personal-desktop-hub
+StartupWMClass=kanso
 StartupNotify=true
-Keywords=library;bookmarks;movies;books;games;projects;telegram;ai;
+Keywords=kanso;library;bookmarks;movies;books;games;projects;telegram;ai;

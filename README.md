@@ -1,4 +1,4 @@
-# Personal Desktop Hub
+# Kanso
 
 A **local-first personal desktop library, project workspace, Telegram inbox, and zero-cost hybrid AI hub** built for **Arch Linux + KDE Plasma (Wayland)** with **Tauri 2, React/TypeScript, Rust, and SQLite**.
 
@@ -12,18 +12,20 @@ A **local-first personal desktop library, project workspace, Telegram inbox, and
 
 ## Install on Arch Linux (`pacman`)
 
-Download the latest `.pkg.tar.zst` package from **GitHub Releases** and install it directly with `pacman`:
-
+### Option 1: Install pre-built package from GitHub Releases (fastest)
 ```bash
-sudo pacman -U personal-desktop-hub-0.1.0-1-x86_64.pkg.tar.zst
+gh release download v0.1.0 -R d1n35h703/personal-desktop-hub -p "kanso-*.pkg.tar.zst"
+sudo pacman -U kanso-0.1.0-1-x86_64.pkg.tar.zst
 ```
 
-Or build and install locally from source with `makepkg`:
-
+### Option 2: Clone from GitHub & build with `makepkg`
 ```bash
-cd packaging/arch
+git clone https://github.com/d1n35h703/personal-desktop-hub.git kanso
+cd kanso/packaging/arch
 makepkg -si
 ```
+
+Then launch **Kanso** from your KDE application menu or run `kanso` in a terminal.
 
 ---
 

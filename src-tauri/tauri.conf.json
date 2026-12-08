@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "personal-desktop-hub",
+  "productName": "Kanso",
   "version": "0.1.0",
   "identifier": "com.personaldesktophub.app",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Personal Desktop Hub",
+        "title": "Kanso",
         "width": 1200,
         "height": 800,
         "minWidth": 800,
@@ -29,8 +29,8 @@
     "active": true,
     "targets": "all",
     "category": "Utility",
-    "shortDescription": "Local-first personal library, project workspace, and hybrid AI desktop hub",
-    "longDescription": "Personal Desktop Hub is a single-user, local-first desktop application built with Tauri 2, React, Rust, and SQLite for Arch Linux (KDE Plasma / Wayland). Organize websites, movies, series, anime, books, games, ideas, and local Git projects offline, capture anything from Telegram via a zero-cost Cloudflare Worker bridge, auto-sort with free AI models, and keep private project data strictly local.",
+    "shortDescription": "Kanso — Local-first personal library, project workspace & hybrid AI hub",
+    "longDescription": "Kanso is a single-user, local-first desktop application built with Tauri 2, React, Rust, and SQLite for Arch Linux (KDE Plasma / Wayland). Organize websites, movies, series, anime, books, games, ideas, and local Git projects offline, capture anything from Telegram via a zero-cost Cloudflare Worker bridge, auto-sort with free AI models, and keep private project data strictly local.",
     "linux": {
       "deb": {
         "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"]
