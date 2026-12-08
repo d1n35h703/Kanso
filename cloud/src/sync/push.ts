@@ -41,9 +41,10 @@ export async function handleSyncPush(request: Request, env: Env): Promise<Respon
     });
   }
 
-  // 2. Payload size guard (max 2MB)
+  // 2. Payload size guard (max 2MB — enforce on both Content-Length and actual body bytes)
+  const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024;
   const contentLength = request.headers.get("Content-Length");
-  if (contentLength && parseInt(contentLength, 10) > 2 * 1024 * 1024) {
+  if (contentLength && parseInt(contentLength, 10) > MAX_PAYLOAD_BYTES) {
     return new Response(JSON.stringify({ error: "payload_too_large", message: "Request body exceeds 2MB limit" }), {
       status: 413,
       headers: { "Content-Type": "application/json" }
@@ -52,7 +53,14 @@ export async function handleSyncPush(request: Request, env: Env): Promise<Respon
 
   let body: SyncPushRequest;
   try {
-    body = await request.json();
+    const rawBuf = await request.arrayBuffer();
+    if (rawBuf.byteLength > MAX_PAYLOAD_BYTES) {
+      return new Response(JSON.stringify({ error: "payload_too_large", message: "Request body exceeds 2MB limit" }), {
+        status: 413,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    body = JSON.parse(new TextDecoder().decode(rawBuf));
   } catch {
     return new Response(JSON.stringify({ error: "invalid_json_payload" }), {
       status: 400,
@@ -268,6 +276,8 @@ export async function handleSyncPush(request: Request, env: Env): Promise<Respon
 
     const now = Math.floor(Date.now() / 1000);
 
+    const pendingStates = new Map<string, EntityStateRow>();
+
     for (const m of normalizedMutations) {
       // 6a. Idempotency check: mutation_id already logged?
       const existingMut = await env.DB.prepare(
@@ -302,10 +312,13 @@ export async function handleSyncPush(request: Request, env: Env): Promise<Respon
         });
       }
 
-      // 6b. Current remote state check
-      const stateRow = await env.DB.prepare(
-        "SELECT entity_type, entity_id, current_version, last_mutation_seq, last_device_id, sync_hash, is_deleted, payload FROM entity_states WHERE entity_type = ? AND entity_id = ?"
-      ).bind(m.entity_type, m.entity_id).first<EntityStateRow>();
+      // 6b. Current remote state check (respecting pending transitions from earlier mutations in this batch)
+      const entityKey = `${m.entity_type}:${m.entity_id}`;
+      const stateRow = pendingStates.has(entityKey)
+        ? pendingStates.get(entityKey)!
+        : await env.DB.prepare(
+            "SELECT entity_type, entity_id, current_version, last_mutation_seq, last_device_id, sync_hash, is_deleted, payload FROM entity_states WHERE entity_type = ? AND entity_id = ?"
+          ).bind(m.entity_type, m.entity_id).first<EntityStateRow>();
 
       if (!stateRow) {
         // Entity does not exist remotely
@@ -322,6 +335,17 @@ export async function handleSyncPush(request: Request, env: Env): Promise<Respon
             payload: m.canonicalPayload,
             operation: "create",
             base_version: 0
+          });
+          pendingStates.set(entityKey, {
+            entity_type: m.entity_type,
+            entity_id: m.entity_id,
+            current_version: m.version,
+            last_mutation_seq: 0,
+            last_device_id: canonicalDeviceId,
+            sync_hash: m.sync_hash,
+            is_deleted: 0,
+            payload: m.canonicalPayload,
+            updated_at: now
           });
           appliedMutationIds.push(m.mutation_id);
         } else {
@@ -400,6 +424,17 @@ export async function handleSyncPush(request: Request, env: Env): Promise<Respon
             operation: m.operation,
             base_version: stateRow.current_version
           });
+          pendingStates.set(entityKey, {
+            entity_type: m.entity_type,
+            entity_id: m.entity_id,
+            current_version: m.version,
+            last_mutation_seq: 0,
+            last_device_id: canonicalDeviceId,
+            sync_hash: m.sync_hash,
+            is_deleted: m.operation === "delete" ? 1 : 0,
+            payload: m.canonicalPayload,
+            updated_at: now
+          });
           appliedMutationIds.push(m.mutation_id);
         } else {
           // Base version mismatch! Check identical-content hash optimization
@@ -444,11 +479,14 @@ export async function handleSyncPush(request: Request, env: Env): Promise<Respon
       });
     }
 
-    // 8. Commit All Operations Atomically in D1 Batch
+    // 8. Commit All Operations Atomically in D1 Batch (interleaving mutation + state updates so triggers see pending transitions)
     if (mutationsToInsert.length > 0) {
       const d1Statements: D1PreparedStatement[] = [];
 
-      for (const m of mutationsToInsert) {
+      for (let i = 0; i < mutationsToInsert.length; i++) {
+        const m = mutationsToInsert[i];
+        const s = statesToUpsert[i];
+
         d1Statements.push(
           env.DB.prepare(
             `INSERT INTO entity_mutations (
@@ -468,9 +506,7 @@ export async function handleSyncPush(request: Request, env: Env): Promise<Respon
             now
           )
         );
-      }
 
-      for (const s of statesToUpsert) {
         if (s.operation === "create") {
           d1Statements.push(
             env.DB.prepare(

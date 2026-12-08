@@ -78,33 +78,45 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
   // New Category field
   const [newCatName, setNewCatName] = useState("");
 
+  useEffect(() => {
+    let active = true;
+    invoke<WebsiteCategory[]>("list_website_categories")
+      .then((catList) => {
+        if (active) setCategories(Array.isArray(catList) ? catList : []);
+      })
+      .catch((err: unknown) => {
+        console.warn("Failed to load website categories:", err);
+        if (active && !isTauriEnv) {
+          setCategories([
+            { id: "cat_articles", name: "Articles & Reading", icon: "newspaper", is_custom: false, created_at: "" },
+            { id: "cat_tools", name: "Developer Tools", icon: "wrench", is_custom: false, created_at: "" },
+          ]);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [isTauriEnv]);
+
   const loadData = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const [siteList, catList] = await Promise.all([
-        invoke<Website[]>("list_websites", {
-          filter: {
-            query: searchQuery.trim() || null,
-            categoryId: selectedCategory === "all" ? null : selectedCategory,
-            favoritesOnly: favoritesOnly || null,
-            tag: selectedTag || null,
-          },
-        }),
-        invoke<WebsiteCategory[]>("list_website_categories"),
-      ]);
+      const siteList = await invoke<Website[]>("list_websites", {
+        filter: {
+          query: searchQuery.trim() || null,
+          category_id: selectedCategory === "all" ? null : selectedCategory,
+          favorites_only: favoritesOnly || null,
+          tag: selectedTag || null,
+        },
+      });
 
       setWebsites(Array.isArray(siteList) ? siteList : []);
-      setCategories(Array.isArray(catList) ? catList : []);
     } catch (err: unknown) {
       console.warn("Failed to load websites:", err);
       // In mock/preview browser mode
       if (!isTauriEnv) {
         setWebsites([]);
-        setCategories([
-          { id: "cat_articles", name: "Articles & Reading", icon: "newspaper", is_custom: false, created_at: "" },
-          { id: "cat_tools", name: "Developer Tools", icon: "wrench", is_custom: false, created_at: "" },
-        ]);
       } else {
         const msg = typeof err === "object" && err !== null && "message" in err
           ? (err as { message: string }).message
@@ -117,8 +129,11 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
   }, [searchQuery, selectedCategory, favoritesOnly, selectedTag, isTauriEnv]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const timer = setTimeout(() => {
+      loadData();
+    }, searchQuery ? 150 : 0);
+    return () => clearTimeout(timer);
+  }, [loadData, searchQuery]);
 
   async function handleOpenUrl(url: string, e?: React.MouseEvent) {
     if (e) e.stopPropagation();
@@ -155,8 +170,8 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
           url: formUrl.trim(),
           title: formTitle.trim(),
           description: formDescription.trim() || null,
-          categoryId: formCategory || null,
-          isFavorite: formFavorite,
+          category_id: formCategory || null,
+          is_favorite: formFavorite,
           notes: formNotes.trim() || null,
           tags: tagsArray.length > 0 ? tagsArray : null,
         },
@@ -200,9 +215,9 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
           url: formUrl.trim() || null,
           title: formTitle.trim() || null,
           description: formDescription.trim() || null,
-          categoryId: formCategory || null,
-          isFavorite: formFavorite,
-          isArchived: false,
+          category_id: formCategory || null,
+          is_favorite: formFavorite,
+          is_archived: editWebsite.is_archived,
           notes: formNotes.trim() || null,
           tags: tagsArray,
         },
@@ -508,17 +523,14 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
             <div className="flex items-start justify-between gap-3 border-b border-[#202428] pb-3">
               <div>
                 <h2 className="text-base font-bold text-[#f3f0ea]">{detailWebsite.title}</h2>
-                <a
-                  href={detailWebsite.raw_url}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleOpenUrl(detailWebsite.raw_url);
-                  }}
-                  className="text-xs font-mono text-[#d98b48] hover:underline flex items-center gap-1 mt-0.5"
+                <button
+                  type="button"
+                  onClick={() => handleOpenUrl(detailWebsite.raw_url)}
+                  className="text-xs font-mono text-[#d98b48] hover:underline flex items-center gap-1 mt-0.5 cursor-pointer bg-transparent border-0 p-0 text-left"
                 >
                   {detailWebsite.raw_url}
                   <ExternalLink className="w-3 h-3" />
-                </a>
+                </button>
               </div>
               <button
                 onClick={() => setDetailWebsite(null)}

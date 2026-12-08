@@ -249,11 +249,11 @@ pub fn export_library_csv(conn: &Connection, entity_type: &str) -> Result<String
                     escape_csv_field(&item.title),
                     escape_csv_field(&item.authors),
                     escape_csv_field(item.isbn10.as_deref().unwrap_or("")),
-                    item.publication_year.unwrap_or(0),
+                    item.publication_year.map(|v| v.to_string()).unwrap_or_default(),
                     item.current_page,
-                    item.page_count.unwrap_or(0),
+                    item.page_count.map(|v| v.to_string()).unwrap_or_default(),
                     escape_csv_field(&item.status),
-                    item.rating.unwrap_or(0)
+                    item.rating.map(|v| v.to_string()).unwrap_or_default()
                 ));
             }
         }
@@ -265,11 +265,11 @@ pub fn export_library_csv(conn: &Connection, entity_type: &str) -> Result<String
                     "{},{},{},{},{},{},{}\n",
                     escape_csv_field(&item.id),
                     escape_csv_field(&item.title),
-                    item.release_year.unwrap_or(0),
+                    item.release_year.map(|v| v.to_string()).unwrap_or_default(),
                     escape_csv_field(item.director.as_deref().unwrap_or("")),
                     escape_csv_field(&item.status),
-                    item.rating.unwrap_or(0),
-                    item.runtime_minutes.unwrap_or(0)
+                    item.rating.map(|v| v.to_string()).unwrap_or_default(),
+                    item.runtime_minutes.map(|v| v.to_string()).unwrap_or_default()
                 ));
             }
         }
@@ -285,7 +285,7 @@ pub fn export_library_csv(conn: &Connection, entity_type: &str) -> Result<String
                     escape_csv_field(&item.status),
                     item.hours_played,
                     item.completion_percentage,
-                    item.rating.unwrap_or(0)
+                    item.rating.map(|v| v.to_string()).unwrap_or_default()
                 ));
             }
         }
@@ -315,18 +315,74 @@ pub fn export_library_csv(conn: &Connection, entity_type: &str) -> Result<String
     Ok(csv)
 }
 
+/// RFC 4180 CSV parser that handles quoted fields containing commas, escaped quotes, and embedded newlines.
+fn parse_csv_records(content: &str) -> Vec<Vec<String>> {
+    let mut records: Vec<Vec<String>> = Vec::new();
+    let mut row: Vec<String> = Vec::new();
+    let mut field = String::new();
+    let mut in_quotes = false;
+    let mut chars = content.chars().peekable();
+
+    while let Some(c) = chars.next() {
+        if in_quotes {
+            if c == '"' {
+                if chars.peek() == Some(&'"') {
+                    chars.next();
+                    field.push('"');
+                } else {
+                    in_quotes = false;
+                }
+            } else {
+                field.push(c);
+            }
+        } else {
+            match c {
+                '"' if field.is_empty() => in_quotes = true,
+                ',' => {
+                    row.push(std::mem::take(&mut field));
+                }
+                '\r' => {
+                    if chars.peek() == Some(&'\n') {
+                        chars.next();
+                    }
+                    row.push(std::mem::take(&mut field));
+                    if !(row.len() == 1 && row[0].trim().is_empty()) {
+                        records.push(std::mem::take(&mut row));
+                    } else {
+                        row.clear();
+                    }
+                }
+                '\n' => {
+                    row.push(std::mem::take(&mut field));
+                    if !(row.len() == 1 && row[0].trim().is_empty()) {
+                        records.push(std::mem::take(&mut row));
+                    } else {
+                        row.clear();
+                    }
+                }
+                _ => field.push(c),
+            }
+        }
+    }
+
+    if !field.is_empty() || !row.is_empty() {
+        row.push(field);
+        if !(row.len() == 1 && row[0].trim().is_empty()) {
+            records.push(row);
+        }
+    }
+
+    records
+}
+
 /// Imports entities from a CSV string transactionally.
 pub fn import_library_csv(
     conn: &mut Connection,
     entity_type: &str,
     csv_content: &str,
 ) -> Result<usize, AppError> {
-    let lines: Vec<&str> = csv_content
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .collect();
-    if lines.len() <= 1 {
+    let records = parse_csv_records(csv_content);
+    if records.len() <= 1 {
         return Ok(0); // empty or header only
     }
 
@@ -337,8 +393,7 @@ pub fn import_library_csv(
 
     match entity_type {
         "website" | "websites" => {
-            for line in &lines[1..] {
-                let cols = parse_csv_line(line);
+            for cols in &records[1..] {
                 if cols.len() >= 3 {
                     let id = if !cols[0].is_empty() {
                         cols[0].clone()
@@ -347,11 +402,13 @@ pub fn import_library_csv(
                     };
                     let title = &cols[1];
                     let raw_url = &cols[2];
+                    let (clean_raw_url, normalized_url) =
+                        websites::validate_and_normalize_url(raw_url)?;
                     let payload = serde_json::json!({
                         "id": id,
                         "title": title,
-                        "raw_url": raw_url,
-                        "normalized_url": raw_url,
+                        "raw_url": clean_raw_url,
+                        "normalized_url": normalized_url,
                     });
                     apply_domain_create_or_update(&tx, "website", &id, &payload)?;
                     imported += 1;
@@ -359,8 +416,7 @@ pub fn import_library_csv(
             }
         }
         "book" | "books" => {
-            for line in &lines[1..] {
-                let cols = parse_csv_line(line);
+            for cols in &records[1..] {
                 if cols.len() >= 3 {
                     let id = if !cols[0].is_empty() {
                         cols[0].clone()
@@ -369,20 +425,75 @@ pub fn import_library_csv(
                     };
                     let title = &cols[1];
                     let authors = &cols[2];
+                    let raw_status = cols.get(7).map(|s| s.trim()).unwrap_or("");
+                    let status = if books::VALID_BOOK_STATUSES.contains(&raw_status) {
+                        raw_status
+                    } else {
+                        "Want to Read"
+                    };
                     let payload = serde_json::json!({
                         "id": id,
                         "title": title,
                         "authors": authors,
-                        "status": if cols.len() > 7 { &cols[7] } else { "plan_to_read" },
+                        "status": status,
                     });
                     apply_domain_create_or_update(&tx, "book", &id, &payload)?;
                     imported += 1;
                 }
             }
         }
+        "movie" | "movies" => {
+            for cols in &records[1..] {
+                if cols.len() >= 2 {
+                    let id = if !cols[0].is_empty() {
+                        cols[0].clone()
+                    } else {
+                        uuid::Uuid::new_v4().to_string()
+                    };
+                    let title = &cols[1];
+                    let raw_status = cols.get(4).map(|s| s.trim()).unwrap_or("");
+                    let status = if movies::VALID_MOVIE_STATUSES.contains(&raw_status) {
+                        raw_status
+                    } else {
+                        "Watchlist"
+                    };
+                    let payload = serde_json::json!({
+                        "id": id,
+                        "title": title,
+                        "status": status,
+                    });
+                    apply_domain_create_or_update(&tx, "movie", &id, &payload)?;
+                    imported += 1;
+                }
+            }
+        }
+        "game" | "games" => {
+            for cols in &records[1..] {
+                if cols.len() >= 2 {
+                    let id = if !cols[0].is_empty() {
+                        cols[0].clone()
+                    } else {
+                        uuid::Uuid::new_v4().to_string()
+                    };
+                    let title = &cols[1];
+                    let raw_status = cols.get(3).map(|s| s.trim()).unwrap_or("");
+                    let status = if games::VALID_GAME_STATUSES.contains(&raw_status) {
+                        raw_status
+                    } else {
+                        "Backlog"
+                    };
+                    let payload = serde_json::json!({
+                        "id": id,
+                        "title": title,
+                        "status": status,
+                    });
+                    apply_domain_create_or_update(&tx, "game", &id, &payload)?;
+                    imported += 1;
+                }
+            }
+        }
         "idea" | "ideas" => {
-            for line in &lines[1..] {
-                let cols = parse_csv_line(line);
+            for cols in &records[1..] {
                 if cols.len() >= 2 {
                     let id = if !cols[0].is_empty() {
                         cols[0].clone()
@@ -391,11 +502,17 @@ pub fn import_library_csv(
                     };
                     let title = &cols[1];
                     let raw = if cols.len() > 2 { &cols[2] } else { title };
+                    let raw_status = cols.get(4).map(|s| s.trim()).unwrap_or("");
+                    let status = if ideas::VALID_IDEA_STATUSES.contains(&raw_status) {
+                        raw_status
+                    } else {
+                        "captured"
+                    };
                     let payload = serde_json::json!({
                         "id": id,
                         "title": title,
                         "raw_input": raw,
-                        "status": "raw",
+                        "status": status,
                     });
                     apply_domain_create_or_update(&tx, "idea", &id, &payload)?;
                     imported += 1;

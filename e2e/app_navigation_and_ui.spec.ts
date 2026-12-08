@@ -289,6 +289,10 @@ test.describe("Personal Desktop Hub — Playwright E2E UI & Navigation Verificat
     // Enforce strict local-only network routing: block any external network request
     await context.route("**/*", (route) => {
       const url = new URL(route.request().url());
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        route.continue();
+        return;
+      }
       if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost") {
         externalRequests.push(route.request().url());
         route.abort("blockedbyclient");
@@ -366,17 +370,18 @@ test.describe("Personal Desktop Hub — Playwright E2E UI & Navigation Verificat
     await expect(palette.first()).not.toBeVisible();
   });
 
-  test("4. Capture Inbox: Interactive tab switching (Captures vs Conflicts)", async ({ page }) => {
+  test("4. Capture Inbox: Interactive tab switching (Messages vs Sync Conflicts)", async ({ page }) => {
     await page.goto("#/inbox");
 
     await expect(page.locator("header h2")).toHaveText("Inbox & Capture Review");
-    await expect(page.locator("text=Bridge Watermark")).toBeVisible();
+    await expect(page.locator("text=Waiting:")).toBeVisible();
+    await expect(page.locator('button:has-text("History")')).toBeVisible();
 
-    // Verify presence of Telegram capture card
+    // Verify presence of Telegram message card
     await expect(page.locator("text=Hacker News").first()).toBeVisible();
 
-    // Click Conflicts tab
-    const conflictsTab = page.locator('button:has-text("Entity Conflicts")');
+    // Click Sync Conflicts tab
+    const conflictsTab = page.locator('button:has-text("Sync Conflicts")');
     await expect(conflictsTab).toBeVisible();
     await conflictsTab.click();
     await expect(page.locator("text=Zero Active Conflicts")).toBeVisible();

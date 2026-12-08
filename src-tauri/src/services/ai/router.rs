@@ -90,7 +90,9 @@ impl AiRouter {
 
         let ollama_health = ProviderHealth {
             provider_name: "local_ollama".to_string(),
-            available: ollama_status.available && ollama_status.memory_sufficient,
+            available: ollama_status.available
+                && ollama_status.memory_sufficient
+                && ollama_status.model_installed,
             is_local: true,
             detail: if !ollama_status.available {
                 "Ollama daemon not reachable".to_string()
@@ -98,6 +100,11 @@ impl AiRouter {
                 format!(
                     "Insufficient RAM ({} MB available, requires 1024 MB)",
                     ollama_status.available_memory_mb
+                )
+            } else if !ollama_status.model_installed {
+                format!(
+                    "Ollama reachable, but model '{}' is not installed",
+                    ollama_status.model_name
                 )
             } else {
                 format!("Active ({})", ollama_status.model_name)
@@ -132,12 +139,37 @@ impl AiRouter {
             return Err(AppError::Validation("Prompt cannot be empty".to_string()));
         }
 
-        // 1. Privacy Gate Analysis
-        let privacy = PrivacyGate::analyze(trimmed);
+        // 1. Privacy Gate Analysis (inspect both user prompt AND system_prompt)
+        let mut privacy = PrivacyGate::analyze(trimmed);
+        if let Some(ref sys) = system_prompt {
+            let sys_trimmed = sys.trim();
+            if !sys_trimmed.is_empty() {
+                let sys_privacy = PrivacyGate::analyze(sys_trimmed);
+                let higher_level = match (privacy.level, sys_privacy.level) {
+                    (SensitivityLevel::Secret, _) | (_, SensitivityLevel::Secret) => {
+                        SensitivityLevel::Secret
+                    }
+                    (SensitivityLevel::Private, _) | (_, SensitivityLevel::Private) => {
+                        SensitivityLevel::Private
+                    }
+                    _ => SensitivityLevel::Public,
+                };
+                privacy.level = higher_level;
+                for reason in sys_privacy.reasons {
+                    if !privacy.reasons.contains(&reason) {
+                        privacy.reasons.push(reason);
+                    }
+                }
+                privacy.cloud_eligible_with_consent =
+                    privacy.cloud_eligible_with_consent && sys_privacy.cloud_eligible_with_consent;
+                privacy.cloud_eligible_without_consent = privacy.cloud_eligible_without_consent
+                    && sys_privacy.cloud_eligible_without_consent;
+            }
+        }
 
         // 2. Select Provider based on Privacy, Consent, Quota, and Availability
         let pref = preferred_provider.unwrap_or("auto").to_lowercase();
-        let (selected_provider, rationale) = self
+        let (selected_provider, initial_rationale) = self
             .determine_routing(&privacy, user_consent_for_cloud, &pref)
             .await;
 
@@ -150,14 +182,15 @@ impl AiRouter {
         };
 
         // 3. Execution with Fallback Grace
-        let (resp, provider_name, model_used, provenance) = match selected_provider.as_str() {
-            "cloud_free" => {
-                match self.cloud_free.generate(req.clone()) {
+        let (resp, provider_name, model_used, provenance, final_rationale) =
+            match selected_provider.as_str() {
+                "cloud_free" => match self.cloud_free.generate(req.clone()) {
                     Ok(resp) => (
                         resp.response,
                         "cloud_free".to_string(),
                         resp.model_used,
                         "cloud_free".to_string(),
+                        initial_rationale,
                     ),
                     Err(e) => {
                         // Cloud failed or quota exhausted; fallback safely to local Ollama or deterministic
@@ -167,17 +200,16 @@ impl AiRouter {
                         );
                         self.execute_fallback(&req, fb_rationale).await
                     }
-                }
-            }
-            "local_ollama" => {
-                match self.ollama.generate(req.clone()).await {
+                },
+                "local_ollama" => match self.ollama.generate(req.clone()).await {
                     Ok(resp) => (
                         resp.response,
                         "local_ollama".to_string(),
                         resp.model_used,
                         "local_model".to_string(),
+                        initial_rationale,
                     ),
-                    Err(_) => {
+                    Err(e) => {
                         // Ollama failed or unavailable; fallback to deterministic heuristic
                         let fb_resp = self.deterministic.generate(&req);
                         (
@@ -185,20 +217,24 @@ impl AiRouter {
                             "deterministic_fallback".to_string(),
                             fb_resp.model_used,
                             "deterministic_fallback".to_string(),
+                            format!(
+                                "{} (Fallback: local Ollama execution failed: {})",
+                                initial_rationale, e
+                            ),
                         )
                     }
+                },
+                _ => {
+                    let fb_resp = self.deterministic.generate(&req);
+                    (
+                        fb_resp.response,
+                        "deterministic_fallback".to_string(),
+                        fb_resp.model_used,
+                        "deterministic_fallback".to_string(),
+                        initial_rationale,
+                    )
                 }
-            }
-            _ => {
-                let fb_resp = self.deterministic.generate(&req);
-                (
-                    fb_resp.response,
-                    "deterministic_fallback".to_string(),
-                    fb_resp.model_used,
-                    "deterministic_fallback".to_string(),
-                )
-            }
-        };
+            };
 
         Ok(RoutedInferenceResult {
             response: resp,
@@ -206,7 +242,7 @@ impl AiRouter {
             provenance,
             model_used,
             privacy_analysis: privacy,
-            routing_rationale: rationale,
+            routing_rationale: final_rationale,
             duration_ms: start.elapsed().as_millis() as u64,
             cost_inr: 0.0,
         })
@@ -253,7 +289,7 @@ impl AiRouter {
         // Rule C: Explicit Preference "ollama"
         if pref == "ollama" {
             let status = self.ollama.check_status().await;
-            if status.available && status.memory_sufficient {
+            if status.available && status.memory_sufficient && status.model_installed {
                 return (
                     "local_ollama".to_string(),
                     "Local Ollama selected per user preference.".to_string(),
@@ -261,7 +297,7 @@ impl AiRouter {
             } else {
                 return (
                     "deterministic_fallback".to_string(),
-                    "Local Ollama requested but unavailable or RAM insufficient. Falling back to deterministic engine.".to_string(),
+                    "Local Ollama requested but unavailable, RAM insufficient, or model not installed. Falling back to deterministic engine.".to_string(),
                 );
             }
         }
@@ -278,7 +314,7 @@ impl AiRouter {
         // If private and no consent -> MUST be local
         if privacy.level == SensitivityLevel::Private && !user_consent {
             let status = self.ollama.check_status().await;
-            if status.available && status.memory_sufficient {
+            if status.available && status.memory_sufficient && status.model_installed {
                 return (
                     "local_ollama".to_string(),
                     "Auto: Private content detected and cloud consent not granted. Routed to local Ollama.".to_string(),
@@ -286,14 +322,14 @@ impl AiRouter {
             } else {
                 return (
                     "deterministic_fallback".to_string(),
-                    "Auto: Private content detected (no cloud consent) and Ollama unavailable. Routed to deterministic fallback.".to_string(),
+                    "Auto: Private content detected (no cloud consent) and Ollama unavailable or model missing. Routed to deterministic fallback.".to_string(),
                 );
             }
         }
 
         // If public or consented private: check Ollama first (local-first invariant)
         let status = self.ollama.check_status().await;
-        if status.available && status.memory_sufficient {
+        if status.available && status.memory_sufficient && status.model_installed {
             return (
                 "local_ollama".to_string(),
                 "Auto: Local-first policy utilized running Ollama instance.".to_string(),
@@ -322,14 +358,15 @@ impl AiRouter {
     async fn execute_fallback(
         &self,
         req: &InferenceRequest,
-        _rationale: String,
-    ) -> (String, String, String, String) {
+        rationale: String,
+    ) -> (String, String, String, String, String) {
         if let Ok(resp) = self.ollama.generate(req.clone()).await {
             return (
                 resp.response,
                 "local_ollama".to_string(),
                 resp.model_used,
                 "local_model".to_string(),
+                rationale,
             );
         }
 
@@ -339,6 +376,7 @@ impl AiRouter {
             "deterministic_fallback".to_string(),
             fb.model_used,
             "deterministic_fallback".to_string(),
+            rationale,
         )
     }
 }

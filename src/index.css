@@ -32,7 +32,6 @@ body {
   color: var(--color-hub-text-primary);
   font-family: var(--font-sans);
   overflow-x: hidden;
-  user-select: none;
 }
 
 #root {

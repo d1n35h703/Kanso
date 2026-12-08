@@ -12,7 +12,7 @@ interface TopBarProps {
 export function TopBar({ dbConnected, sessionCount, onRefresh }: TopBarProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { setCommandPaletteOpen } = useUiStore();
+  const setCommandPaletteOpen = useUiStore((s) => s.setCommandPaletteOpen);
 
   const routeTitles: Record<string, string> = {
     "/": "Dashboard Overview",

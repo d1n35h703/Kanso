@@ -17,40 +17,59 @@ fn resolve_lock_path(db_path: &PathBuf) -> PathBuf {
     }
 }
 
-fn resolve_sync_credentials(
-    override_url: Option<String>,
-    override_token: Option<String>,
-) -> (String, String) {
-    let bridge_url = override_url
+fn validate_bridge_url(raw: &str) -> Result<String, AppError> {
+    let trimmed = raw.trim();
+    let parsed = url::Url::parse(trimmed)
+        .map_err(|_| AppError::Validation("Invalid sync bridge URL".to_string()))?;
+    match parsed.scheme() {
+        "https" => Ok(trimmed.to_string()),
+        "http" => {
+            let host = parsed.host_str().unwrap_or("");
+            if host == "localhost" || host == "127.0.0.1" || host == "::1" {
+                Ok(trimmed.to_string())
+            } else {
+                Err(AppError::Validation(
+                    "Plaintext HTTP sync bridge is only permitted for localhost".to_string(),
+                ))
+            }
+        }
+        _ => Err(AppError::Validation(
+            "Sync bridge URL must use https (or http for localhost)".to_string(),
+        )),
+    }
+}
+
+fn resolve_sync_credentials() -> Result<(String, String), AppError> {
+    let raw_url = std::env::var("SYNC_BRIDGE_URL")
+        .ok()
         .filter(|s| !s.trim().is_empty())
-        .or_else(|| std::env::var("SYNC_BRIDGE_URL").ok())
         .or_else(|| {
             CredentialStore::get_secret(KEY_SYNC_BRIDGE_URL)
                 .ok()
                 .flatten()
+                .filter(|s| !s.trim().is_empty())
         })
         .unwrap_or_else(|| "http://localhost:8787".to_string());
 
-    let bearer_token = override_token
+    let bridge_url = validate_bridge_url(&raw_url)?;
+
+    let bearer_token = std::env::var("SYNC_BEARER_TOKEN")
+        .ok()
         .filter(|s| !s.trim().is_empty())
-        .or_else(|| std::env::var("SYNC_BEARER_TOKEN").ok())
         .or_else(|| {
             CredentialStore::get_secret(KEY_SYNC_BEARER_TOKEN)
                 .ok()
                 .flatten()
+                .filter(|s| !s.trim().is_empty())
         })
         .unwrap_or_default();
 
-    (bridge_url, bearer_token)
+    Ok((bridge_url, bearer_token))
 }
 
 #[tauri::command]
-pub async fn sync_now(
-    override_url: Option<String>,
-    override_token: Option<String>,
-    state: State<'_, AppState>,
-) -> Result<SyncSummary, AppError> {
-    let (bridge_url, bearer_token) = resolve_sync_credentials(override_url, override_token);
+pub async fn sync_now(state: State<'_, AppState>) -> Result<SyncSummary, AppError> {
+    let (bridge_url, bearer_token) = resolve_sync_credentials()?;
     let lock_path = resolve_lock_path(&state.db_path);
 
     let client = SyncClient::new(bridge_url, bearer_token, Some("laptop-main".into()));
@@ -116,6 +135,12 @@ pub fn update_sync_inbox_item(
 }
 
 #[tauri::command]
+pub fn clear_inbox_history(state: State<'_, AppState>) -> Result<usize, AppError> {
+    let db_guard = state.db.lock().map_err(|_| AppError::LockPoisoned)?;
+    SyncEngine::clear_inbox_history(db_guard.connection()).map_err(AppError::Database)
+}
+
+#[tauri::command]
 pub fn convert_capture_to_entity(
     source: String,
     external_id: String,
@@ -138,12 +163,8 @@ pub fn convert_capture_to_entity(
 }
 
 #[tauri::command]
-pub async fn sync_entities_now(
-    override_url: Option<String>,
-    override_token: Option<String>,
-    state: State<'_, AppState>,
-) -> Result<EntitySyncSummary, AppError> {
-    let (bridge_url, bearer_token) = resolve_sync_credentials(override_url, override_token);
+pub async fn sync_entities_now(state: State<'_, AppState>) -> Result<EntitySyncSummary, AppError> {
+    let (bridge_url, bearer_token) = resolve_sync_credentials()?;
     let lock_path = resolve_lock_path(&state.db_path);
 
     let client = SyncClient::new(bridge_url, bearer_token, None);

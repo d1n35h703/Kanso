@@ -52,3 +52,20 @@ heading order.
 Test window resizing, HiDPI, compact widths, focus, dialogs/popovers,
 native file dialogs and Wayland/XWayland. Do not assume browser APIs are
 available inside Tauri.
+
+## Optional UI Component Registries & Libraries (Configured for Future Use)
+
+Path alias `@/*` → `./src/*` is configured in `tsconfig.json` and `vite.config.ts`.
+
+### shadcn-Compatible Remote Registries (in `components.json`)
+- **Obsidian UI (`@obsidian`):** `https://www.obsidianui.dev/r/{name}.json`
+  - Install a component: `npx shadcn@latest add @obsidian/<component-name>`
+- **coss ui (`@coss`):** `https://coss.com/ui/r/{name}.json` (Base UI + Tailwind CSS v4)
+  - Install a component: `npx shadcn@latest add @coss/<component-name>`
+- **MCP Server Setup:** `npx shadcn@latest mcp init` (or `npx shadcn@latest mcp init --client cursor`)
+
+### Additional Approved UI Libraries (Install / Copy on Demand)
+- **AlignUI (`https://alignui.com`):** Copy-and-paste Tailwind CSS + Radix UI design system and blocks.
+- **daisyUI (`https://daisyui.com`):** Tailwind CSS v4 component plugin (`npm i -D daisyui` + `@plugin "daisyui";` in `src/index.css`).
+- **HeroUI (`https://heroui.com`):** React + Tailwind CSS component library (`npm i @heroui/react framer-motion`).
+- **Ant Design (`https://ant.design`):** React UI component library (`npm i antd`).

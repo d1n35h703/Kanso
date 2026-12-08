@@ -314,9 +314,9 @@ pub fn create_game_in_tx(
     }
 
     let hours = input.hours_played.unwrap_or(0.0);
-    if hours < 0.0 {
+    if !hours.is_finite() || hours < 0.0 {
         return Err(AppError::Validation(
-            "Hours played cannot be negative".to_string(),
+            "Hours played must be a finite non-negative number".to_string(),
         ));
     }
 
@@ -420,9 +420,9 @@ pub fn update_game(conn: &mut Connection, input: UpdateGameInput) -> Result<Game
     }
 
     let hours = input.hours_played.unwrap_or(existing.hours_played);
-    if hours < 0.0 {
+    if !hours.is_finite() || hours < 0.0 {
         return Err(AppError::Validation(
-            "Hours played cannot be negative".to_string(),
+            "Hours played must be a finite non-negative number".to_string(),
         ));
     }
 

@@ -1,4 +1,15 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+
+function formatConflictValue(val: unknown): string {
+  if (typeof val === "object" && val !== null) {
+    try {
+      return JSON.stringify(val);
+    } catch {
+      return String(val);
+    }
+  }
+  return String(val);
+}
 import { ActiveConflictRecord, ConflictResolutionStrategy } from "../../types/inbox";
 import { Button } from "../ui/Button";
 import { FieldMergeModal } from "./FieldMergeModal";
@@ -29,6 +40,11 @@ export function ConflictReviewModal({
 }: ConflictReviewModalProps) {
   const [isMergeModalOpen, setIsMergeModalOpen] = useState<boolean>(false);
   const [confirmAction, setConfirmAction] = useState<"keep_local" | "accept_remote" | null>(null);
+
+  useEffect(() => {
+    setConfirmAction(null);
+    setIsMergeModalOpen(false);
+  }, [conflict.id, isOpen]);
 
   const isRemoteTombstone =
     !conflict.remote_payload ||
@@ -163,7 +179,7 @@ export function ConflictReviewModal({
                             {k}
                           </div>
                           <div className="break-words font-medium">
-                            {val !== undefined && val !== null ? String(val) : <span className="italic text-muted-foreground/60">empty</span>}
+                            {val !== undefined && val !== null ? formatConflictValue(val) : <span className="italic text-muted-foreground/60">empty</span>}
                           </div>
                         </div>
                       );
@@ -208,7 +224,7 @@ export function ConflictReviewModal({
                             {k}
                           </div>
                           <div className="break-words font-medium">
-                            {val !== undefined && val !== null ? String(val) : <span className="italic text-muted-foreground/60">empty</span>}
+                            {val !== undefined && val !== null ? formatConflictValue(val) : <span className="italic text-muted-foreground/60">empty</span>}
                           </div>
                         </div>
                       );

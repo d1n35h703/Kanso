@@ -42,21 +42,36 @@ export function CreateProjectModal({
   }, [isOpen]);
 
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen) return;
       if (e.key === "Escape") {
         onClose();
       } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
         handleSubmit();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, title, description, category, status, priority, techStack, problemStatement, goals]);
+  }, [
+    isOpen,
+    isSubmitting,
+    onClose,
+    onProjectCreated,
+    title,
+    description,
+    category,
+    status,
+    priority,
+    techStack,
+    problemStatement,
+    goals,
+  ]);
 
   if (!isOpen) return null;
 
   async function handleSubmit() {
+    if (isSubmitting) return;
     if (!title.trim()) {
       setErrorMessage("Project title is required.");
       return;

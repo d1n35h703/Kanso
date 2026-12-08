@@ -84,6 +84,13 @@ export async function handleGenericCapture(request: Request, env: Env): Promise<
     });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return new Response(JSON.stringify({ error: "invalid_json_payload" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" }
+    });
+  }
+
   const { source, external_id, payload } = body;
   if (!source || !['telegram', 'mobile', 'web', 'cli'].includes(source)) {
     return new Response(JSON.stringify({ error: "invalid_source" }), {

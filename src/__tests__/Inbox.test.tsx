@@ -63,16 +63,16 @@ const createMockItems = (): SyncInboxItem[] => [
   },
 ];
 
-const mockStatusInfo: SyncStateInfo = {
-  last_local_durable_seq: 3,
-  last_cloud_confirmed_seq: 3,
-  is_locked: false,
-  pending_review_count: 1,
-  total_inbox_count: 3,
-};
-
-describe("Phase 6 Stage C: Desktop Capture Review & Approval UI (Browser/jsdom Tests)", () => {
+describe("Inbox UI: Clean Waiting Queue, History, Clear All & Simple Wording", () => {
   let mockItems: SyncInboxItem[];
+
+  const getDynamicStatus = (): SyncStateInfo => ({
+    last_local_durable_seq: 3,
+    last_cloud_confirmed_seq: 3,
+    is_locked: false,
+    pending_review_count: mockItems.filter((i) => i.review_status === "pending_review").length,
+    total_inbox_count: mockItems.length,
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -83,10 +83,13 @@ describe("Phase 6 Stage C: Desktop Capture Review & Approval UI (Browser/jsdom T
         if (args?.reviewStatus) {
           return Promise.resolve(mockItems.filter((i) => i.review_status === args.reviewStatus));
         }
-        return Promise.resolve(mockItems);
+        return Promise.resolve([...mockItems]);
       }
       if (cmd === "get_sync_status") {
-        return Promise.resolve(mockStatusInfo);
+        return Promise.resolve(getDynamicStatus());
+      }
+      if (cmd === "list_sync_conflicts") {
+        return Promise.resolve([]);
       }
       if (cmd === "update_sync_inbox_item") {
         const item = mockItems.find(
@@ -98,6 +101,11 @@ describe("Phase 6 Stage C: Desktop Capture Review & Approval UI (Browser/jsdom T
           if (args.userTags !== undefined) item.user_tags = args.userTags;
         }
         return Promise.resolve(true);
+      }
+      if (cmd === "clear_inbox_history") {
+        const before = mockItems.length;
+        mockItems = mockItems.filter((i) => i.review_status === "pending_review");
+        return Promise.resolve(before - mockItems.length);
       }
       if (cmd === "convert_capture_to_entity") {
         const item = mockItems.find(
@@ -138,88 +146,82 @@ describe("Phase 6 Stage C: Desktop Capture Review & Approval UI (Browser/jsdom T
     });
   });
 
-  it("1. renders inbox header, sync watermark metrics, and capture cards", async () => {
+  it("1. shows only waiting messages in main Inbox and hides accepted/rejected items in History", async () => {
     render(<InboxPage isTauriEnv={true} />);
 
-    expect(screen.getByText("Loading local synchronized inbox...")).toBeInTheDocument();
+    expect(screen.getByText("Loading messages...")).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText("Capture Inbox & Remote Ingress")).toBeInTheDocument();
-      expect(screen.getByText("Seq #3")).toBeInTheDocument();
-      expect(screen.getAllByText("1").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole("heading", { name: "Inbox" })).toBeInTheDocument();
+      expect(screen.getByText("Waiting:")).toBeInTheDocument();
     });
 
+    // Pending message is shown
     expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
-    expect(screen.getByText("/project Cloud Bridge Synchronization Architecture in Rust")).toBeInTheDocument();
-    expect(screen.getByText("Spam message or unwanted link")).toBeInTheDocument();
-  });
-
-  it("2. filters captures by review status and source", async () => {
-    render(<InboxPage isTauriEnv={true} />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
-    });
-
-    // Click 'Pending Review' filter tab
-    const pendingTab = screen.getByRole("button", { name: /Pending Review/i });
-    fireEvent.click(pendingTab);
-
-    await waitFor(() => {
-      expect(invoke).toHaveBeenCalledWith("list_sync_inbox", { reviewStatus: "pending_review", limit: 100 });
-    });
-  });
-
-  it("3. searches captures by text and notes", async () => {
-    render(<InboxPage isTauriEnv={true} />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
-    });
-
-    const searchInput = screen.getByPlaceholderText("Search captures, notes, URLs...");
-    fireEvent.change(searchInput, { target: { value: "tokio" } });
-
-    expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
+    // Accepted and rejected messages do NOT clutter the main Inbox
+    expect(screen.queryByText("/project Cloud Bridge Synchronization Architecture in Rust")).not.toBeInTheDocument();
     expect(screen.queryByText("Spam message or unwanted link")).not.toBeInTheDocument();
+
+    // History button displays count of reviewed items (2)
+    const historyBtn = screen.getByRole("button", { name: /History/i });
+    expect(historyBtn).toHaveTextContent("2");
   });
 
-  it("4. demonstrates complete user journey: select pending -> edit notes/tags -> approve -> convert -> verify converted reference -> prevent duplicate conversion", async () => {
+  it("2. opens History view, filters by Accepted/Rejected, and clears all history with confirmation", async () => {
     render(<InboxPage isTauriEnv={true} />);
 
     await waitFor(() => {
       expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
     });
 
-    // 1 & 2: Select pending capture msg_101
-    const detailButtons = screen.getAllByRole("button", { name: /Details/i });
-    fireEvent.click(detailButtons[0]);
+    // Switch to History view
+    fireEvent.click(screen.getByRole("button", { name: /History/i }));
 
     await waitFor(() => {
-      expect(screen.getByText("Review Ingress Capture")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Inbox History" })).toBeInTheDocument();
+      expect(screen.getByText("/project Cloud Bridge Synchronization Architecture in Rust")).toBeInTheDocument();
+      expect(screen.getByText("Spam message or unwanted link")).toBeInTheDocument();
     });
 
-    // Verify Convert button is initially disabled with approval prompt
-    const initialConvertBtn = screen.getByRole("button", { name: /Convert to Library Entity/i });
-    expect(initialConvertBtn).toBeDisabled();
+    // Waiting message is NOT in History
+    expect(screen.queryByText("Interesting library https://github.com/tokio-rs/tokio")).not.toBeInTheDocument();
 
-    // 3: Edit notes and tags, save them
-    const notesInput = screen.getByPlaceholderText(/Add notes or architectural decisions/i);
-    fireEvent.change(notesInput, { target: { value: "Async runtime for Rust networking" } });
+    // Filter to Accepted only
+    fireEvent.click(screen.getByRole("button", { name: /^Accepted$/i }));
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith("list_sync_inbox", { reviewStatus: "approved", limit: 100 });
+    });
 
-    const tagsInput = screen.getByPlaceholderText(/e\.g\. rust, reference/i);
-    fireEvent.change(tagsInput, { target: { value: "async,tokio,rust" } });
+    // Click Clear All -> shows inline confirmation
+    fireEvent.click(screen.getByRole("button", { name: /Clear All/i }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.getByText(/Items already saved to your library won't be deleted/i)).toBeInTheDocument();
 
-    const saveNotesBtn = screen.getByRole("button", { name: /Save Notes & Tags/i });
-    fireEvent.click(saveNotesBtn);
+    // Confirm Clear All
+    fireEvent.click(screen.getByRole("button", { name: /Yes, Clear All/i }));
 
     await waitFor(() => {
-      expect(screen.getByText("Review notes and tags updated successfully.")).toBeInTheDocument();
+      expect(invoke).toHaveBeenCalledWith("clear_inbox_history");
+      expect(screen.getByText("Cleared 2 items from history.")).toBeInTheDocument();
+      expect(screen.getByText("No history yet")).toBeInTheDocument();
     });
 
-    // 4: Approve the capture
-    const approveBtn = screen.getByRole("button", { name: /Approve Capture/i });
-    fireEvent.click(approveBtn);
+    // Return to Messages tab -> waiting message is still intact
+    fireEvent.click(screen.getByRole("tab", { name: /Messages/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
+    });
+  });
+
+  it("3. accepting or rejecting a message removes it from main Inbox immediately", async () => {
+    render(<InboxPage isTauriEnv={true} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
+    });
+
+    // Click Accept on card
+    fireEvent.click(screen.getByRole("button", { name: /^Accept$/i }));
 
     await waitFor(() => {
       expect(invoke).toHaveBeenCalledWith("update_sync_inbox_item", expect.objectContaining({
@@ -227,91 +229,125 @@ describe("Phase 6 Stage C: Desktop Capture Review & Approval UI (Browser/jsdom T
         externalId: "msg_101",
         reviewStatus: "approved",
       }));
-      // Status in modal updates to approved
-      expect(screen.getByText(/Review Status:/i)).toBeInTheDocument();
-      expect(screen.getAllByText(/approved/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText("Message accepted and moved to History.")).toBeInTheDocument();
+      expect(screen.getByText("All caught up!")).toBeInTheDocument();
     });
 
-    // 5: Convert it to the selected entity type (Website)
-    const convertBtn = screen.getByRole("button", { name: /Convert to Library Entity/i });
-    expect(convertBtn).not.toBeDisabled();
-    fireEvent.click(convertBtn);
+    // Message is now visible in History
+    fireEvent.click(screen.getByRole("button", { name: /History/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
+    });
+  });
+
+  it("4. searches messages by text and notes", async () => {
+    render(<InboxPage isTauriEnv={true} />);
 
     await waitFor(() => {
-      expect(screen.getByText("Convert Capture to Permanent Entity")).toBeInTheDocument();
-      expect(screen.getByText("Select Target Destination Entity")).toBeInTheDocument();
+      expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
+    });
+
+    const searchInput = screen.getByPlaceholderText("Search messages, notes, links...");
+    fireEvent.change(searchInput, { target: { value: "nonexistent-term" } });
+
+    expect(screen.getByText("No matching messages")).toBeInTheDocument();
+  });
+
+  it("5. complete flow: open waiting -> save notes -> accept -> save to library -> prevent duplicate", async () => {
+    render(<InboxPage isTauriEnv={true} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
+    });
+
+    // Open details modal
+    fireEvent.click(screen.getByRole("button", { name: /^Open$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Message Details")).toBeInTheDocument();
+    });
+
+    // Save to Library button is disabled until accepted
+    const initialSaveBtn = screen.getByRole("button", { name: /Save to Library/i });
+    expect(initialSaveBtn).toBeDisabled();
+
+    // Edit notes and tags, save them
+    fireEvent.change(screen.getByPlaceholderText(/Add a note/i), {
+      target: { value: "Async runtime for Rust networking" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. work/i), {
+      target: { value: "async,tokio,rust" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save Notes/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Notes saved.")).toBeInTheDocument();
+    });
+
+    // Accept the message in the modal
+    const acceptButtons = screen.getAllByRole("button", { name: /^Accept$/i });
+    fireEvent.click(acceptButtons[acceptButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith("update_sync_inbox_item", expect.objectContaining({
+        source: "telegram",
+        externalId: "msg_101",
+        reviewStatus: "approved",
+      }));
+    });
+
+    // Save to Library is now enabled
+    const saveToLibBtn = screen.getByRole("button", { name: /Save to Library/i });
+    expect(saveToLibBtn).not.toBeDisabled();
+    fireEvent.click(saveToLibBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText("Choose where to save")).toBeInTheDocument();
     });
 
     // Pre-filled from detected URL
     expect(screen.getByDisplayValue("https://github.com/tokio-rs/tokio")).toBeInTheDocument();
 
-    const confirmBtn = screen.getByRole("button", { name: /Confirm & Save Entity/i });
-    fireEvent.click(confirmBtn);
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 
-    // 6: Verify convert command called and converted entity reference recorded
     await waitFor(() => {
       expect(invoke).toHaveBeenCalledWith("convert_capture_to_entity", expect.objectContaining({
         source: "telegram",
         externalId: "msg_101",
         entityType: "website",
       }));
+      expect(screen.getByText("Saved to library (website).")).toBeInTheDocument();
     });
 
-    // Modal closes; list displays converted badge
+    // Check History: shows "Saved as website" and modal disables duplicate save
+    fireEvent.click(screen.getByRole("button", { name: /History/i }));
     await waitFor(() => {
-      expect(screen.getByText("Converted: website")).toBeInTheDocument();
+      expect(screen.getByText("Saved as website")).toBeInTheDocument();
     });
 
-    // 7: Attempt duplicate conversion on already converted capture
-    const updatedDetailsButtons = screen.getAllByRole("button", { name: /Details/i });
-    fireEvent.click(updatedDetailsButtons[0]);
+    const openButtons = screen.getAllByRole("button", { name: /^Open$/i });
+    fireEvent.click(openButtons[0]);
 
     await waitFor(() => {
-      expect(screen.getByText("Review Ingress Capture")).toBeInTheDocument();
+      expect(screen.getByText("Message Details")).toBeInTheDocument();
     });
-
-    const dupConvertBtn = screen.getByRole("button", { name: /Already Converted/i });
-    expect(dupConvertBtn).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Already Saved/i })).toBeDisabled();
   });
 
-  it("5. supports quick actions directly from card list (Approve, Reject, Convert)", async () => {
+  it("6. rejects message and disables Save to Library", async () => {
     render(<InboxPage isTauriEnv={true} />);
 
     await waitFor(() => {
       expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
     });
 
-    // Quick Approve button on card for pending capture
-    const quickApproveBtn = screen.getByRole("button", { name: /^Approve$/i });
-    fireEvent.click(quickApproveBtn);
-
+    fireEvent.click(screen.getByRole("button", { name: /^Open$/i }));
     await waitFor(() => {
-      expect(invoke).toHaveBeenCalledWith("update_sync_inbox_item", expect.objectContaining({
-        source: "telegram",
-        externalId: "msg_101",
-        reviewStatus: "approved",
-      }));
-    });
-  });
-
-  it("6. rejects capture and prevents conversion of rejected captures", async () => {
-    render(<InboxPage isTauriEnv={true} />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
+      expect(screen.getByText("Message Details")).toBeInTheDocument();
     });
 
-    // Open detail for pending capture
-    const detailButtons = screen.getAllByRole("button", { name: /Details/i });
-    fireEvent.click(detailButtons[0]);
-
-    await waitFor(() => {
-      expect(screen.getByText("Review Ingress Capture")).toBeInTheDocument();
-    });
-
-    // Click Reject Capture
-    const rejectBtn = screen.getByRole("button", { name: /Reject Capture/i });
-    fireEvent.click(rejectBtn);
+    const rejectButtons = screen.getAllByRole("button", { name: /^Reject$/i });
+    fireEvent.click(rejectButtons[rejectButtons.length - 1]);
 
     await waitFor(() => {
       expect(invoke).toHaveBeenCalledWith("update_sync_inbox_item", expect.objectContaining({
@@ -319,50 +355,50 @@ describe("Phase 6 Stage C: Desktop Capture Review & Approval UI (Browser/jsdom T
         externalId: "msg_101",
         reviewStatus: "rejected",
       }));
-      expect(screen.getAllByText(/rejected/i).length).toBeGreaterThanOrEqual(1);
     });
 
-    // In rejected state, Convert button must be disabled
-    const convertBtn = screen.getByRole("button", { name: /Convert to Library Entity/i });
-    expect(convertBtn).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Save to Library/i })).toBeDisabled();
   });
 
-  it("7. validates required fields in conversion modal", async () => {
-    // Start with pre-approved capture
+  it("7. validates required fields when saving to library from History", async () => {
     mockItems[0].review_status = "approved";
 
     render(<InboxPage isTauriEnv={true} />);
 
+    // Switch to History where accepted items live
+    fireEvent.click(screen.getByRole("button", { name: /History/i }));
     await waitFor(() => {
       expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
     });
 
-    // Click Convert from card
-    const convertCardBtn = screen.getByRole("button", { name: /^Convert$/i });
-    fireEvent.click(convertCardBtn);
-
+    fireEvent.click(screen.getByRole("button", { name: /Save to Library/i }));
     await waitFor(() => {
-      expect(screen.getByText("Convert Capture to Permanent Entity")).toBeInTheDocument();
+      expect(screen.getByText("Choose where to save")).toBeInTheDocument();
     });
 
     // Clear URL to trigger validation error
     const urlInput = screen.getByDisplayValue("https://github.com/tokio-rs/tokio");
     fireEvent.change(urlInput, { target: { value: "" } });
 
-    const confirmBtn = screen.getByRole("button", { name: /Confirm & Save Entity/i });
-    fireEvent.click(confirmBtn);
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 
     await waitFor(() => {
       expect(screen.getByText("Website URL is required.")).toBeInTheDocument();
     });
   });
 
-  it("8. handles failed conversion recovery without corrupting review state", async () => {
+  it("8. handles failed save to library without corrupting status", async () => {
     mockItems[0].review_status = "approved";
 
-    (invoke as unknown as ReturnType<typeof vi.fn>).mockImplementation((cmd: string, _args?: any) => {
-      if (cmd === "list_sync_inbox") return Promise.resolve(mockItems);
-      if (cmd === "get_sync_status") return Promise.resolve(mockStatusInfo);
+    (invoke as unknown as ReturnType<typeof vi.fn>).mockImplementation((cmd: string, args?: any) => {
+      if (cmd === "list_sync_inbox") {
+        if (args?.reviewStatus) {
+          return Promise.resolve(mockItems.filter((i) => i.review_status === args.reviewStatus));
+        }
+        return Promise.resolve([...mockItems]);
+      }
+      if (cmd === "get_sync_status") return Promise.resolve(getDynamicStatus());
+      if (cmd === "list_sync_conflicts") return Promise.resolve([]);
       if (cmd === "convert_capture_to_entity") {
         return Promise.reject(new Error("Database disk I/O error or constraint failure"));
       }
@@ -371,58 +407,44 @@ describe("Phase 6 Stage C: Desktop Capture Review & Approval UI (Browser/jsdom T
 
     render(<InboxPage isTauriEnv={true} />);
 
+    fireEvent.click(screen.getByRole("button", { name: /History/i }));
     await waitFor(() => {
       expect(screen.getByText("Interesting library https://github.com/tokio-rs/tokio")).toBeInTheDocument();
     });
 
-    const convertCardBtn = screen.getByRole("button", { name: /^Convert$/i });
-    fireEvent.click(convertCardBtn);
-
-    const confirmBtn = screen.getByRole("button", { name: /Confirm & Save Entity/i });
-    fireEvent.click(confirmBtn);
+    fireEvent.click(screen.getByRole("button", { name: /Save to Library/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Conversion failed: Error: Database disk I\/O error/i)).toBeInTheDocument();
+      expect(screen.getByText(/Could not save: Error: Database disk I\/O error/i)).toBeInTheDocument();
     });
 
-    // Capture in state remains approved and unconverted
     expect(mockItems[0].review_status).toBe("approved");
     expect(mockItems[0].converted_entity_id).toBeNull();
   });
 
-  it("9. handles empty inbox state and loading error gracefully", async () => {
-    (invoke as unknown as ReturnType<typeof vi.fn>).mockImplementation((cmd: string) => {
-      if (cmd === "list_sync_inbox") return Promise.resolve([]);
-      if (cmd === "get_sync_status") {
-        return Promise.resolve({
-          ...mockStatusInfo,
-          pending_review_count: 0,
-          total_inbox_count: 0,
-        });
-      }
-      return Promise.resolve(null);
-    });
+  it("9. handles empty inbox state gracefully", async () => {
+    mockItems = [];
 
     render(<InboxPage isTauriEnv={true} />);
 
     await waitFor(() => {
-      expect(screen.getByText("No captures found")).toBeInTheDocument();
+      expect(screen.getByText("All caught up!")).toBeInTheDocument();
     });
   });
 
-  it("10. handles sync_now action and displays success summary", async () => {
+  it("10. handles Sync button and displays plain-English summary", async () => {
     render(<InboxPage isTauriEnv={true} />);
 
     await waitFor(() => {
-      expect(screen.getByText("Capture Inbox & Remote Ingress")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Inbox" })).toBeInTheDocument();
     });
 
-    const syncNowBtn = screen.getByRole("button", { name: /Sync Now/i });
-    fireEvent.click(syncNowBtn);
+    fireEvent.click(screen.getByRole("button", { name: /^Sync$/i }));
 
     await waitFor(() => {
       expect(invoke).toHaveBeenCalledWith("sync_now");
-      expect(screen.getByText(/Sync complete: pulled 2 captures/i)).toBeInTheDocument();
+      expect(screen.getByText("Synced 2 new messages.")).toBeInTheDocument();
     });
   });
 });

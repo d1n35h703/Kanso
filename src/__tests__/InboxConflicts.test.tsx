@@ -117,10 +117,10 @@ describe("Phase 7 Stage 7.4: Conflict Review UI & Safe Local Resolution", () => 
     render(<InboxPage isTauriEnv={true} />);
 
     await waitFor(() => {
-      expect(screen.getByRole("tab", { name: /entity conflicts/i })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: /sync conflicts/i })).toBeInTheDocument();
     });
 
-    const conflictsTab = screen.getByRole("tab", { name: /entity conflicts/i });
+    const conflictsTab = screen.getByRole("tab", { name: /sync conflicts/i });
     expect(conflictsTab).toHaveTextContent("2");
 
     fireEvent.click(conflictsTab);
@@ -133,7 +133,7 @@ describe("Phase 7 Stage 7.4: Conflict Review UI & Safe Local Resolution", () => 
   it("lists conflicts without mutating local state or calling resolution", async () => {
     render(<InboxPage isTauriEnv={true} />);
 
-    fireEvent.click(await screen.findByRole("tab", { name: /entity conflicts/i }));
+    fireEvent.click(await screen.findByRole("tab", { name: /sync conflicts/i }));
 
     expect(await screen.findByText("Local Title")).toBeInTheDocument();
     const invokeMock = invoke as unknown as ReturnType<typeof vi.fn>;
@@ -144,7 +144,7 @@ describe("Phase 7 Stage 7.4: Conflict Review UI & Safe Local Resolution", () => 
   it("opens review modal and displays side-by-side local vs remote diffs", async () => {
     render(<InboxPage isTauriEnv={true} />);
 
-    fireEvent.click(await screen.findByRole("tab", { name: /entity conflicts/i }));
+    fireEvent.click(await screen.findByRole("tab", { name: /sync conflicts/i }));
 
     const reviewButtons = await screen.findAllByRole("button", { name: /review conflict/i });
     expect(reviewButtons.length).toBe(2);
@@ -164,7 +164,7 @@ describe("Phase 7 Stage 7.4: Conflict Review UI & Safe Local Resolution", () => 
   it("resolves conflict via 'Keep Local' with confirmation", async () => {
     render(<InboxPage isTauriEnv={true} />);
 
-    fireEvent.click(await screen.findByRole("tab", { name: /entity conflicts/i }));
+    fireEvent.click(await screen.findByRole("tab", { name: /sync conflicts/i }));
 
     const reviewButtons = await screen.findAllByRole("button", { name: /review conflict/i });
     fireEvent.click(reviewButtons[0]);
@@ -198,7 +198,7 @@ describe("Phase 7 Stage 7.4: Conflict Review UI & Safe Local Resolution", () => 
   it("resolves conflict via 'Accept Remote' with confirmation", async () => {
     render(<InboxPage isTauriEnv={true} />);
 
-    fireEvent.click(await screen.findByRole("tab", { name: /entity conflicts/i }));
+    fireEvent.click(await screen.findByRole("tab", { name: /sync conflicts/i }));
 
     const reviewButtons = await screen.findAllByRole("button", { name: /review conflict/i });
     fireEvent.click(reviewButtons[0]);
@@ -230,7 +230,7 @@ describe("Phase 7 Stage 7.4: Conflict Review UI & Safe Local Resolution", () => 
   it("opens field-by-field merge modal and submits merged snapshot", async () => {
     render(<InboxPage isTauriEnv={true} />);
 
-    fireEvent.click(await screen.findByRole("tab", { name: /entity conflicts/i }));
+    fireEvent.click(await screen.findByRole("tab", { name: /sync conflicts/i }));
 
     const reviewButtons = await screen.findAllByRole("button", { name: /review conflict/i });
     fireEvent.click(reviewButtons[0]);
@@ -265,7 +265,7 @@ describe("Phase 7 Stage 7.4: Conflict Review UI & Safe Local Resolution", () => 
   it("enforces anti-resurrection guard when remote is a tombstone", async () => {
     render(<InboxPage isTauriEnv={true} />);
 
-    fireEvent.click(await screen.findByRole("tab", { name: /entity conflicts/i }));
+    fireEvent.click(await screen.findByRole("tab", { name: /sync conflicts/i }));
 
     const reviewButtons = await screen.findAllByRole("button", { name: /review conflict/i });
     fireEvent.click(reviewButtons[1]); // proj-456 with remote tombstone
@@ -295,7 +295,7 @@ describe("Phase 7 Stage 7.4: Conflict Review UI & Safe Local Resolution", () => 
 
     render(<InboxPage isTauriEnv={true} />);
 
-    fireEvent.click(await screen.findByRole("tab", { name: /entity conflicts/i }));
+    fireEvent.click(await screen.findByRole("tab", { name: /sync conflicts/i }));
 
     const reviewButtons = await screen.findAllByRole("button", { name: /review conflict/i });
     fireEvent.click(reviewButtons[0]);

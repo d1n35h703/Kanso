@@ -31,8 +31,16 @@ export function CommandPalette() {
         setCommandPaletteOpen(!commandPaletteOpen);
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
-        e.preventDefault();
-        toggleSidebar();
+        const target = e.target as HTMLElement | null;
+        const isEditable =
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.isContentEditable);
+        if (!isEditable) {
+          e.preventDefault();
+          toggleSidebar();
+        }
       }
       if (e.key === "Escape" && commandPaletteOpen) {
         setCommandPaletteOpen(false);
@@ -51,7 +59,12 @@ export function CommandPalette() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 px-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      onClick={() => setCommandPaletteOpen(false)}
+      className="fixed inset-0 z-50 flex items-start justify-center pt-24 px-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
+    >
       <div
         className="w-full max-w-xl bg-[#191d20] border border-[#2d3338] rounded-xl shadow-2xl overflow-hidden text-[#f3f0ea]"
         onClick={(e) => e.stopPropagation()}

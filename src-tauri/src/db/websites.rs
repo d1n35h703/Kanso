@@ -187,6 +187,7 @@ pub fn create_website_in_tx(
         }
     }
     resolved_tags.sort();
+    resolved_tags.dedup();
 
     // Fetch category name
     let category_name: Option<String> = if let Some(cat_id) = &input.category_id {
@@ -346,6 +347,7 @@ pub fn update_website(
         }
     }
     resolved_tags.sort();
+    resolved_tags.dedup();
 
     let category_name: Option<String> = if let Some(cat_id) = &category_id {
         tx.query_row(

@@ -169,6 +169,7 @@ pub fn run() {
             commands::sync::get_sync_status,
             commands::sync::list_sync_inbox,
             commands::sync::update_sync_inbox_item,
+            commands::sync::clear_inbox_history,
             commands::sync::convert_capture_to_entity,
             commands::sync::sync_entities_now,
             commands::sync::list_sync_conflicts,

@@ -104,18 +104,18 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       setIsLoading(true);
       const res = await invoke<Series[]>("list_series_cmd", {
         filter: {
-          search: searchQuery.trim() || null,
+          query: searchQuery.trim() || null,
           status: selectedStatus === "all" ? null : selectedStatus,
           is_favorite: favoritesOnly ? true : null,
         },
       });
       startTransition(() => {
         setSeriesList(res);
-        // Refresh detail view if open
-        if (detailSeries) {
-          const updated = res.find((s) => s.id === detailSeries.id);
-          if (updated) setDetailSeries(updated);
-        }
+        // Refresh detail view if open using functional updater to avoid stale closure
+        setDetailSeries((prev) => {
+          if (!prev) return null;
+          return res.find((s) => s.id === prev.id) ?? prev;
+        });
       });
     } catch (err) {
       console.error("Failed to load series:", err);

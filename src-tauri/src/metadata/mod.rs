@@ -171,6 +171,16 @@ pub async fn search_anilist_with_url(
         .await
         .map_err(|e| AppError::System(format!("AniList JSON parse error: {}", e)))?;
 
+    if let Some(errors) = val.get("errors").and_then(|e| e.as_array()) {
+        if !errors.is_empty() {
+            let msg = errors[0]
+                .get("message")
+                .and_then(|m| m.as_str())
+                .unwrap_or("Unknown GraphQL error");
+            return Err(AppError::System(format!("AniList GraphQL error: {}", msg)));
+        }
+    }
+
     let media_array = val["data"]["Page"]["media"].as_array();
     let mut results = Vec::new();
 

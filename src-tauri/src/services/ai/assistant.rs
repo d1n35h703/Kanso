@@ -154,12 +154,18 @@ impl AssistantEngine {
 
         if let Some(stripped) = trimmed.strip_prefix("Add task:") {
             let content = stripped.trim();
+            if content.is_empty() {
+                return Err(AppError::Validation(
+                    "Task title cannot be empty after 'Add task:'".to_string(),
+                ));
+            }
             let proposal = AiProposalAction {
                 id,
                 action_type: "create_task".to_string(),
                 title: format!("New Task: {}", content.chars().take(40).collect::<String>()),
                 summary: format!("Proposed task: \"{}\"", content),
                 payload: json!({
+                    "project_id": "",
                     "title": content,
                     "status": "todo",
                     "priority": "medium"
@@ -220,6 +226,12 @@ impl AssistantEngine {
                 "Proposal has already been applied".into(),
             ));
         }
+        if proposal.status != "pending" && proposal.status != "approved" {
+            return Err(AppError::Validation(format!(
+                "Cannot apply proposal with status '{}'",
+                proposal.status
+            )));
+        }
 
         match proposal.action_type.as_str() {
             "create_idea" => {
@@ -251,10 +263,27 @@ impl AssistantEngine {
                 })
             }
             "create_task" => {
-                let input: CreateTaskInput = serde_json::from_value(proposal.payload.clone())
-                    .map_err(|e| {
+                let mut input: CreateTaskInput =
+                    serde_json::from_value(proposal.payload.clone()).map_err(|e| {
                         AppError::Validation(format!("Invalid create_task payload: {}", e))
                     })?;
+                if input.project_id.trim().is_empty() {
+                    let fallback_project: Option<String> = conn
+                        .query_row(
+                            "SELECT id FROM projects WHERE status = 'current' ORDER BY updated_at DESC LIMIT 1",
+                            [],
+                            |r| r.get(0),
+                        )
+                        .ok();
+                    match fallback_project {
+                        Some(pid) => input.project_id = pid,
+                        None => {
+                            return Err(AppError::Validation(
+                                "Cannot create task: no target project_id specified and no active project exists".to_string(),
+                            ));
+                        }
+                    }
+                }
                 let record = create_task(conn, input)?;
                 Ok(ConfirmedActionResult {
                     proposal_id: proposal.id.clone(),

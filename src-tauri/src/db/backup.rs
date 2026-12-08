@@ -24,13 +24,55 @@ pub struct RestoreInfo {
 
 /// Validates that a path does not target sensitive system roots or directory traversal escapes.
 fn validate_safe_storage_path(path: &Path) -> Result<(), AppError> {
-    let path_str = path.to_string_lossy().to_string();
+    use std::path::Component;
+
+    // 1. Reject any parent-directory traversal components (`..`)
+    for comp in path.components() {
+        if matches!(comp, Component::ParentDir) {
+            return Err(AppError::Validation(
+                "Security violation: directory traversal ('..') is not permitted in storage paths"
+                    .to_string(),
+            ));
+        }
+    }
+
+    // 2. Walk upward to canonicalize the nearest existing ancestor and re-append suffix components
+    //    so symlinked ancestors pointing into restricted directories are caught BEFORE create_dir_all
+    let check_path = if path.exists() {
+        std::fs::canonicalize(path).map_err(|e| {
+            AppError::Validation(format!("Failed to resolve storage path: {}", e))
+        })?
+    } else {
+        let mut cursor = path.to_path_buf();
+        let mut missing_suffix: Vec<std::ffi::OsString> = Vec::new();
+        while !cursor.exists() {
+            if let Some(name) = cursor.file_name() {
+                missing_suffix.push(name.to_os_string());
+            }
+            if !cursor.pop() {
+                break;
+            }
+        }
+        let mut resolved = if cursor.exists() {
+            std::fs::canonicalize(&cursor).map_err(|e| {
+                AppError::Validation(format!("Failed to resolve ancestor directory: {}", e))
+            })?
+        } else {
+            cursor
+        };
+        for seg in missing_suffix.into_iter().rev() {
+            resolved.push(seg);
+        }
+        resolved
+    };
+
+    let path_str = check_path.to_string_lossy().to_string();
 
     let forbidden_prefixes = [
         "/etc", "/usr", "/boot", "/sys", "/proc", "/dev", "/root", "/bin", "/sbin",
     ];
     for prefix in &forbidden_prefixes {
-        if path_str.starts_with(prefix) {
+        if path_str == *prefix || path_str.starts_with(&format!("{}/", prefix)) {
             return Err(AppError::Validation(format!(
                 "Security violation: path '{}' targets restricted system root directory '{}'",
                 path_str, prefix
@@ -38,10 +80,15 @@ fn validate_safe_storage_path(path: &Path) -> Result<(), AppError> {
         }
     }
 
-    if path_str.contains(".ssh") || path_str.contains(".gnupg") {
-        return Err(AppError::Validation(
-            "Security violation: path targets sensitive credential directory".to_string(),
-        ));
+    for comp in check_path.components() {
+        if let Component::Normal(seg) = comp {
+            let s = seg.to_string_lossy();
+            if s == ".ssh" || s == ".gnupg" {
+                return Err(AppError::Validation(
+                    "Security violation: path targets sensitive credential directory".to_string(),
+                ));
+            }
+        }
     }
 
     Ok(())
@@ -72,18 +119,11 @@ pub fn create_backup(
 
     validate_safe_storage_path(&dest)?;
 
-    if dest.exists() {
-        if !confirm_overwrite {
-            return Err(AppError::Validation(format!(
-                "Destination backup file '{}' already exists. Explicit confirmation required to overwrite.",
-                dest.display()
-            )));
-        } else {
-            // VACUUM INTO fails if the file already exists, so remove it when overwrite is confirmed
-            std::fs::remove_file(&dest).map_err(|e| {
-                AppError::System(format!("Failed to remove existing backup file: {}", e))
-            })?;
-        }
+    if dest.exists() && !confirm_overwrite {
+        return Err(AppError::Validation(format!(
+            "Destination backup file '{}' already exists. Explicit confirmation required to overwrite.",
+            dest.display()
+        )));
     }
 
     if let Some(parent) = dest.parent() {
@@ -95,40 +135,74 @@ pub fn create_backup(
         })?;
     }
 
-    // 1. Execute VACUUM INTO for online, defragmented, consistent snapshot
-    let dest_str = dest.to_string_lossy().to_string();
-    conn.execute("VACUUM INTO ?1", params![&dest_str])
-        .map_err(|e| AppError::System(format!("SQLite VACUUM INTO backup failed: {}", e)))?;
+    // Re-validate after parent creation in case of symlinked ancestors
+    validate_safe_storage_path(&dest)?;
 
-    // 2. Perform verification integrity check on newly generated backup
-    let backup_conn = Connection::open_with_flags(&dest, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|e| AppError::System(format!("Failed to open backup for verification: {}", e)))?;
-
-    let integrity_status: String = backup_conn
-        .query_row("PRAGMA integrity_check;", [], |row| row.get(0))
+    // 1. Execute VACUUM INTO a temporary sibling file so existing backups are preserved on failure
+    let tmp_dest = dest.with_file_name(format!(
+        ".{}.{}.tmp",
+        dest.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("backup"),
+        uuid::Uuid::new_v4()
+    ));
+    let tmp_dest_str = tmp_dest.to_string_lossy().to_string();
+    conn.execute("VACUUM INTO ?1", params![&tmp_dest_str])
         .map_err(|e| {
-            AppError::System(format!(
-                "Integrity check on backup failed to execute: {}",
-                e
-            ))
+            let _ = std::fs::remove_file(&tmp_dest);
+            AppError::System(format!("SQLite VACUUM INTO backup failed: {}", e))
         })?;
 
-    if integrity_status != "ok" {
-        let _ = std::fs::remove_file(&dest);
-        return Err(AppError::Validation(format!(
-            "Backup failed verification integrity check: {}",
-            integrity_status
-        )));
-    }
+    // 2. Perform verification integrity check on newly generated temporary backup
+    let (integrity_status, tables_count) = {
+        let backup_conn =
+            Connection::open_with_flags(&tmp_dest, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(
+                |e| {
+                    let _ = std::fs::remove_file(&tmp_dest);
+                    AppError::System(format!("Failed to open backup for verification: {}", e))
+                },
+            )?;
 
-    let tables_count: i64 = backup_conn
-        .query_row(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(|e| AppError::System(format!("Failed to count backup tables: {}", e)))?;
+        let integrity_status: String = backup_conn
+            .query_row("PRAGMA integrity_check;", [], |row| row.get(0))
+            .map_err(|e| {
+                let _ = std::fs::remove_file(&tmp_dest);
+                AppError::System(format!(
+                    "Integrity check on backup failed to execute: {}",
+                    e
+                ))
+            })?;
 
+        if integrity_status != "ok" {
+            drop(backup_conn);
+            let _ = std::fs::remove_file(&tmp_dest);
+            return Err(AppError::Validation(format!(
+                "Backup failed verification integrity check: {}",
+                integrity_status
+            )));
+        }
+
+        let tables_count: i64 = backup_conn
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|e| {
+                let _ = std::fs::remove_file(&tmp_dest);
+                AppError::System(format!("Failed to count backup tables: {}", e))
+            })?;
+
+        (integrity_status, tables_count as usize)
+    };
+
+    // 3. Atomically replace destination only after integrity check succeeds
+    std::fs::rename(&tmp_dest, &dest).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp_dest);
+        AppError::System(format!("Failed to finalize backup file: {}", e))
+    })?;
+
+    let dest_str = dest.to_string_lossy().to_string();
     let byte_size = std::fs::metadata(&dest)
         .map_err(|e| AppError::System(format!("Failed to read backup file size: {}", e)))?
         .len();
@@ -138,7 +212,7 @@ pub fn create_backup(
         byte_size,
         created_at: Utc::now().to_rfc3339(),
         integrity_status,
-        tables_count: tables_count as usize,
+        tables_count,
     })
 }
 
@@ -255,13 +329,24 @@ pub fn restore_from_backup(
             Connection::open_with_flags(&safety_snapshot_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
                 .map_err(|e| {
                     AppError::System(format!(
-                        "Fatal: failed to open safety snapshot for rollback: {}",
-                        e
+                        "Fatal: restored DB failed integrity check ('{}') and failed to open safety snapshot '{}' for rollback: {}",
+                        active_integrity, safety_str, e
                     ))
                 })?;
-        if let Ok(rollback_op) = rusqlite::backup::Backup::new(&safety_conn, conn) {
-            let _ = rollback_op.run_to_completion(100, Duration::from_millis(1), None);
-        }
+        let rollback_op = rusqlite::backup::Backup::new(&safety_conn, conn).map_err(|e| {
+            AppError::System(format!(
+                "Fatal: restored DB failed integrity check ('{}') and rollback init failed: {}. Manual recovery required from '{}'",
+                active_integrity, e, safety_str
+            ))
+        })?;
+        rollback_op
+            .run_to_completion(100, Duration::from_millis(1), None)
+            .map_err(|e| {
+                AppError::System(format!(
+                    "Fatal: restored DB failed integrity check ('{}') and rollback failed: {}. Manual recovery required from '{}'",
+                    active_integrity, e, safety_str
+                ))
+            })?;
         return Err(AppError::Validation(format!(
             "Restored database failed integrity check ('{}'). Successfully rolled back to safety snapshot.",
             active_integrity

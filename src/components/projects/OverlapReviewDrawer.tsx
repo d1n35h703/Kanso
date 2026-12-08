@@ -42,37 +42,46 @@ export function OverlapReviewDrawer({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  // Fetch matched project if primary_matched_project_id exists
+  // Fetch matched project if primary_matched_project_id exists (with cancellation guard)
   useEffect(() => {
-    if (analysis?.primary_matched_project_id) {
-      invoke<ProjectDetailRecord | null>("get_project_cmd", {
-        id: analysis.primary_matched_project_id,
-      })
-        .then((res) => setMatchedProject(res))
-        .catch(() => setMatchedProject(null));
-    } else {
+    if (!analysis?.primary_matched_project_id) {
       setMatchedProject(null);
+      return;
     }
+    let active = true;
+    invoke<ProjectDetailRecord | null>("get_project_cmd", {
+      id: analysis.primary_matched_project_id,
+    })
+      .then((res) => {
+        if (active) setMatchedProject(res);
+      })
+      .catch(() => {
+        if (active) setMatchedProject(null);
+      });
+    return () => {
+      active = false;
+    };
   }, [analysis]);
 
   // Handle escape key
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen) return;
       if (e.key === "Escape") {
         onClose();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !analysis || !idea) return null;
 
   const matchedFeatures: string[] = analysis.matched_features
     ? (() => {
         try {
-          return JSON.parse(analysis.matched_features);
+          const parsed: unknown = JSON.parse(analysis.matched_features);
+          return Array.isArray(parsed) ? parsed.map(String) : [];
         } catch {
           return [];
         }

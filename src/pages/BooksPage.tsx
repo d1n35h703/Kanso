@@ -100,7 +100,7 @@ export const BooksPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       setIsLoading(true);
       const res = await invoke<Book[]>("list_books_cmd", {
         filter: {
-          search: searchQuery.trim() || null,
+          query: searchQuery.trim() || null,
           status: selectedStatus === "all" ? null : selectedStatus,
           is_favorite: favoritesOnly ? true : null,
         },

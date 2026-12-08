@@ -351,15 +351,17 @@ impl SyncClient {
         mutations_after: i64,
         limit: i64,
     ) -> Result<EntityPullResponse, SyncClientError> {
-        let url = format!(
-            "{}/api/v1/sync/pull?mutations_after={}&mutations_limit={}&device_id={}",
-            self.base_url, mutations_after, limit, device_id
-        );
+        let url = format!("{}/api/v1/sync/pull", self.base_url);
         let headers = self.headers()?;
 
         let response = self
             .client
             .get(&url)
+            .query(&[
+                ("mutations_after", mutations_after.to_string()),
+                ("mutations_limit", limit.to_string()),
+                ("device_id", device_id.to_string()),
+            ])
             .headers(headers)
             .send()
             .await

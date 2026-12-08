@@ -290,10 +290,11 @@ pub fn remove_item_from_collection(
     entity_type: &str,
     entity_id: &str,
 ) -> Result<bool, AppError> {
+    let normalized_type = entity_type.trim().to_lowercase();
     let rows_affected = conn.execute(
         "DELETE FROM collection_items
          WHERE collection_id = ?1 AND entity_type = ?2 AND entity_id = ?3",
-        params![collection_id, entity_type, entity_id],
+        params![collection_id, normalized_type, entity_id],
     )?;
 
     Ok(rows_affected > 0)

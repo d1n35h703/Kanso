@@ -3,6 +3,8 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+const MAX_CACHE_ENTRIES: usize = 512;
+
 pub struct MetadataCache {
     entries: HashMap<String, (String, Instant)>,
 }
@@ -26,7 +28,22 @@ impl MetadataCache {
     }
 
     pub fn insert(&mut self, key: String, value: String, ttl: Duration) {
-        let expires_at = Instant::now() + ttl;
+        let now = Instant::now();
+        if self.entries.len() >= MAX_CACHE_ENTRIES {
+            // Evict expired entries first; if still full, evict oldest-expiring entry
+            self.entries.retain(|_, (_, exp)| *exp > now);
+            if self.entries.len() >= MAX_CACHE_ENTRIES {
+                if let Some(oldest_key) = self
+                    .entries
+                    .iter()
+                    .min_by_key(|(_, (_, exp))| *exp)
+                    .map(|(k, _)| k.clone())
+                {
+                    self.entries.remove(&oldest_key);
+                }
+            }
+        }
+        let expires_at = now + ttl;
         self.entries.insert(key, (value, expires_at));
     }
 

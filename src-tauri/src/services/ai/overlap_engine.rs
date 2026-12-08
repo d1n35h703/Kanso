@@ -185,7 +185,10 @@ impl OverlapEngine {
     pub fn tokenize(text: &str) -> HashSet<String> {
         text.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
             .map(|s| s.trim().to_lowercase())
-            .filter(|s| s.len() >= 3 && !STOP_WORDS.contains(&s.as_str()))
+            .filter(|s| {
+                (s.len() >= 3 || KNOWN_TECHS.contains(&s.as_str()))
+                    && !STOP_WORDS.contains(&s.as_str())
+            })
             .collect()
     }
 

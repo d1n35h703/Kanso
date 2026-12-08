@@ -540,11 +540,13 @@ impl LocalRepoScanner {
             let path = entry.path();
             let file_name = entry.file_name().to_string_lossy().to_string();
 
-            // 1. Symlink escape check
+            // 1. Symlink escape & sensitive-target check
             if entry.file_type().map(|ft| ft.is_symlink()).unwrap_or(false) {
                 if let Ok(resolved) = fs::canonicalize(&path) {
-                    if !resolved.starts_with(canonical_root) {
-                        // Skip symlink escaping the repository root!
+                    if !resolved.starts_with(canonical_root)
+                        || is_sensitive_path(&resolved, canonical_root)
+                    {
+                        // Skip symlink escaping root OR pointing to a sensitive file (e.g. .env, secrets)
                         continue;
                     }
                 } else {

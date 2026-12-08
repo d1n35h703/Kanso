@@ -106,7 +106,7 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
     loadPlatformStatus();
   }, [loadPlatformStatus]);
 
-  // 2. Real-time sensitivity classification as user types
+  // 2. Real-time sensitivity classification as user types (with cancellation guard)
   useEffect(() => {
     const trimmed = promptInput.trim();
     if (!trimmed) {
@@ -114,7 +114,9 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
       return;
     }
 
+    let cancelled = false;
     const timer = setTimeout(async () => {
+      if (cancelled) return;
       if (!isTauriEnv) {
         setLiveSensitivity({
           level: trimmed.includes('sk-') ? 'secret' : trimmed.includes('fn ') ? 'private' : 'public',
@@ -133,13 +135,20 @@ export function AiPage({ isTauriEnv = true }: AiPageProps) {
         const analysis = await invoke<PrivacyAnalysis>('classify_text_sensitivity_cmd', {
           text: trimmed,
         });
-        setLiveSensitivity(analysis);
+        if (!cancelled) {
+          setLiveSensitivity(analysis);
+        }
       } catch (e) {
-        console.error('Classification error:', e);
+        if (!cancelled) {
+          console.error('Classification error:', e);
+        }
       }
     }, 250);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [promptInput, isTauriEnv]);
 
   // 3. Submit prompt and generate structured proposal or answer

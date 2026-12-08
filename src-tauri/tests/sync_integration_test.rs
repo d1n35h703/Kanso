@@ -1705,3 +1705,55 @@ fn test_20_review_status_lifecycle_and_invariants() {
         Some(conv.entity_id.as_str())
     );
 }
+
+#[test]
+fn test_clear_inbox_history_removes_only_reviewed_and_preserves_watermark() {
+    let temp_dir = tempdir().unwrap();
+    let db_path = temp_dir.path().join("test_clear_history.db");
+    let mut db_manager = DbManager::new(&db_path).unwrap();
+    let conn = db_manager.connection_mut();
+
+    let captures = vec![
+        CaptureDto {
+            seq: 1,
+            source: "telegram".to_string(),
+            external_id: "pending_1".to_string(),
+            payload: json!({"raw_text": "Waiting message"}),
+            received_at: 1700000001,
+        },
+        CaptureDto {
+            seq: 2,
+            source: "telegram".to_string(),
+            external_id: "approved_2".to_string(),
+            payload: json!({"raw_text": "Accepted message"}),
+            received_at: 1700000002,
+        },
+        CaptureDto {
+            seq: 3,
+            source: "telegram".to_string(),
+            external_id: "rejected_3".to_string(),
+            payload: json!({"raw_text": "Rejected message"}),
+            received_at: 1700000003,
+        },
+    ];
+
+    SyncEngine::commit_page_atomic(conn, &captures, 3).unwrap();
+    SyncEngine::update_inbox_review(conn, "telegram", "approved_2", "approved", None, None)
+        .unwrap();
+    SyncEngine::update_inbox_review(conn, "telegram", "rejected_3", "rejected", None, None)
+        .unwrap();
+
+    // Clear history must remove only approved and rejected rows
+    let deleted = SyncEngine::clear_inbox_history(conn).unwrap();
+    assert_eq!(deleted, 2);
+
+    // Waiting message remains intact
+    let remaining = SyncEngine::list_inbox(conn, None, 100).unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].external_id, "pending_1");
+    assert_eq!(remaining[0].review_status, "pending_review");
+
+    // Durable watermark is preserved so cleared items are never re-pulled
+    let durable_seq = SyncEngine::get_local_durable_seq(conn).unwrap();
+    assert_eq!(durable_seq, 3);
+}

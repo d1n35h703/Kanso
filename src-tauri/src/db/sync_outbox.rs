@@ -611,6 +611,7 @@ pub fn list_pending_for_push(
                 AND prev.entity_id = o.entity_id
                 AND (
                     prev.status = 'in_flight'
+                    OR prev.status = 'failed'
                     OR (prev.status = 'conflict' AND EXISTS (
                         SELECT 1 FROM sync_conflicts sc
                         WHERE sc.entity_type = prev.entity_type

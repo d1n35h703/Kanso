@@ -144,8 +144,8 @@ impl ArtworkDownloader {
             .redirect(reqwest::redirect::Policy::custom(move |attempt| {
                 if attempt.previous().len() >= 3 {
                     attempt.error("Too many redirects")
-                } else if attempt.url().scheme() != "https" && !allow_localhost {
-                    attempt.error("Insecure redirect rejected")
+                } else if Self::validate_url(attempt.url().as_str(), allow_localhost).is_err() {
+                    attempt.error("Redirect target rejected by artwork host allowlist")
                 } else {
                     attempt.follow()
                 }
@@ -153,7 +153,7 @@ impl ArtworkDownloader {
             .build()
             .map_err(|e| AppError::System(format!("Failed to build HTTP client: {}", e)))?;
 
-        let resp = client
+        let mut resp = client
             .get(valid_url)
             .send()
             .await
@@ -176,15 +176,18 @@ impl ArtworkDownloader {
             }
         }
 
-        let bytes = resp.bytes().await.map_err(|e| {
+        // Stream response incrementally so spoofed/missing Content-Length cannot exhaust memory
+        let mut bytes: Vec<u8> = Vec::new();
+        while let Some(chunk) = resp.chunk().await.map_err(|e| {
             AppError::System(format!("Failed to read artwork response body: {}", e))
-        })?;
-
-        if bytes.len() > MAX_ARTWORK_BYTES {
-            return Err(AppError::Validation(format!(
-                "Artwork payload exceeded size limit: {} bytes",
-                bytes.len()
-            )));
+        })? {
+            if bytes.len() + chunk.len() > MAX_ARTWORK_BYTES {
+                return Err(AppError::Validation(format!(
+                    "Artwork payload exceeded size limit: > {} bytes",
+                    MAX_ARTWORK_BYTES
+                )));
+            }
+            bytes.extend_from_slice(&chunk);
         }
 
         // Verify magic bytes
@@ -207,10 +210,16 @@ impl ArtworkDownloader {
             }
         }
 
-        // Write file atomically if not already present
+        // Write file atomically via temp sibling + rename if not already present
         if !file_path.exists() {
-            fs::write(&file_path, &bytes).map_err(|e| {
+            let tmp_path = cache_dir.join(format!(".{}.{}.tmp", hash, uuid::Uuid::new_v4()));
+            fs::write(&tmp_path, &bytes).map_err(|e| {
+                let _ = fs::remove_file(&tmp_path);
                 AppError::System(format!("Failed to save cached artwork to disk: {}", e))
+            })?;
+            fs::rename(&tmp_path, &file_path).map_err(|e| {
+                let _ = fs::remove_file(&tmp_path);
+                AppError::System(format!("Failed to finalize cached artwork file: {}", e))
             })?;
         }
 

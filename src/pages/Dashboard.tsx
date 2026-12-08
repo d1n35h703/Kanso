@@ -71,12 +71,28 @@ export function Dashboard({ appInfo, dbStatus, events, onRefresh, isTauriEnv }: 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfigModal, setShowConfigModal] = useState(false);
 
-  // Widget Layout state persisted in localStorage
+  // Widget Layout state persisted in localStorage (validated against schema)
   const [widgets, setWidgets] = useState<WidgetConfig[]>(() => {
     try {
       const saved = localStorage.getItem("dashboard_widget_layout_v1");
       if (saved) {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          const validIds = new Set<WidgetId>(DEFAULT_WIDGETS.map((w) => w.id));
+          const validItems = parsed.filter(
+            (w): w is WidgetConfig =>
+              typeof w === "object" &&
+              w !== null &&
+              validIds.has(w.id) &&
+              typeof w.title === "string" &&
+              typeof w.visible === "boolean"
+          );
+          if (validItems.length > 0) {
+            const seen = new Set(validItems.map((w) => w.id));
+            const missing = DEFAULT_WIDGETS.filter((w) => !seen.has(w.id));
+            return [...validItems, ...missing];
+          }
+        }
       }
     } catch {
       // Fallback to default

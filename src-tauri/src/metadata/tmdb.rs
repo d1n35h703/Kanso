@@ -94,14 +94,9 @@ impl TmdbService {
         // 2. Enforce zero-cost rate limiting
         check_rate_limit("tmdb")?;
 
-        // 3. Dispatch request
+        // 3. Dispatch request (pass api_key via query builder and strip URL from network errors)
         let clean_base = base_url.trim_end_matches('/');
-        let encoded_query =
-            url::form_urlencoded::byte_serialize(trimmed.as_bytes()).collect::<String>();
-        let url = format!(
-            "{}/3/search/movie?api_key={}&query={}&include_adult=false",
-            clean_base, api_key, encoded_query
-        );
+        let url = format!("{}/3/search/movie", clean_base);
 
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(5))
@@ -110,10 +105,17 @@ impl TmdbService {
 
         let resp = client
             .get(&url)
+            .query(&[
+                ("api_key", api_key),
+                ("query", trimmed),
+                ("include_adult", "false"),
+            ])
             .header("Accept", "application/json")
             .send()
             .await
-            .map_err(|e| AppError::System(format!("TMDB network request failed: {}", e)))?;
+            .map_err(|e| {
+                AppError::System(format!("TMDB network request failed: {}", e.without_url()))
+            })?;
 
         if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
             return Err(AppError::System(
@@ -204,12 +206,7 @@ impl TmdbService {
         check_rate_limit("tmdb")?;
 
         let clean_base = base_url.trim_end_matches('/');
-        let encoded_query =
-            url::form_urlencoded::byte_serialize(trimmed.as_bytes()).collect::<String>();
-        let url = format!(
-            "{}/3/search/tv?api_key={}&query={}&include_adult=false",
-            clean_base, api_key, encoded_query
-        );
+        let url = format!("{}/3/search/tv", clean_base);
 
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(5))
@@ -218,10 +215,17 @@ impl TmdbService {
 
         let resp = client
             .get(&url)
+            .query(&[
+                ("api_key", api_key),
+                ("query", trimmed),
+                ("include_adult", "false"),
+            ])
             .header("Accept", "application/json")
             .send()
             .await
-            .map_err(|e| AppError::System(format!("TMDB network request failed: {}", e)))?;
+            .map_err(|e| {
+                AppError::System(format!("TMDB network request failed: {}", e.without_url()))
+            })?;
 
         if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
             return Err(AppError::System(

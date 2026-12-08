@@ -127,7 +127,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
     setFormArtwork("");
     setFormStudio("");
     setFormFormat("TV");
-    setFormSeason("Fall");
+    setFormSeason("");
     setFormYear("");
     setFormTotal("");
     setFormWatched(0);
@@ -149,7 +149,7 @@ export const AnimePage: React.FC<{ isTauriEnv?: boolean }> = () => {
     setFormArtwork(item.remote_artwork_url ?? "");
     setFormStudio(item.studio ?? "");
     setFormFormat(item.format);
-    setFormSeason(item.season ?? "Fall");
+    setFormSeason(item.season ?? "");
     setFormYear(item.release_year ?? "");
     setFormTotal(item.episodes_total ?? "");
     setFormWatched(item.episodes_watched);

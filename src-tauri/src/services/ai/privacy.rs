@@ -39,6 +39,27 @@ static SECRET_PATTERNS: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| 
                 .unwrap(),
             "Detected potential plaintext password or secret key assignment",
         ),
+        (
+            Regex::new(r"\bAIza[0-9A-Za-z\-_]{35}\b").unwrap(),
+            "Detected Google/Gemini API key",
+        ),
+        (
+            Regex::new(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b").unwrap(),
+            "Detected Telegram bot token",
+        ),
+        (
+            Regex::new(r"\bAKIA[0-9A-Z]{16}\b").unwrap(),
+            "Detected AWS access key ID",
+        ),
+        (
+            Regex::new(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")
+                .unwrap(),
+            "Detected JSON Web Token (JWT)",
+        ),
+        (
+            Regex::new(r"://[^\s:/@]+:[^\s/@]+@").unwrap(),
+            "Detected URI with embedded credentials",
+        ),
     ]
 });
 

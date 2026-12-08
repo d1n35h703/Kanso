@@ -324,14 +324,25 @@ impl SyncEngine {
             r#"
             UPDATE sync_inbox
                SET review_status = ?1,
-                   user_notes = COALESCE(?2, user_notes),
-                   user_tags = COALESCE(?3, user_tags)
+                   user_notes = CASE WHEN ?2 IS NULL THEN user_notes ELSE NULLIF(TRIM(?2), '') END,
+                   user_tags = CASE WHEN ?3 IS NULL THEN user_tags ELSE NULLIF(TRIM(?3), '') END
              WHERE source = ?4 AND external_id = ?5
             "#,
             params![status_norm, user_notes, user_tags, source, external_id],
         )?;
 
         Ok(rows_affected > 0)
+    }
+
+    /// Clears all reviewed (approved and rejected) items from `sync_inbox`.
+    /// Leaves `pending_review` items and the durable sync watermark untouched so
+    /// cleared messages are never re-pulled from the cloud bridge.
+    pub fn clear_inbox_history(conn: &Connection) -> Result<usize, rusqlite::Error> {
+        let deleted = conn.execute(
+            "DELETE FROM sync_inbox WHERE review_status IN ('approved', 'rejected')",
+            [],
+        )?;
+        Ok(deleted)
     }
 
     /// Converts an approved inbox capture into a permanent library entity using existing domain services.
@@ -1103,14 +1114,33 @@ impl SyncEngine {
                     let parsed_payload: serde_json::Value = serde_json::from_str(&m.payload)
                         .unwrap_or_else(|_| serde_json::json!({}));
                     let sync_hash = crate::db::sync_outbox::compute_sync_hash(&m.payload);
-                    let version: u64 = conn
-                        .query_row(
-                            "SELECT version FROM entity_sync_state WHERE entity_type = ?1 AND entity_id = ?2",
-                            params![&m.entity_type, &m.entity_id],
-                            |r| r.get::<_, i64>(0),
-                        )
-                        .map(|v| v as u64)
-                        .unwrap_or(m.base_version + 1);
+                    let version: u64 = if m.operation == "create" {
+                        // Cloud Worker strictly requires create mutations to have base_version=0, version=1
+                        1
+                    } else {
+                        // If subsequent pending mutations exist for the same entity (offline multi-edit),
+                        // each mutation must step cleanly from base_version -> base_version + 1.
+                        let has_later_pending: i64 = conn
+                            .query_row(
+                                "SELECT COUNT(*) FROM sync_outbox WHERE entity_type = ?1 AND entity_id = ?2 AND status = 'pending' AND base_version > ?3",
+                                params![&m.entity_type, &m.entity_id, m.base_version as i64],
+                                |r| r.get(0),
+                            )
+                            .unwrap_or(0);
+                        if has_later_pending > 0 {
+                            m.base_version + 1
+                        } else {
+                            let state_version = conn
+                                .query_row(
+                                    "SELECT version FROM entity_sync_state WHERE entity_type = ?1 AND entity_id = ?2",
+                                    params![&m.entity_type, &m.entity_id],
+                                    |r| r.get::<_, i64>(0),
+                                )
+                                .map(|v| v as u64)
+                                .unwrap_or(m.base_version + 1);
+                            std::cmp::max(state_version, m.base_version + 1)
+                        }
+                    };
 
                     PushMutationDto {
                         mutation_id: m.mutation_id.clone(),
@@ -1186,6 +1216,8 @@ impl SyncEngine {
                 let now = Utc::now().to_rfc3339();
 
                 let mut conflict_ids = std::collections::HashSet::new();
+                let applied_set: std::collections::HashSet<&String> =
+                    conf.applied_mutation_ids.iter().collect();
 
                 for c in &conf.conflicts {
                     conflict_ids.insert(c.mutation_id.clone());
@@ -1194,7 +1226,7 @@ impl SyncEngine {
                     let matched_outbox = pending_mutations
                         .iter()
                         .find(|m| m.mutation_id == c.mutation_id);
-                    let (local_v, local_payload_val) = match matched_outbox {
+                    let (fallback_v, local_payload_val) = match matched_outbox {
                         Some(m) => {
                             let p: serde_json::Value =
                                 serde_json::from_str(&m.payload).unwrap_or(serde_json::json!({}));
@@ -1202,6 +1234,16 @@ impl SyncEngine {
                         }
                         None => (1, serde_json::json!({})),
                     };
+
+                    // Query current entity_sync_state.version so conflict remains resolvable after local edits
+                    let local_v: u64 = conn
+                        .query_row(
+                            "SELECT version FROM entity_sync_state WHERE entity_type = ?1 AND entity_id = ?2",
+                            params![&c.entity_type, &c.entity_id],
+                            |r| r.get::<_, i64>(0),
+                        )
+                        .map(|v| v as u64)
+                        .unwrap_or(fallback_v);
 
                     let local_payload_str =
                         crate::db::sync_outbox::to_canonical_json_string(&local_payload_val)
@@ -1237,9 +1279,21 @@ impl SyncEngine {
                     )?;
                 }
 
-                // Any items not in conflict: reset to pending
+                // Mark already-applied mutations as 'applied'; reset remaining non-conflicting items to 'pending'
                 for m in &pending_mutations {
-                    if !conflict_ids.contains(&m.mutation_id) {
+                    if conflict_ids.contains(&m.mutation_id) {
+                        continue;
+                    }
+                    if applied_set.contains(&m.mutation_id) {
+                        conn.execute(
+                            "UPDATE sync_outbox SET status = 'applied', updated_at = ?1 WHERE id = ?2",
+                            params![&now, &m.id],
+                        )?;
+                        conn.execute(
+                            "UPDATE entity_sync_state SET last_synced_at = ?1 WHERE entity_type = ?2 AND entity_id = ?3",
+                            params![&now, &m.entity_type, &m.entity_id],
+                        )?;
+                    } else {
                         conn.execute(
                             "UPDATE sync_outbox SET status = 'pending', updated_at = ?1 WHERE id = ?2",
                             params![&now, &m.id],
@@ -1256,7 +1310,7 @@ impl SyncEngine {
                 Ok(EntityPushSummary {
                     status: SyncStatus::PartialSuccess,
                     pushed_count: pending_mutations.len(),
-                    applied_count: 0,
+                    applied_count: applied_set.len(),
                     conflict_count: conflict_ids.len(),
                     pending_remaining: remaining as usize,
                     error_message: Some("One or more mutations encountered conflicts".into()),
@@ -1603,7 +1657,58 @@ impl SyncEngine {
             if is_conflict {
                 conflict_count += 1;
                 let local_v = existing_sync.as_ref().map(|s| s.0).unwrap_or(0);
-                let diff = Self::compute_field_diff(&serde_json::json!({}), &m.payload);
+                let local_is_deleted = existing_sync.as_ref().map(|s| s.1 == 1).unwrap_or(false);
+                let local_snapshot_val: serde_json::Value = if local_is_deleted {
+                    serde_json::json!({})
+                } else {
+                    match m.entity_type.as_str() {
+                        "website" => crate::db::websites::get_website(&tx, &m.entity_id)
+                            .ok()
+                            .flatten()
+                            .and_then(|v| serde_json::to_value(v).ok())
+                            .unwrap_or_else(|| serde_json::json!({})),
+                        "project" => crate::db::projects::get_project(&tx, &m.entity_id)
+                            .ok()
+                            .flatten()
+                            .and_then(|v| serde_json::to_value(v).ok())
+                            .unwrap_or_else(|| serde_json::json!({})),
+                        "idea" => crate::db::ideas::get_idea(&tx, &m.entity_id)
+                            .ok()
+                            .flatten()
+                            .and_then(|v| serde_json::to_value(v).ok())
+                            .unwrap_or_else(|| serde_json::json!({})),
+                        "game" => crate::db::games::get_game(&tx, &m.entity_id)
+                            .ok()
+                            .flatten()
+                            .and_then(|v| serde_json::to_value(v).ok())
+                            .unwrap_or_else(|| serde_json::json!({})),
+                        "movie" => crate::db::movies::get_movie(&tx, &m.entity_id)
+                            .ok()
+                            .flatten()
+                            .and_then(|v| serde_json::to_value(v).ok())
+                            .unwrap_or_else(|| serde_json::json!({})),
+                        "series" => crate::db::series::get_series(&tx, &m.entity_id)
+                            .ok()
+                            .flatten()
+                            .and_then(|v| serde_json::to_value(v).ok())
+                            .unwrap_or_else(|| serde_json::json!({})),
+                        "anime" => crate::db::anime::get_anime(&tx, &m.entity_id)
+                            .ok()
+                            .flatten()
+                            .and_then(|v| serde_json::to_value(v).ok())
+                            .unwrap_or_else(|| serde_json::json!({})),
+                        "book" => crate::db::books::get_book(&tx, &m.entity_id)
+                            .ok()
+                            .flatten()
+                            .and_then(|v| serde_json::to_value(v).ok())
+                            .unwrap_or_else(|| serde_json::json!({})),
+                        _ => serde_json::json!({}),
+                    }
+                };
+                let local_snapshot_str =
+                    crate::db::sync_outbox::to_canonical_json_string(&local_snapshot_val)
+                        .unwrap_or_else(|_| "{}".to_string());
+                let diff = Self::compute_field_diff(&local_snapshot_val, &m.payload);
                 let diff_str = serde_json::to_string(&diff).unwrap_or_else(|_| "{}".to_string());
                 let now = Utc::now().to_rfc3339();
 
@@ -1614,7 +1719,7 @@ impl SyncEngine {
                     m.base_version as i64,
                     local_v,
                     m.version,
-                    "{}",
+                    &local_snapshot_str,
                     &canonical_payload_str,
                     &diff_str,
                     &m.device_id,

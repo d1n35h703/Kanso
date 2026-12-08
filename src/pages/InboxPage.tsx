@@ -38,6 +38,8 @@ import {
   AlertCircle,
   Check,
   Copy,
+  History,
+  Trash2,
 } from "lucide-react";
 
 interface InboxPageProps {
@@ -75,8 +77,13 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
   const [selectedConflict, setSelectedConflict] = useState<ActiveConflictRecord | null>(null);
   const [isResolvingConflict, setIsResolvingConflict] = useState<boolean>(false);
 
+  // View Mode (Inbox shows only waiting messages; History holds accepted/rejected)
+  const [viewMode, setViewMode] = useState<"inbox" | "history">("inbox");
+  const [historyFilter, setHistoryFilter] = useState<"all" | "approved" | "rejected">("all");
+  const [confirmClearHistory, setConfirmClearHistory] = useState<boolean>(false);
+  const [isClearingHistory, setIsClearingHistory] = useState<boolean>(false);
+
   // Filters
-  const [statusFilter, setStatusFilter] = useState<ReviewStatus | "all">("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
@@ -98,9 +105,16 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
     setIsLoading(true);
     setErrorMessage(null);
     try {
+      const requestedStatus =
+        viewMode === "inbox"
+          ? "pending_review"
+          : historyFilter === "all"
+          ? null
+          : historyFilter;
+
       const [inboxItems, info, conflictList] = await Promise.all([
         invoke<SyncInboxItem[]>("list_sync_inbox", {
-          reviewStatus: statusFilter === "all" ? null : statusFilter,
+          reviewStatus: requestedStatus,
           limit: 100,
         }),
         invoke<SyncStateInfo>("get_sync_status"),
@@ -111,10 +125,14 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
       setStatusInfo(info);
       setConflicts(Array.isArray(conflictList) ? conflictList : []);
     } catch (err) {
-      if (!isTauriEnv) {
-        console.warn("Preview environment detected: loading mock captures");
+      if (isTauriEnv) {
+        setErrorMessage(`Could not load inbox: ${String(err)}`);
+        setItems([]);
+        setConflicts([]);
+        return;
       }
-      // Browser preview fallback data
+      console.warn("Preview environment detected: loading mock captures");
+      // Browser preview fallback data (only when running outside Tauri)
       setItems([
         {
           source: "telegram",
@@ -163,7 +181,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [statusFilter, isTauriEnv]);
+  }, [viewMode, historyFilter, isTauriEnv]);
 
   // Conflict Resolution Handler
   const handleResolveConflict = async (strategy: ConflictResolutionStrategy) => {
@@ -216,24 +234,45 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
       const summary = await invoke<SyncSummary>("sync_now");
       if (summary.status === "success") {
         setSuccessMessage(
-          `Sync complete: pulled ${summary.pulled_count} captures (${summary.inserted_count} new, ${summary.duplicates_count} duplicates). Watermark advanced to #${summary.new_watermark}.`
+          summary.inserted_count > 0
+            ? `Synced ${summary.inserted_count} new message${summary.inserted_count === 1 ? "" : "s"}.`
+            : "Already up to date."
         );
       } else if (summary.status === "up_to_date") {
-        setSuccessMessage("Local library is fully up to date with cloud bridge.");
+        setSuccessMessage("Already up to date.");
       } else if (summary.status === "skipped_locked") {
-        setErrorMessage("Synchronization skipped: another process holds the sync lock.");
+        setErrorMessage("Sync is already running. Please wait a moment.");
       } else if (summary.status === "partial_success") {
-        setSuccessMessage(
-          `Local commits saved through #${summary.new_watermark}. Confirmation pending next cycle: ${summary.error_message}`
-        );
+        setSuccessMessage("Saved new messages locally. Will finish syncing next time.");
       } else {
-        setErrorMessage(`Sync error: ${summary.error_message || "Unknown error"}`);
+        setErrorMessage(`Sync failed: ${summary.error_message || "Unknown error"}`);
       }
       await loadInboxData();
     } catch (err) {
-      setErrorMessage(`Failed to synchronize with bridge: ${String(err)}`);
+      setErrorMessage(`Could not sync: ${String(err)}`);
     } finally {
       setIsSyncing(false);
+    }
+  };
+
+  // Clear History (deletes accepted/rejected rows; keeps waiting messages & library items)
+  const handleClearHistory = async () => {
+    setIsClearingHistory(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      const removed = await invoke<number>("clear_inbox_history");
+      setConfirmClearHistory(false);
+      setSuccessMessage(
+        removed > 0
+          ? `Cleared ${removed} item${removed === 1 ? "" : "s"} from history.`
+          : "History is already empty."
+      );
+      await loadInboxData();
+    } catch (err) {
+      setErrorMessage(`Could not clear history: ${String(err)}`);
+    } finally {
+      setIsClearingHistory(false);
     }
   };
 
@@ -353,7 +392,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
     }
   };
 
-  // Quick action from card list: Approve
+  // Quick action from card list: Accept
   const handleQuickApprove = async (item: SyncInboxItem) => {
     setIsActionPending(true);
     setErrorMessage(null);
@@ -365,10 +404,10 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
         userNotes: item.user_notes,
         userTags: item.user_tags,
       });
-      setSuccessMessage(`Capture #${item.seq ?? item.external_id} marked as Approved.`);
+      setSuccessMessage("Message accepted and moved to History.");
       await loadInboxData();
     } catch (err) {
-      setErrorMessage(`Failed to approve capture: ${String(err)}`);
+      setErrorMessage(`Could not accept message: ${String(err)}`);
     } finally {
       setIsActionPending(false);
     }
@@ -386,16 +425,16 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
         userNotes: item.user_notes,
         userTags: item.user_tags,
       });
-      setSuccessMessage(`Capture #${item.seq ?? item.external_id} marked as Rejected.`);
+      setSuccessMessage("Message rejected and moved to History.");
       await loadInboxData();
     } catch (err) {
-      setErrorMessage(`Failed to reject capture: ${String(err)}`);
+      setErrorMessage(`Could not reject message: ${String(err)}`);
     } finally {
       setIsActionPending(false);
     }
   };
 
-  // Quick action from card list: Convert direct for approved items
+  // Quick action from card list: Save to Library direct for accepted items
   const handleOpenConvertDirect = (item: SyncInboxItem) => {
     handleOpenReview(item);
     setIsConverting(true);
@@ -411,28 +450,28 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
         source: reviewItem.source,
         externalId: reviewItem.external_id,
         reviewStatus: reviewItem.review_status,
-        userNotes: editingNotes.trim() ? editingNotes.trim() : null,
-        userTags: editingTags.trim() ? editingTags.trim() : null,
+        userNotes: editingNotes.trim(),
+        userTags: editingTags.trim(),
       });
-      setSuccessMessage("Review notes and tags updated successfully.");
+      setSuccessMessage("Notes saved.");
       setReviewItem((prev) =>
         prev
           ? {
               ...prev,
-              user_notes: editingNotes.trim() ? editingNotes.trim() : prev.user_notes,
-              user_tags: editingTags.trim() ? editingTags.trim() : prev.user_tags,
+              user_notes: editingNotes.trim() || null,
+              user_tags: editingTags.trim() || null,
             }
           : null
       );
       await loadInboxData();
     } catch (err) {
-      setErrorMessage(`Failed to save notes: ${String(err)}`);
+      setErrorMessage(`Could not save notes: ${String(err)}`);
     } finally {
       setIsActionPending(false);
     }
   };
 
-  // Handle Review Decision (Approve or Reject directly)
+  // Handle Review Decision (Accept or Reject directly)
   const handleReviewDecision = async (status: ReviewStatus) => {
     if (!reviewItem) return;
     setIsActionPending(true);
@@ -442,27 +481,29 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
         source: reviewItem.source,
         externalId: reviewItem.external_id,
         reviewStatus: status,
-        userNotes: editingNotes.trim() ? editingNotes.trim() : null,
-        userTags: editingTags.trim() ? editingTags.trim() : null,
+        userNotes: editingNotes.trim(),
+        userTags: editingTags.trim(),
       });
 
       setSuccessMessage(
-        `Capture ${reviewItem.external_id} marked as ${status === "approved" ? "Approved" : "Rejected"}.`
+        status === "approved"
+          ? "Message accepted and moved to History."
+          : "Message rejected and moved to History."
       );
-      // Keep modal open with updated status so user can proceed directly to Convert if approved
+      // Keep modal open with updated status so user can proceed directly to Save to Library if accepted
       setReviewItem((prev) =>
         prev
           ? {
               ...prev,
               review_status: status,
-              user_notes: editingNotes.trim() ? editingNotes.trim() : prev.user_notes,
-              user_tags: editingTags.trim() ? editingTags.trim() : prev.user_tags,
+              user_notes: editingNotes.trim() || null,
+              user_tags: editingTags.trim() || null,
             }
           : null
       );
       await loadInboxData();
     } catch (err) {
-      setErrorMessage(`Failed to update review status: ${String(err)}`);
+      setErrorMessage(`Could not update message: ${String(err)}`);
     } finally {
       setIsActionPending(false);
     }
@@ -515,14 +556,12 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
         userTags: editingTags.trim() ? editingTags.trim() : null,
       });
 
-      setSuccessMessage(
-        `Successfully converted capture to permanent ${res.entity_type.toUpperCase()} (ID: ${res.entity_id}).`
-      );
+      setSuccessMessage(`Saved to library (${res.entity_type}).`);
       setReviewItem(null);
       setIsConverting(false);
       await loadInboxData();
     } catch (err) {
-      setConversionError(`Conversion failed: ${String(err)}`);
+      setConversionError(`Could not save: ${String(err)}`);
     } finally {
       setIsActionPending(false);
     }
@@ -535,13 +574,27 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
     setTimeout(() => setCopiedText(false), 2000);
   };
 
+  const historyCount = Math.max(
+    0,
+    (statusInfo?.total_inbox_count ?? 0) - (statusInfo?.pending_review_count ?? 0)
+  );
+
   // Filtered Items
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
-      if (sourceFilter !== "all" && item.source !== sourceFilter) {
-        return false;
+      if (viewMode === "inbox") {
+        if (item.review_status !== "pending_review") {
+          return false;
+        }
+      } else {
+        if (item.review_status === "pending_review") {
+          return false;
+        }
+        if (historyFilter !== "all" && item.review_status !== historyFilter) {
+          return false;
+        }
       }
-      if (statusFilter !== "all" && item.review_status !== statusFilter) {
+      if (sourceFilter !== "all" && item.source !== sourceFilter) {
         return false;
       }
       if (searchQuery.trim()) {
@@ -562,7 +615,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
       }
       return true;
     });
-  }, [items, sourceFilter, statusFilter, searchQuery]);
+  }, [items, viewMode, historyFilter, sourceFilter, searchQuery]);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 py-6 text-[#f3f0ea]">
@@ -571,30 +624,25 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
         <div>
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#d98b48]/10 border border-[#d98b48]/30 flex items-center justify-center text-[#d98b48]">
-              <Inbox className="w-5 h-5" />
+              {viewMode === "history" ? <History className="w-5 h-5" /> : <Inbox className="w-5 h-5" />}
             </div>
             <div>
               <h1 className="text-xl font-bold tracking-tight text-[#f3f0ea]">
-                Capture Inbox & Remote Ingress
+                {viewMode === "history" ? "Inbox History" : "Inbox"}
               </h1>
               <p className="text-xs text-[#a0988c]">
-                Review, triage, and convert synchronized Telegram captures into permanent library entities.
+                {viewMode === "history"
+                  ? "Messages you accepted or rejected. Saved library items are never deleted when you clear history."
+                  : "Messages from Telegram. Accept or reject them to keep your inbox clean."}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Sync Status Badges & Sync Action */}
-        <div className="flex items-center gap-3 flex-wrap">
+        {/* Status, History Toggle & Sync Action */}
+        <div className="flex items-center gap-2.5 flex-wrap">
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#16191c] border border-[#202428] text-xs">
-            <span className="text-[#a0988c]">Bridge Watermark:</span>
-            <span className="font-mono font-semibold text-[#f3f0ea]">
-              {`Seq #${statusInfo?.last_local_durable_seq ?? 0}`}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#16191c] border border-[#202428] text-xs">
-            <span className="text-[#a0988c]">Pending Review:</span>
+            <span className="text-[#a0988c]">Waiting:</span>
             <span
               className={`font-mono font-bold ${
                 (statusInfo?.pending_review_count ?? 0) > 0 ? "text-[#d98b48]" : "text-emerald-400"
@@ -605,13 +653,36 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
           </div>
 
           <Button
+            variant="outline"
+            onClick={() => {
+              setActiveTab("captures");
+              setConfirmClearHistory(false);
+              setViewMode((prev) => (prev === "inbox" ? "history" : "inbox"));
+            }}
+            aria-pressed={viewMode === "history"}
+            className={`flex items-center gap-2 text-xs font-medium ${
+              viewMode === "history"
+                ? "bg-[#d98b48]/15 border-[#d98b48] text-[#d98b48] hover:bg-[#d98b48]/25"
+                : "border-[#30363d] text-[#f3f0ea] hover:bg-[#1a1e22]"
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>History</span>
+            {historyCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-[#252a2f] text-[#f3f0ea] font-bold">
+                {historyCount}
+              </span>
+            )}
+          </Button>
+
+          <Button
             variant="default"
             onClick={handleSyncNow}
             disabled={isSyncing}
             className="flex items-center gap-2 text-xs bg-[#d98b48] hover:bg-[#c47a38] text-[#101214] font-semibold"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
-            {isSyncing ? "Synchronizing..." : "Sync Now"}
+            {isSyncing ? "Syncing..." : "Sync"}
           </Button>
         </div>
       </div>
@@ -647,20 +718,24 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
         </div>
       )}
 
-      {/* Primary Inbox Tabs (Captures vs Conflicts) */}
+      {/* Primary Inbox Tabs (Messages vs Sync Conflicts) */}
       <div className="flex items-center gap-2 border-b border-[#202428] pb-0" role="tablist" aria-label="Inbox Views">
         <button
           role="tab"
-          aria-selected={activeTab === "captures"}
-          onClick={() => setActiveTab("captures")}
+          aria-selected={activeTab === "captures" && viewMode === "inbox"}
+          onClick={() => {
+            setActiveTab("captures");
+            setViewMode("inbox");
+            setConfirmClearHistory(false);
+          }}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-b-2 -mb-[1px] ${
-            activeTab === "captures"
+            activeTab === "captures" && viewMode === "inbox"
               ? "border-[#d98b48] text-[#d98b48] bg-[#d98b48]/10"
               : "border-transparent text-[#a0988c] hover:text-[#f3f0ea] hover:bg-[#16191c]"
           }`}
         >
           <Inbox className="w-4 h-4" />
-          <span>Captures & Ingress</span>
+          <span>Messages</span>
           {(statusInfo?.pending_review_count ?? 0) > 0 && (
             <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-[#d98b48]/20 text-[#d98b48] font-bold">
               {statusInfo?.pending_review_count}
@@ -671,7 +746,10 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
         <button
           role="tab"
           aria-selected={activeTab === "conflicts"}
-          onClick={() => setActiveTab("conflicts")}
+          onClick={() => {
+            setActiveTab("conflicts");
+            setConfirmClearHistory(false);
+          }}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-b-2 -mb-[1px] ${
             activeTab === "conflicts"
               ? "border-[#d98b48] text-[#d98b48] bg-[#d98b48]/10"
@@ -679,7 +757,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
           }`}
         >
           <ArrowLeftRight className="w-4 h-4" />
-          <span>Entity Conflicts</span>
+          <span>Sync Conflicts</span>
           {conflicts.length > 0 && (
             <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-rose-500/20 text-rose-400 font-bold">
               {conflicts.length}
@@ -698,42 +776,43 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
       ) : (
         <>
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[#16191c] p-3 rounded-xl border border-[#202428]">
-        {/* Status Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-          {(
-            [
-              { id: "all", label: "All Captures" },
-              { id: "pending_review", label: "Pending Review" },
-              { id: "approved", label: "Approved" },
-              { id: "rejected", label: "Rejected" },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0 ${
-                statusFilter === tab.id
-                  ? "bg-[#252a2f] text-[#f3f0ea] border border-[#30363d]"
-                  : "text-[#a0988c] hover:text-[#f3f0ea] hover:bg-[#1b1f23]"
-              }`}
-            >
-              {tab.label}
-              {tab.id === "pending_review" && (statusInfo?.pending_review_count ?? 0) > 0 && (
-                <span className="ml-1.5 px-1.5 py-0.2 rounded-full bg-[#d98b48]/20 text-[#d98b48] text-[10px] font-bold">
-                  {statusInfo?.pending_review_count}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        {/* Left side: History filter tabs OR Inbox label */}
+        {viewMode === "history" ? (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+            {(
+              [
+                { id: "all", label: "All History" },
+                { id: "approved", label: "Accepted" },
+                { id: "rejected", label: "Rejected" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setHistoryFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0 ${
+                  historyFilter === tab.id
+                    ? "bg-[#252a2f] text-[#f3f0ea] border border-[#30363d]"
+                    : "text-[#a0988c] hover:text-[#f3f0ea] hover:bg-[#1b1f23]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-xs text-[#a0988c] px-1">
+            <span className="font-medium text-[#f3f0ea]">New Messages</span>
+            <span>({filteredItems.length})</span>
+          </div>
+        )}
 
-        {/* Search & Source filter */}
-        <div className="flex items-center gap-2">
+        {/* Search, Source filter & Clear All (in History) */}
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="relative flex-1 md:w-64">
             <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#a0988c]" />
             <input
               type="text"
-              placeholder="Search captures, notes, URLs..."
+              placeholder="Search messages, notes, links..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-[#101214] border border-[#252a2f] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[#f3f0ea] placeholder-[#605a52] focus:outline-none focus:border-[#d98b48]"
@@ -751,34 +830,90 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
             <option value="web">Web</option>
             <option value="cli">CLI</option>
           </select>
+
+          {viewMode === "history" && (
+            <Button
+              variant="outline"
+              onClick={() => setConfirmClearHistory(true)}
+              disabled={isClearingHistory || (historyCount === 0 && filteredItems.length === 0)}
+              className="text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 border-rose-900/50 disabled:opacity-40"
+            >
+              <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+              Clear All
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Inbox Captures List */}
+      {/* Inline Confirmation for Clear All History */}
+      {viewMode === "history" && confirmClearHistory && (
+        <div
+          role="alertdialog"
+          aria-label="Confirm clear history"
+          className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex items-center gap-2 text-rose-200">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            <span>
+              Clear all history? Items already saved to your library won&apos;t be deleted.
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="outline"
+              onClick={() => setConfirmClearHistory(false)}
+              disabled={isClearingHistory}
+              className="text-xs border-[#30363d] text-[#a0988c]"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="default"
+              onClick={handleClearHistory}
+              disabled={isClearingHistory}
+              className="text-xs bg-rose-600 hover:bg-rose-500 text-white font-semibold"
+            >
+              {isClearingHistory ? "Clearing..." : "Yes, Clear All"}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Inbox Messages List */}
       {isLoading ? (
         <div className="py-20 flex flex-col items-center justify-center gap-3 text-[#a0988c]">
           <RefreshCw className="w-6 h-6 animate-spin text-[#d98b48]" />
-          <p className="text-xs">Loading local synchronized inbox...</p>
+          <p className="text-xs">Loading messages...</p>
         </div>
       ) : filteredItems.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-[#202428] rounded-xl bg-[#121517]/50 flex flex-col items-center justify-center">
           <div className="w-12 h-12 rounded-full bg-[#1c2024] flex items-center justify-center text-[#605a52] mb-3">
-            <Inbox className="w-6 h-6" />
+            {viewMode === "history" ? <History className="w-6 h-6" /> : <Inbox className="w-6 h-6" />}
           </div>
-          <h3 className="text-sm font-semibold text-[#f3f0ea]">No captures found</h3>
+          <h3 className="text-sm font-semibold text-[#f3f0ea]">
+            {searchQuery
+              ? "No matching messages"
+              : viewMode === "history"
+              ? "No history yet"
+              : "All caught up!"}
+          </h3>
           <p className="text-xs text-[#a0988c] max-w-sm mt-1 mb-4">
             {searchQuery
-              ? "No items match your active search and filter criteria."
-              : "Synchronize captures from your Telegram bot or wait for incoming ingress records."}
+              ? "Try a different search or filter."
+              : viewMode === "history"
+              ? "Messages you accept or reject will show up here."
+              : "No new messages waiting. Send something on Telegram and click Sync."}
           </p>
-          <Button
-            variant="outline"
-            onClick={handleSyncNow}
-            className="text-xs border-[#30363d] text-[#f3f0ea] hover:bg-[#1a1e22]"
-          >
-            <RefreshCw className="w-3.5 h-3.5 mr-2" />
-            Check Bridge Now
-          </Button>
+          {viewMode === "inbox" && (
+            <Button
+              variant="outline"
+              onClick={handleSyncNow}
+              className="text-xs border-[#30363d] text-[#f3f0ea] hover:bg-[#1a1e22]"
+            >
+              <RefreshCw className="w-3.5 h-3.5 mr-2" />
+              Check for Messages
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3.5">
@@ -807,12 +942,12 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                       {/* Status Badge */}
                       {item.review_status === "pending_review" && (
                         <span className="px-2 py-0.5 rounded bg-[#d98b48]/15 text-[#d98b48] border border-[#d98b48]/30 font-medium text-[11px]">
-                          Pending Review
+                          Waiting
                         </span>
                       )}
                       {item.review_status === "approved" && (
                         <span className="px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-800/40 font-medium text-[11px] flex items-center gap-1">
-                          <Check className="w-3 h-3" /> Approved
+                          <Check className="w-3 h-3" /> Accepted
                         </span>
                       )}
                       {item.review_status === "rejected" && (
@@ -821,10 +956,10 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                         </span>
                       )}
 
-                      {/* Conversion Tag */}
+                      {/* Saved Tag */}
                       {item.converted_entity_type && (
                         <span className="px-2 py-0.5 rounded bg-blue-950/50 text-blue-400 border border-blue-800/40 text-[11px] font-medium flex items-center gap-1">
-                          Converted: {item.converted_entity_type}
+                          Saved as {item.converted_entity_type}
                         </span>
                       )}
 
@@ -845,18 +980,21 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                       {rawText || "<empty payload text>"}
                     </p>
 
-                    {/* Detected URL link if present */}
-                    {detectedUrl && (
+                    {/* Detected URL link if present — validated http(s) and opened via Rust IPC */}
+                    {detectedUrl && /^https?:\/\//i.test(detectedUrl) && (
                       <div className="flex items-center gap-1.5 text-xs text-[#d98b48]">
                         <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                        <a
-                          href={detectedUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="hover:underline truncate max-w-lg"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            invoke("open_website_url", { url: detectedUrl }).catch((err) =>
+                              setErrorMessage(`Could not open URL: ${String(err)}`)
+                            );
+                          }}
+                          className="hover:underline truncate max-w-lg cursor-pointer bg-transparent border-0 p-0 text-left text-[#d98b48]"
                         >
                           {detectedUrl}
-                        </a>
+                        </button>
                       </div>
                     )}
 
@@ -878,7 +1016,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                     )}
                   </div>
 
-                  {/* Right Column: Review & Conversion action buttons */}
+                  {/* Right Column: Review & Save action buttons */}
                   <div className="flex items-center gap-2 shrink-0 md:self-center flex-wrap">
                     {item.review_status === "pending_review" && (
                       <>
@@ -892,7 +1030,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                           className="text-xs text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/40 border-emerald-900/50"
                         >
                           <Check className="w-3.5 h-3.5 mr-1" />
-                          Approve
+                          Accept
                         </Button>
                         <Button
                           variant="outline"
@@ -918,7 +1056,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                         disabled={isActionPending}
                         className="text-xs bg-[#d98b48] hover:bg-[#c47a38] text-[#101214] font-semibold"
                       >
-                        Convert
+                        Save to Library
                         <ArrowRight className="w-3.5 h-3.5 ml-1" />
                       </Button>
                     )}
@@ -927,7 +1065,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                       onClick={() => handleOpenReview(item)}
                       className="text-xs bg-[#24292e] hover:bg-[#30363d] text-[#f3f0ea] border border-[#353d45]"
                     >
-                      Details
+                      Open
                       <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
                     </Button>
                   </div>
@@ -949,7 +1087,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
               <div className="flex items-center gap-2">
                 <Inbox className="w-4 h-4 text-[#d98b48]" />
                 <h3 className="text-sm font-bold text-[#f3f0ea]">
-                  {isConverting ? "Convert Capture to Permanent Entity" : "Review Ingress Capture"}
+                  {isConverting ? "Save to Library" : "Message Details"}
                 </h3>
               </div>
               <button
@@ -971,7 +1109,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
               {/* Raw Payload Preview Box */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[#a0988c] text-[11px]">
-                  <span>Raw Capture Content ({reviewItem.source} #{reviewItem.external_id})</span>
+                  <span>Message ({reviewItem.source})</span>
                   <button
                     onClick={() => handleCopyText(String(reviewItem.payload?.raw_text || ""))}
                     className="flex items-center gap-1 hover:text-[#f3f0ea]"
@@ -981,31 +1119,37 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                   </button>
                 </div>
                 <div className="bg-[#101214] p-3 rounded-lg border border-[#202428] font-mono whitespace-pre-wrap max-h-40 overflow-y-auto text-[#e2ded6]">
-                  {String(reviewItem.payload?.raw_text || "<empty payload text>")}
+                  {String(reviewItem.payload?.raw_text || "<empty message>")}
                 </div>
               </div>
 
               {/* Metadata Fields */}
               <div className="grid grid-cols-2 gap-3 text-[11px] bg-[#121517] p-3 rounded border border-[#202428]">
                 <div>
-                  <span className="text-[#a0988c]">Received At:</span>
+                  <span className="text-[#a0988c]">Received:</span>
                   <p className="font-semibold">{new Date(reviewItem.created_at).toLocaleString()}</p>
                 </div>
                 <div>
-                  <span className="text-[#a0988c]">Review Status:</span>
-                  <p className="font-semibold uppercase text-[#d98b48]">{reviewItem.review_status}</p>
+                  <span className="text-[#a0988c]">Status:</span>
+                  <p className="font-semibold text-[#d98b48]">
+                    {reviewItem.review_status === "pending_review"
+                      ? "Waiting"
+                      : reviewItem.review_status === "approved"
+                      ? "Accepted"
+                      : "Rejected"}
+                  </p>
                 </div>
                 {reviewItem.payload?.detected_url && (
                   <div className="col-span-2 truncate">
-                    <span className="text-[#a0988c]">Detected URL:</span>
+                    <span className="text-[#a0988c]">Link:</span>
                     <p className="text-[#d98b48] truncate">{String(reviewItem.payload.detected_url)}</p>
                   </div>
                 )}
                 {reviewItem.converted_entity_id && (
                   <div className="col-span-2">
-                    <span className="text-[#a0988c]">Converted Library Record:</span>
+                    <span className="text-[#a0988c]">Saved in Library:</span>
                     <p className="text-blue-400 font-mono font-medium">
-                      {String(reviewItem.converted_entity_type)}: {reviewItem.converted_entity_id}
+                      {String(reviewItem.converted_entity_type)}
                     </p>
                   </div>
                 )}
@@ -1015,27 +1159,27 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
               <div className="space-y-3">
                 <div>
                   <label className="block text-[#a0988c] text-[11px] mb-1 font-medium">
-                    Owner Review Notes:
+                    Notes
                   </label>
                   <textarea
                     rows={2}
                     value={editingNotes}
                     onChange={(e) => setEditingNotes(e.target.value)}
-                    placeholder="Add notes or architectural decisions regarding this capture..."
+                    placeholder="Add a note about this message..."
                     className="w-full bg-[#101214] border border-[#252b31] rounded-lg p-2 text-xs text-[#f3f0ea] focus:border-[#d98b48] focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label className="block text-[#a0988c] text-[11px] mb-1 font-medium">
-                    User Tags (comma-separated):
+                    Tags (comma-separated)
                   </label>
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
                       value={editingTags}
                       onChange={(e) => setEditingTags(e.target.value)}
-                      placeholder="e.g. rust, reference, phase7"
+                      placeholder="e.g. work, watch-later, ideas"
                       className="flex-1 bg-[#101214] border border-[#252b31] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f0ea] focus:border-[#d98b48] focus:outline-none"
                     />
                     <Button
@@ -1044,7 +1188,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                       disabled={isActionPending}
                       className="text-xs border-[#30363d] text-[#f3f0ea] hover:bg-[#1a1e22]"
                     >
-                      Save Notes & Tags
+                      Save Notes
                     </Button>
                   </div>
                 </div>
@@ -1054,7 +1198,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
               {isConverting && (
                 <div className="space-y-4 border-t border-[#252b31] pt-4 animate-in fade-in duration-150">
                   <h4 className="font-semibold text-xs text-[#d98b48] uppercase tracking-wider">
-                    Select Target Destination Entity
+                    Choose where to save
                   </h4>
 
                   {/* Entity Type Picker */}
@@ -1245,7 +1389,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
             {/* Modal Footer / Actions */}
             <div className="px-5 py-3.5 border-t border-[#252b31] bg-[#111315] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                {/* Reject Button: Available for pending or approved (unconverted) captures */}
+                {/* Reject Button: Available for pending or accepted (unsaved) messages */}
                 {reviewItem.review_status !== "rejected" && !reviewItem.converted_entity_id && (
                   <Button
                     variant="outline"
@@ -1254,7 +1398,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                     className="text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 border-rose-900/50"
                   >
                     <XCircle className="w-3.5 h-3.5 mr-1.5" />
-                    Reject Capture
+                    Reject
                   </Button>
                 )}
                 {reviewItem.review_status === "rejected" && (
@@ -1265,7 +1409,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                     className="text-xs text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/40 border-emerald-900/50"
                   >
                     <Check className="w-3.5 h-3.5 mr-1.5" />
-                    Re-Approve Capture
+                    Accept Again
                   </Button>
                 )}
               </div>
@@ -1281,7 +1425,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                         className="text-xs text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/40 border-emerald-900/50"
                       >
                         <Check className="w-3.5 h-3.5 mr-1.5" />
-                        Approve Capture
+                        Accept
                       </Button>
                     )}
 
@@ -1291,16 +1435,16 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                       disabled={isActionPending || reviewItem.review_status !== "approved" || !!reviewItem.converted_entity_id}
                       title={
                         reviewItem.review_status !== "approved"
-                          ? "Capture must be approved before conversion"
+                          ? "Accept this message before saving to library"
                           : reviewItem.converted_entity_id
-                          ? "Already converted"
-                          : "Convert capture to permanent library entity"
+                          ? "Already saved to library"
+                          : "Save this message to your library"
                       }
                       className="text-xs bg-[#d98b48] hover:bg-[#c47a38] text-[#101214] font-semibold disabled:opacity-40"
                     >
                       {reviewItem.converted_entity_id
-                        ? "Already Converted"
-                        : "Convert to Library Entity"}
+                        ? "Already Saved"
+                        : "Save to Library"}
                       <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
                     </Button>
                   </>
@@ -1323,12 +1467,12 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                       {isActionPending ? (
                         <>
                           <RefreshCw className="w-3 h-3 animate-spin" />
-                          Converting...
+                          Saving...
                         </>
                       ) : (
                         <>
                           <Check className="w-3.5 h-3.5" />
-                          Confirm & Save Entity
+                          Save
                         </>
                       )}
                     </Button>

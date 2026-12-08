@@ -56,10 +56,11 @@ if [ -f "${REPO_ROOT}/src-tauri/icons/128x128.png" ]; then
     cp "${REPO_ROOT}/src-tauri/icons/128x128.png" "${BUILD_DIR}/share/icons/hicolor/128x128/apps/${PKG_NAME}.png"
 fi
 
-# 5. Create Standalone Portable Archive (.tar.gz)
+# 5. Create Standalone Portable Archive (.tar.gz) & Compute SHA-256
 ARCHIVE_NAME="${PKG_NAME}-${VERSION}-${ARCH}.tar.gz"
 echo "Creating distribution tarball: ${ARCHIVE_NAME}..."
 tar -czf "${DIST_DIR}/${ARCHIVE_NAME}" -C "${BUILD_DIR}" .
+ARCHIVE_SHA256="$(sha256sum "${DIST_DIR}/${ARCHIVE_NAME}" | awk '{print $1}')"
 
 # 6. Generate Arch Linux PKGBUILD template
 cat << EOF > "${DIST_DIR}/PKGBUILD"
@@ -73,7 +74,7 @@ url="https://github.com/d1n35h703/personal-desktop-hub"
 license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'sqlite' 'openssl')
 source=("${ARCHIVE_NAME}")
-sha256sums=('SKIP')
+sha256sums=('${ARCHIVE_SHA256}')
 
 package() {
     cd "\$srcdir"

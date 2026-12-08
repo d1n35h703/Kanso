@@ -41,14 +41,35 @@ pub fn get_credential_status() -> Result<CredentialStatus, String> {
     CredentialStore::get_status().map_err(|e| e.to_string())
 }
 
+const ALLOWED_PROVIDER_CREDENTIAL_KEYS: &[&str] = &[
+    "tmdb_api_key",
+    "igdb_client_id",
+    "igdb_client_secret",
+    "steam_api_key",
+];
+
+fn validate_provider_credential_key(key: &str) -> Result<&str, String> {
+    let trimmed = key.trim();
+    if ALLOWED_PROVIDER_CREDENTIAL_KEYS.contains(&trimmed) {
+        Ok(trimmed)
+    } else {
+        Err(format!(
+            "Unsupported or restricted provider credential key: '{}'",
+            trimmed
+        ))
+    }
+}
+
 #[tauri::command]
 pub fn set_provider_credential(key: String, secret: String) -> Result<(), String> {
-    CredentialStore::set_secret(&key, &secret).map_err(|e| e.to_string())
+    let valid_key = validate_provider_credential_key(&key)?;
+    CredentialStore::set_secret(valid_key, &secret).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn delete_provider_credential(key: String) -> Result<(), String> {
-    CredentialStore::delete_secret(&key).map_err(|e| e.to_string())
+    let valid_key = validate_provider_credential_key(&key)?;
+    CredentialStore::delete_secret(valid_key).map_err(|e| e.to_string())
 }
 
 // ============================================================================
@@ -555,6 +576,31 @@ pub async fn download_and_cache_artwork_cmd(
     remote_url: String,
     provider: Option<String>,
 ) -> Result<String, String> {
+    let table = match entity_type.trim().to_lowercase().as_str() {
+        "game" => "games",
+        "movie" => "movies",
+        "series" => "series",
+        "anime" => "anime",
+        "book" => "books",
+        other => return Err(format!("Unsupported media entity type: {}", other)),
+    };
+
+    // Verify target entity exists BEFORE downloading artwork to avoid orphaned cached files
+    {
+        let db = state
+            .db
+            .lock()
+            .map_err(|_| "Database lock poisoned".to_string())?;
+        let exists_query = format!("SELECT 1 FROM {} WHERE id = ?1", table);
+        let exists: Option<i64> = db
+            .connection()
+            .query_row(&exists_query, rusqlite::params![&entity_id], |r| r.get(0))
+            .ok();
+        if exists.is_none() {
+            return Err(format!("Media entity {}/{} not found", table, entity_id));
+        }
+    }
+
     let artwork_dir = state
         .db_path
         .parent()
@@ -573,25 +619,23 @@ pub async fn download_and_cache_artwork_cmd(
     let conn = db.connection_mut();
 
     let provider_name = provider.unwrap_or_else(|| "manual".to_string());
-    let table = match entity_type.to_lowercase().as_str() {
-        "game" => "games",
-        "movie" => "movies",
-        "series" => "series",
-        "anime" => "anime",
-        "book" => "books",
-        other => return Err(format!("Unsupported media entity type: {}", other)),
-    };
+    let now = chrono::Utc::now().to_rfc3339();
 
     let query = format!(
-        "UPDATE {} SET local_artwork_path = ?1, remote_artwork_url = ?2, artwork_provider = ?3, updated_at = CURRENT_TIMESTAMP WHERE id = ?4",
+        "UPDATE {} SET local_artwork_path = ?1, remote_artwork_url = ?2, artwork_provider = ?3, updated_at = ?4 WHERE id = ?5",
         table
     );
 
-    conn.execute(
-        &query,
-        rusqlite::params![relative_path, remote_url, provider_name, entity_id],
-    )
-    .map_err(|e| e.to_string())?;
+    let affected = conn
+        .execute(
+            &query,
+            rusqlite::params![relative_path, remote_url, provider_name, now, entity_id],
+        )
+        .map_err(|e| e.to_string())?;
+
+    if affected == 0 {
+        return Err(format!("Media entity {}/{} not found during update", table, entity_id));
+    }
 
     Ok(relative_path)
 }

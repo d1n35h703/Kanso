@@ -259,13 +259,35 @@ pub fn check_and_run_due_scans_cmd(state: State<'_, AppState>) -> Result<usize, 
                         .map_err(|_| "Database lock poisoned".to_string())?;
                     get_linked_projects(db.connection(), &repo.id).unwrap_or_default()
                 };
-                if let Ok(scan_output) = LocalRepoScanner::scan(&repo.id, path, &projects) {
-                    let mut db = state
-                        .db
-                        .lock()
-                        .map_err(|_| "Database lock poisoned".to_string())?;
-                    let _ = persist_scan_output(db.connection_mut(), &scan_output);
-                    count += 1;
+                match LocalRepoScanner::scan(&repo.id, path, &projects) {
+                    Ok(scan_output) => {
+                        let mut db = state
+                            .db
+                            .lock()
+                            .map_err(|_| "Database lock poisoned".to_string())?;
+                        if persist_scan_output(db.connection_mut(), &scan_output).is_ok() {
+                            count += 1;
+                        } else {
+                            let _ = update_repository_status(
+                                db.connection(),
+                                &repo.id,
+                                "failed",
+                                None,
+                                Some("Failed to persist scan output"),
+                            );
+                        }
+                    }
+                    Err(e) => {
+                        if let Ok(db) = state.db.lock() {
+                            let _ = update_repository_status(
+                                db.connection(),
+                                &repo.id,
+                                "failed",
+                                None,
+                                Some(&e.to_string()),
+                            );
+                        }
+                    }
                 }
             }
         }

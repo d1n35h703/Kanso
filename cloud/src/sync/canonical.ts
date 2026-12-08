@@ -21,9 +21,12 @@ export function toCanonicalJson(val: unknown): string {
     return "[" + val.map(toCanonicalJson).join(",") + "]";
   }
   if (typeof val === "object") {
-    const keys = Object.keys(val as Record<string, unknown>).sort();
+    const obj = val as Record<string, unknown>;
+    const keys = Object.keys(obj)
+      .filter((k) => obj[k] !== undefined)
+      .sort();
     const parts = keys.map(
-      (k) => JSON.stringify(k) + ":" + toCanonicalJson((val as Record<string, unknown>)[k])
+      (k) => JSON.stringify(k) + ":" + toCanonicalJson(obj[k])
     );
     return "{" + parts.join(",") + "}";
   }

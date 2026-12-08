@@ -751,23 +751,27 @@ pub fn review_proposal(
             other => AppError::from(other),
         })?;
 
-    // 2. If approved, apply permitted changes to the project profile
-    if approved {
-        match proposal.proposal_type.as_str() {
-            "tech_stack" => {
-                conn.execute(
+    if proposal.status != "pending" {
+        return Err(AppError::Validation(format!(
+            "Proposal '{}' has already been reviewed (status: {})",
+            proposal_id, proposal.status
+        )));
+    }
+
+    conn.execute_batch("SAVEPOINT sp_review_proposal;")?;
+    let res = (|| -> Result<ProfileProposalRecord, AppError> {
+        // 2. If approved, apply permitted changes to the project profile
+        if approved {
+            let affected = match proposal.proposal_type.as_str() {
+                "tech_stack" => conn.execute(
                     "UPDATE projects SET tech_stack = ?1, updated_at = ?2 WHERE id = ?3",
                     params![proposal.proposed_value, now, proposal.project_id],
-                )?;
-            }
-            "description" => {
-                conn.execute(
+                )?,
+                "description" => conn.execute(
                     "UPDATE projects SET description = ?1, updated_at = ?2 WHERE id = ?3",
                     params![proposal.proposed_value, now, proposal.project_id],
-                )?;
-            }
-            "capabilities" => {
-                conn.execute(
+                )?,
+                "capabilities" => conn.execute(
                     r#"
                     UPDATE projects SET
                         architecture_notes = CASE
@@ -778,28 +782,58 @@ pub fn review_proposal(
                     WHERE id = ?3
                     "#,
                     params![proposal.proposed_value, now, proposal.project_id],
-                )?;
+                )?,
+                _ => 0,
+            };
+
+            if affected > 0 {
+                if let Some(updated_project) =
+                    crate::db::projects::get_project(conn, &proposal.project_id)?
+                {
+                    let payload = serde_json::to_value(&updated_project).map_err(|e| {
+                        AppError::System(format!("Project serialization failed: {}", e))
+                    })?;
+                    crate::db::sync_outbox::record_mutation_in_tx(
+                        conn,
+                        "project",
+                        &updated_project.id,
+                        crate::db::sync_outbox::OutboxOperation::Update,
+                        &payload,
+                    )?;
+                }
             }
-            _ => {}
+        }
+
+        // 3. Update proposal status
+        conn.execute(
+            r#"
+            UPDATE profile_update_proposals SET
+                status = ?1,
+                reviewed_at = ?2
+            WHERE id = ?3
+            "#,
+            params![new_status, now, proposal_id],
+        )?;
+
+        // 4. Return updated record
+        let mut updated_proposal = proposal;
+        updated_proposal.status = new_status.to_string();
+        updated_proposal.reviewed_at = Some(now);
+        Ok(updated_proposal)
+    })();
+
+    match res {
+        Ok(rec) => {
+            conn.execute_batch("RELEASE sp_review_proposal;")?;
+            Ok(rec)
+        }
+        Err(e) => {
+            let _ = conn.execute_batch(
+                "ROLLBACK TO sp_review_proposal; RELEASE sp_review_proposal;",
+            );
+            Err(e)
         }
     }
-
-    // 3. Update proposal status
-    conn.execute(
-        r#"
-        UPDATE profile_update_proposals SET
-            status = ?1,
-            reviewed_at = ?2
-        WHERE id = ?3
-        "#,
-        params![new_status, now, proposal_id],
-    )?;
-
-    // 4. Return updated record
-    let mut updated_proposal = proposal;
-    updated_proposal.status = new_status.to_string();
-    updated_proposal.reviewed_at = Some(now);
-    Ok(updated_proposal)
 }
 
 pub fn create_proposal(

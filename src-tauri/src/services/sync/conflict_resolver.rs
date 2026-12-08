@@ -217,11 +217,10 @@ fn validate_required_fields(
 /// 4. Disallows silent resurrection of remotely deleted entities (Anti-Resurrection Guard).
 /// 5. Disallows changing `id` or `entity_type` during manual merge.
 /// 6. Applies chosen snapshot to domain tables.
-/// 7. For AcceptRemote: sets `entity_sync_state.version = remote_version`, queues NO outbox mutation,
-///    and marks conflicting outbox rows 'applied'.
-/// 8. For KeepLocal / ManualMerge: sets `entity_sync_state.version = MAX(local, remote) + 1`,
-///    and enqueues a fresh pending mutation in `sync_outbox` with `base_version = remote_version`.
-/// 9. Marks `sync_conflicts` with the approved resolution status without deleting audit rows.
+/// 7. Sets `entity_sync_state.version = MAX(local, remote) + 1`, and enqueues a fresh
+///    pending resolution mutation in `sync_outbox` with `base_version = remote_version`
+///    so all peers converge on the resolved snapshot (leaving prior conflicting outbox rows for audit).
+/// 8. Marks `sync_conflicts` with the approved resolution status without deleting audit rows.
 pub fn resolve_conflict_in_tx(
     conn: &Connection,
     input: ResolveConflictInput,

@@ -58,7 +58,10 @@ impl ZeroCostQuotaManager {
     /// Checks quota availability and consumes a slot if permitted.
     /// Strictly rejects if limits are reached, guaranteeing ₹0 spend with zero paid fallback.
     pub fn check_and_consume(&self) -> Result<QuotaStatus, AppError> {
-        let mut state = self.state.lock().unwrap();
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| AppError::System("Quota manager lock poisoned".to_string()))?;
         let now = now_secs();
         let current_day = now / 86400;
         let current_minute = now / 60;
@@ -121,14 +124,14 @@ impl ZeroCostQuotaManager {
 
     /// Records a 429 rate limit received from a cloud provider to throttle requests safely.
     pub fn record_rate_limit_backoff(&self, backoff_secs: u64) {
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let now = now_secs();
         state.backoff_until_epoch = now + backoff_secs;
     }
 
     /// Returns the current quota status without consuming an allowance.
     pub fn get_status(&self) -> QuotaStatus {
-        let state = self.state.lock().unwrap();
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let now = now_secs();
         let current_day = now / 86400;
         let current_minute = now / 60;
@@ -145,9 +148,13 @@ impl ZeroCostQuotaManager {
             0
         };
 
-        let is_rate_limited = now < state.backoff_until_epoch;
-        let rate_limited_seconds_remaining = if is_rate_limited {
+        let backoff_active = now < state.backoff_until_epoch;
+        let rpm_exhausted = requests_this_minute >= state.rpm_limit;
+        let is_rate_limited = backoff_active || rpm_exhausted;
+        let rate_limited_seconds_remaining = if backoff_active {
             state.backoff_until_epoch - now
+        } else if rpm_exhausted {
+            60 - (now % 60)
         } else {
             0
         };

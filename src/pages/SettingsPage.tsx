@@ -1,6 +1,17 @@
+import { useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
-import { Database, ShieldCheck, Keyboard, Cpu } from "lucide-react";
+import { Button } from "../components/ui/Button";
+import { Database, ShieldCheck, Keyboard, Cpu, HardDriveDownload, CheckCircle2, AlertCircle } from "lucide-react";
+
+interface BackupInfo {
+  backup_path: string;
+  byte_size: number;
+  created_at: string;
+  integrity_status: string;
+  tables_count: number;
+}
 
 interface SettingsPageProps {
   appInfo: {
@@ -18,6 +29,64 @@ interface SettingsPageProps {
 }
 
 export function SettingsPage({ appInfo, dbStatus }: SettingsPageProps) {
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  async function handleCreateBackup() {
+    setBusyAction("backup");
+    setActionMessage(null);
+    try {
+      const info = await invoke<BackupInfo>("create_database_backup_cmd", {
+        destinationPath: null,
+        confirmOverwrite: false,
+      });
+      setActionMessage({
+        type: "ok",
+        text: `Backup saved (${(info.byte_size / 1024).toFixed(1)} KB, integrity: ${info.integrity_status}) at ${info.backup_path}`,
+      });
+    } catch (err: unknown) {
+      setActionMessage({ type: "err", text: `Backup failed: ${String(err)}` });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleIntegrityCheck() {
+    setBusyAction("integrity");
+    setActionMessage(null);
+    try {
+      const status = await invoke<string>("run_database_integrity_check_cmd");
+      setActionMessage({
+        type: status === "ok" ? "ok" : "err",
+        text: `SQLite PRAGMA integrity_check: ${status}`,
+      });
+    } catch (err: unknown) {
+      setActionMessage({ type: "err", text: `Integrity check failed: ${String(err)}` });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleExportJson() {
+    setBusyAction("export");
+    setActionMessage(null);
+    try {
+      const data = await invoke<unknown>("export_full_library_json_cmd");
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `personal-desktop-hub-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setActionMessage({ type: "ok", text: "Full library JSON export generated successfully." });
+    } catch (err: unknown) {
+      setActionMessage({ type: "err", text: `Export failed: ${String(err)}` });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <div>
@@ -61,6 +130,54 @@ export function SettingsPage({ appInfo, dbStatus }: SettingsPageProps) {
               <span className="text-[#a3a6a8]">Lifetime Sessions:</span>
               <span className="text-[#f3f0ea]">{dbStatus?.session_count ?? 0}</span>
             </div>
+
+            <div className="pt-2 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="accent"
+                disabled={busyAction !== null}
+                onClick={handleCreateBackup}
+              >
+                <HardDriveDownload className="w-3.5 h-3.5 mr-1.5" />
+                {busyAction === "backup" ? "Backing up..." : "Create SQLite Backup"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busyAction !== null}
+                onClick={handleIntegrityCheck}
+              >
+                {busyAction === "integrity" ? "Checking..." : "Run Integrity Check"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busyAction !== null}
+                onClick={handleExportJson}
+              >
+                {busyAction === "export" ? "Exporting..." : "Export JSON"}
+              </Button>
+            </div>
+
+            {actionMessage && (
+              <div
+                className={`p-2.5 rounded border text-[11px] flex items-start gap-2 ${
+                  actionMessage.type === "ok"
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                    : "bg-red-500/10 border-red-500/30 text-red-300"
+                }`}
+              >
+                {actionMessage.type === "ok" ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                )}
+                <span className="break-all">{actionMessage.text}</span>
+              </div>
+            )}
           </CardContent>
         </Card>
 

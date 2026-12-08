@@ -566,13 +566,14 @@ pub fn add_series_season(
         }
     };
 
-    // Update total_seasons count on series
+    // Update total_seasons count on series using RFC 3339 timestamp for consistent sorting
+    let now_rfc3339 = Utc::now().to_rfc3339();
     tx.execute(
         "UPDATE series
          SET total_seasons = (SELECT COUNT(*) FROM series_seasons WHERE series_id = ?1),
-             updated_at = datetime('now', 'utc')
+             updated_at = ?2
          WHERE id = ?1",
-        [series_id],
+        params![series_id, &now_rfc3339],
     )?;
 
     // Create episodes if episode_count > 0
@@ -648,9 +649,10 @@ pub fn toggle_episode_watched(
         },
     )?;
 
+    let now_rfc3339 = Utc::now().to_rfc3339();
     tx.execute(
-        "UPDATE series SET updated_at = datetime('now', 'utc') WHERE id = ?1",
-        [&ep_rec.series_id],
+        "UPDATE series SET updated_at = ?1 WHERE id = ?2",
+        params![&now_rfc3339, &ep_rec.series_id],
     )?;
 
     let series_rec = get_series(&tx, &ep_rec.series_id)?

@@ -92,8 +92,32 @@ impl GitHubService {
         Ok(headers)
     }
 
-    /// Checks rate limits from GitHub response headers
+    /// Validates a GitHub owner or repository name segment to prevent URL path traversal
+    fn validate_github_segment(segment: &str, label: &str) -> Result<(), AppError> {
+        let s = segment.trim();
+        if s.is_empty()
+            || s == "."
+            || s == ".."
+            || !s
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+        {
+            return Err(AppError::Validation(format!(
+                "Invalid GitHub {} identifier: '{}'",
+                label, segment
+            )));
+        }
+        Ok(())
+    }
+
+    /// Checks rate limits from GitHub response headers (only rejects when status is 403/429)
     fn check_rate_limit(resp: &reqwest::Response) -> Result<(), AppError> {
+        let status = resp.status();
+        if status != reqwest::StatusCode::FORBIDDEN
+            && status != reqwest::StatusCode::TOO_MANY_REQUESTS
+        {
+            return Ok(());
+        }
         if let Some(remaining) = resp.headers().get("x-ratelimit-remaining") {
             if let Ok(rem_str) = remaining.to_str() {
                 if let Ok(rem_count) = rem_str.parse::<u64>() {
@@ -161,6 +185,9 @@ impl GitHubService {
         repo: &str,
         linked_projects: &[String],
     ) -> Result<RepoScanOutput, AppError> {
+        Self::validate_github_segment(owner, "owner")?;
+        Self::validate_github_segment(repo, "repo")?;
+
         let client = Self::build_client()?;
         let headers = Self::build_headers_with_optional_token(override_token)?;
 

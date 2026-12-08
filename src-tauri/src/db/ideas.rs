@@ -125,10 +125,11 @@ pub fn create_idea_in_tx(
     let title = match input.title {
         Some(t) if !t.trim().is_empty() => t.trim().to_string(),
         _ => {
-            // Generate title from first sentence or up to 60 chars of raw input
+            // Generate title from first sentence or up to 60 Unicode scalar values of raw input
             let first_line = raw.lines().next().unwrap_or(raw);
-            if first_line.len() > 60 {
-                format!("{}...", &first_line[..57])
+            if first_line.chars().count() > 60 {
+                let truncated: String = first_line.chars().take(57).collect();
+                format!("{}...", truncated)
             } else {
                 first_line.to_string()
             }
@@ -393,51 +394,81 @@ pub fn save_idea_analysis(
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
 
-    conn.execute(
-        r#"
-        INSERT INTO idea_analyses (
-            id, idea_id, recommendation, primary_matched_project_id,
-            confidence, reasoning, matched_features, deterministic_score,
-            semantic_score, provider_used, status, created_at
-        ) VALUES (
-            ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'pending', ?11
-        )
-        "#,
-        params![
+    conn.execute_batch("SAVEPOINT sp_save_idea_analysis;")?;
+    let res = (|| -> Result<IdeaAnalysisRecord, AppError> {
+        conn.execute(
+            r#"
+            INSERT INTO idea_analyses (
+                id, idea_id, recommendation, primary_matched_project_id,
+                confidence, reasoning, matched_features, deterministic_score,
+                semantic_score, provider_used, status, created_at
+            ) VALUES (
+                ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'pending', ?11
+            )
+            "#,
+            params![
+                id,
+                input.idea_id,
+                input.recommendation,
+                input.primary_matched_project_id,
+                input.confidence,
+                input.reasoning,
+                input.matched_features,
+                input.deterministic_score,
+                input.semantic_score,
+                input.provider_used,
+                now,
+            ],
+        )?;
+
+        // Transition idea status to 'analyzed' if it was captured or refining
+        let updated_rows = conn.execute(
+            "UPDATE ideas SET status = 'analyzed', updated_at = ?1 WHERE id = ?2 AND status IN ('captured', 'refining')",
+            params![now, input.idea_id],
+        )?;
+
+        if updated_rows > 0 {
+            if let Some(updated_idea) = get_idea(conn, &input.idea_id)? {
+                let payload = serde_json::to_value(&updated_idea)
+                    .map_err(|e| AppError::System(format!("Idea serialization failed: {}", e)))?;
+                crate::db::sync_outbox::record_mutation_in_tx(
+                    conn,
+                    "idea",
+                    &updated_idea.id,
+                    crate::db::sync_outbox::OutboxOperation::Update,
+                    &payload,
+                )?;
+            }
+        }
+
+        Ok(IdeaAnalysisRecord {
             id,
-            input.idea_id,
-            input.recommendation,
-            input.primary_matched_project_id,
-            input.confidence,
-            input.reasoning,
-            input.matched_features,
-            input.deterministic_score,
-            input.semantic_score,
-            input.provider_used,
-            now,
-        ],
-    )?;
+            idea_id: input.idea_id,
+            recommendation: input.recommendation,
+            primary_matched_project_id: input.primary_matched_project_id,
+            confidence: input.confidence,
+            reasoning: input.reasoning,
+            matched_features: input.matched_features,
+            deterministic_score: input.deterministic_score,
+            semantic_score: input.semantic_score,
+            provider_used: input.provider_used,
+            status: "pending".to_string(),
+            created_at: now,
+        })
+    })();
 
-    // Transition idea status to 'analyzed' if it was captured or refining
-    conn.execute(
-        "UPDATE ideas SET status = 'analyzed', updated_at = ?1 WHERE id = ?2 AND status IN ('captured', 'refining')",
-        params![now, input.idea_id],
-    )?;
-
-    Ok(IdeaAnalysisRecord {
-        id,
-        idea_id: input.idea_id,
-        recommendation: input.recommendation,
-        primary_matched_project_id: input.primary_matched_project_id,
-        confidence: input.confidence,
-        reasoning: input.reasoning,
-        matched_features: input.matched_features,
-        deterministic_score: input.deterministic_score,
-        semantic_score: input.semantic_score,
-        provider_used: input.provider_used,
-        status: "pending".to_string(),
-        created_at: now,
-    })
+    match res {
+        Ok(rec) => {
+            conn.execute_batch("RELEASE sp_save_idea_analysis;")?;
+            Ok(rec)
+        }
+        Err(e) => {
+            let _ = conn.execute_batch(
+                "ROLLBACK TO sp_save_idea_analysis; RELEASE sp_save_idea_analysis;",
+            );
+            Err(e)
+        }
+    }
 }
 
 pub fn get_latest_idea_analysis(

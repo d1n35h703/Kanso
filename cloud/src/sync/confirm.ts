@@ -29,6 +29,13 @@ export async function handleSyncConfirm(request: Request, env: Env): Promise<Res
     });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return new Response(JSON.stringify({ error: "invalid_request_body" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" }
+    });
+  }
+
   const { consumer_id, confirmed_seq, confirmed_mutation_seq } = body;
   if (
     !consumer_id ||

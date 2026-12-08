@@ -53,12 +53,20 @@ export function IdeaCaptureDrawer({
       setErrorMessage(null);
       setSuccessMessage(null);
 
-      // Fetch latest analysis if idea was previously analyzed
+      // Fetch latest analysis if idea was previously analyzed (with cancellation guard)
+      let active = true;
       invoke<IdeaAnalysisRecord | null>("get_latest_idea_analysis_cmd", {
         ideaId: ideaToEdit.id,
       })
-        .then((res) => setLatestAnalysis(res))
-        .catch(() => setLatestAnalysis(null));
+        .then((res) => {
+          if (active) setLatestAnalysis(res);
+        })
+        .catch(() => {
+          if (active) setLatestAnalysis(null);
+        });
+      return () => {
+        active = false;
+      };
     } else {
       setTitle("");
       setRawInput("");
@@ -72,23 +80,38 @@ export function IdeaCaptureDrawer({
     }
   }, [ideaToEdit, isOpen]);
 
-  // Handle escape key
+  // Handle escape and Ctrl+Enter keys only while open
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen) return;
       if (e.key === "Escape") {
         onClose();
       } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
         handleSave();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, title, rawInput, summary, problemStatement, targetAudience, status]);
+  }, [
+    isOpen,
+    ideaToEdit,
+    isSubmitting,
+    isAnalyzing,
+    onClose,
+    onSaved,
+    title,
+    rawInput,
+    summary,
+    problemStatement,
+    targetAudience,
+    status,
+  ]);
 
   if (!isOpen) return null;
 
   async function handleSave() {
+    if (isSubmitting || isAnalyzing) return;
     if (!rawInput.trim()) {
       setErrorMessage("Idea raw input or description is required.");
       return;
