@@ -28,7 +28,7 @@ build() {
   cd "${repo_root}"
   pnpm install --frozen-lockfile
   pnpm build
-  cargo build --release --bin kanso --manifest-path src-tauri/Cargo.toml
+  pnpm tauri build --no-bundle
 }
 
 package() {
