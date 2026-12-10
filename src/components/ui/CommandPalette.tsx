@@ -61,129 +61,89 @@ export function CommandPalette() {
     setCommandPaletteOpen(false);
   }
 
+  const itemClass =
+    "flex items-center gap-2.5 px-3 py-2 rounded-xl cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)]/70 aria-selected:bg-[var(--color-accent-soft)] aria-selected:text-[var(--color-accent)] font-medium transition-colors";
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       onClick={() => setCommandPaletteOpen(false)}
-      className="fixed inset-0 z-50 flex items-start justify-center pt-24 px-4 bg-[var(--color-ink)]/45"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-24 px-4 bg-slate-950/40 backdrop-blur-md"
     >
       <div
-        className="w-full max-w-xl bg-[var(--color-surface)] border-2 border-[var(--color-rule)] rounded-none shadow-[6px_6px_0_var(--color-ink)] overflow-hidden text-[var(--color-ink)]"
+        className="w-full max-w-xl rounded-2xl spatial-modal overflow-hidden text-[var(--color-ink)]"
         onClick={(e) => e.stopPropagation()}
       >
         <Command label="Global Command Palette">
-          <div className="flex items-center px-3.5 border-b-2 border-[var(--color-rule)] bg-[var(--color-paper-2)]">
-            <Search className="w-4 h-4 text-[var(--color-ink)] mr-2.5 shrink-0" />
+          <div className="flex items-center px-4 border-b border-[var(--color-rule-subtle)]">
+            <Search className="w-4 h-4 text-[var(--color-muted)] mr-3 shrink-0" />
             <Command.Input
               autoFocus
               placeholder="Type a command, module name, or search action..."
-              className="w-full h-12 bg-transparent outline-none text-xs font-medium text-[var(--color-ink)] placeholder-[var(--color-muted)]"
+              className="w-full h-13 bg-transparent outline-none text-sm text-[var(--color-ink)] placeholder-[var(--color-muted)]"
             />
-            <kbd className="text-[10px] bg-[var(--color-surface)] text-[var(--color-ink)] px-1.5 py-0.5 rounded-[2px] border border-[var(--color-rule)] font-mono font-semibold">
+            <kbd className="text-[10px] bg-[var(--color-paper-2)] text-[var(--color-ink-2)] px-2 py-0.5 rounded-full border border-[var(--color-rule-subtle)] font-mono">
               ESC
             </kbd>
           </div>
 
-          <Command.List className="max-h-72 overflow-y-auto p-2 text-xs">
-            <Command.Empty className="py-6 text-center text-xs text-[var(--color-muted)]">
+          <Command.List className="max-h-72 overflow-y-auto p-2.5 text-xs">
+            <Command.Empty className="py-8 text-center text-xs text-[var(--color-muted)]">
               No matching modules or actions found.
             </Command.Empty>
 
-            <Command.Group heading="Navigation" className="text-[11px] text-[var(--color-muted)] font-semibold px-2 py-1.5">
-              <Command.Item
-                onSelect={() => runCommand(() => navigate("/"))}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
-              >
+            <Command.Group heading="Navigation" className="text-[11px] text-[var(--color-muted)] font-medium px-2 py-1.5">
+              <Command.Item onSelect={() => runCommand(() => navigate("/"))} className={itemClass}>
                 <LayoutDashboard className="w-4 h-4 text-[var(--color-accent)]" />
                 <span>Dashboard</span>
               </Command.Item>
-
-              <Command.Item
-                onSelect={() => runCommand(() => navigate("/games"))}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
-              >
+              <Command.Item onSelect={() => runCommand(() => navigate("/games"))} className={itemClass}>
                 <Gamepad2 className="w-4 h-4 text-[var(--color-accent)]" />
                 <span>Games Library</span>
               </Command.Item>
-
-              <Command.Item
-                onSelect={() => runCommand(() => navigate("/movies"))}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
-              >
+              <Command.Item onSelect={() => runCommand(() => navigate("/movies"))} className={itemClass}>
                 <Film className="w-4 h-4 text-[var(--color-accent)]" />
                 <span>Movies Library</span>
               </Command.Item>
-
-              <Command.Item
-                onSelect={() => runCommand(() => navigate("/series"))}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
-              >
+              <Command.Item onSelect={() => runCommand(() => navigate("/series"))} className={itemClass}>
                 <Tv className="w-4 h-4 text-[var(--color-accent)]" />
                 <span>Series Library</span>
               </Command.Item>
-
-              <Command.Item
-                onSelect={() => runCommand(() => navigate("/anime"))}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
-              >
+              <Command.Item onSelect={() => runCommand(() => navigate("/anime"))} className={itemClass}>
                 <Sparkles className="w-4 h-4 text-[var(--color-accent)]" />
                 <span>Anime Library</span>
               </Command.Item>
-
-              <Command.Item
-                onSelect={() => runCommand(() => navigate("/books"))}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
-              >
+              <Command.Item onSelect={() => runCommand(() => navigate("/books"))} className={itemClass}>
                 <BookOpen className="w-4 h-4 text-[var(--color-accent)]" />
                 <span>Books Library</span>
               </Command.Item>
-
-              <Command.Item
-                onSelect={() => runCommand(() => navigate("/websites"))}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
-              >
+              <Command.Item onSelect={() => runCommand(() => navigate("/websites"))} className={itemClass}>
                 <Globe className="w-4 h-4 text-[var(--color-accent)]" />
                 <span>Websites & Links</span>
               </Command.Item>
-
-              <Command.Item
-                onSelect={() => runCommand(() => navigate("/projects"))}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
-              >
+              <Command.Item onSelect={() => runCommand(() => navigate("/projects"))} className={itemClass}>
                 <FolderGit2 className="w-4 h-4 text-[var(--color-accent)]" />
                 <span>Projects & Ideas</span>
               </Command.Item>
-
-              <Command.Item
-                onSelect={() => runCommand(() => navigate("/ai"))}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
-              >
+              <Command.Item onSelect={() => runCommand(() => navigate("/ai"))} className={itemClass}>
                 <Bot className="w-4 h-4 text-[var(--color-accent)]" />
                 <span>AI Assistant Workspace</span>
               </Command.Item>
-
-              <Command.Item
-                onSelect={() => runCommand(() => navigate("/inbox"))}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
-              >
+              <Command.Item onSelect={() => runCommand(() => navigate("/inbox"))} className={itemClass}>
                 <Inbox className="w-4 h-4 text-[var(--color-accent)]" />
                 <span>Inbox & Capture Review</span>
               </Command.Item>
-
-              <Command.Item
-                onSelect={() => runCommand(() => navigate("/settings"))}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
-              >
+              <Command.Item onSelect={() => runCommand(() => navigate("/settings"))} className={itemClass}>
                 <Settings className="w-4 h-4 text-[var(--color-accent)]" />
                 <span>Settings & Preferences</span>
               </Command.Item>
             </Command.Group>
 
-            <Command.Group heading="Quick Actions" className="text-[10px] text-[var(--color-muted)] font-semibold px-2 py-1.5  mt-1">
+            <Command.Group heading="Quick Actions" className="text-[11px] text-[var(--color-muted)] font-medium px-2 py-1.5 mt-1">
               <Command.Item
                 onSelect={() => runCommand(toggleSidebar)}
-                className="flex items-center justify-between px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
+                className="flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)]/70 aria-selected:bg-[var(--color-accent-soft)] aria-selected:text-[var(--color-accent)] font-medium transition-colors"
               >
                 <div className="flex items-center gap-2.5">
                   {sidebarCollapsed ? <PanelLeft className="w-4 h-4 text-[var(--color-ink-2)]" /> : <PanelLeftClose className="w-4 h-4 text-[var(--color-ink-2)]" />}
@@ -194,7 +154,7 @@ export function CommandPalette() {
 
               <Command.Item
                 onSelect={() => runCommand(() => window.location.reload())}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-[2px] cursor-pointer text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] aria-selected:bg-[var(--color-ink)] aria-selected:text-[var(--color-surface)]"
+                className={itemClass}
               >
                 <RefreshCw className="w-4 h-4 text-[var(--color-ink-2)]" />
                 <span>Reload Window</span>
@@ -202,7 +162,7 @@ export function CommandPalette() {
             </Command.Group>
           </Command.List>
 
-          <div className="px-3.5 py-2 border-t border-[var(--color-rule)] bg-[var(--color-paper)] flex items-center justify-between text-[11px] text-[var(--color-muted)]">
+          <div className="px-4 py-2.5 border-t border-[var(--color-rule-subtle)] bg-[var(--color-paper-2)]/40 flex items-center justify-between text-[11px] text-[var(--color-muted)]">
             <span>Navigation: <kbd className="font-mono text-[var(--color-ink-2)]">↑</kbd> <kbd className="font-mono text-[var(--color-ink-2)]">↓</kbd> to select</span>
             <span>Confirm: <kbd className="font-mono text-[var(--color-ink-2)]">Enter</kbd></span>
           </div>

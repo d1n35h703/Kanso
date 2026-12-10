@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
+import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useInboxSyncRefresh } from "../hooks/useInboxSyncRefresh";
 import {
   FolderGit2,
   Lightbulb,
@@ -81,6 +83,8 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
   const [newRepoPath, setNewRepoPath] = useState<string>("");
   const [scanningRepoId, setScanningRepoId] = useState<string | null>(null);
 
+  useEscapeKey(registerRepoOpen, () => setRegisterRepoOpen(false));
+
   const debouncedSearch = useDebouncedValue(searchQuery, 150);
 
   // Load projects (filtered server-side, debounced on search)
@@ -153,6 +157,10 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
   }, [isTauriEnv]);
 
   // Combined refresh helper for mutations
+  useInboxSyncRefresh(() => {
+    void loadData();
+  });
+
   const loadData = useCallback(async () => {
     await Promise.all([loadProjects(), loadIdeasAndRepos()]);
   }, [loadProjects, loadIdeasAndRepos]);
@@ -283,16 +291,16 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[var(--color-paper)] text-[var(--color-ink)] overflow-y-auto select-none">
+    <div className="flex-1 flex flex-col text-[var(--color-ink)] max-w-7xl mx-auto w-full space-y-6">
       {/* Workspace Header */}
-      <div className="px-8 pt-8 pb-6 border-b border-[var(--color-rule-subtle)] bg-[var(--color-paper)]">
+      <div className="space-y-6 pt-1">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-none bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)] shadow-[2px_2px_0_var(--color-ink)]">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-[var(--color-accent-soft)] flex items-center justify-center text-[var(--color-accent)] shrink-0">
               <FolderGit2 className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-[var(--color-ink)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--color-ink)] tracking-tight">
                 Projects
               </h1>
               <p className="text-xs text-[var(--color-ink-2)] mt-0.5">
@@ -301,7 +309,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button
               size="sm"
               variant="outline"
@@ -335,56 +343,58 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
           </div>
         </div>
 
-        {/* Overview Metric Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-6">
-          <div className="p-3.5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)]">
+        {/* Overview Spatial Metric Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+          <div className="p-4 rounded-2xl spatial-card">
             <span className="text-[11px] font-medium text-[var(--color-muted)]">Total</span>
-            <div className="text-xl font-bold text-[var(--color-ink)] mt-1">{metrics.total}</div>
+            <div className="text-2xl font-bold font-mono tabular-nums text-[var(--color-ink)] mt-1">{metrics.total}</div>
           </div>
-          <div className="p-3.5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)]">
+          <div className="p-4 rounded-2xl spatial-card">
             <span className="text-[11px] font-medium text-[var(--color-ok)]">Active</span>
-            <div className="text-xl font-bold text-[var(--color-ok)] mt-1">{metrics.active}</div>
+            <div className="text-2xl font-bold font-mono tabular-nums text-[var(--color-ok)] mt-1">{metrics.active}</div>
           </div>
-          <div className="p-3.5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)]">
+          <div className="p-4 rounded-2xl spatial-card">
             <span className="text-[11px] font-medium text-[var(--color-accent)]">Planned</span>
-            <div className="text-xl font-bold text-[var(--color-accent)] mt-1">{metrics.future}</div>
+            <div className="text-2xl font-bold font-mono tabular-nums text-[var(--color-accent)] mt-1">{metrics.future}</div>
           </div>
-          <div className="p-3.5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)]">
+          <div className="p-4 rounded-2xl spatial-card">
             <span className="text-[11px] font-medium text-[var(--color-muted)]">Done</span>
-            <div className="text-xl font-bold text-[var(--color-ink)] mt-1">{metrics.completed}</div>
+            <div className="text-2xl font-bold font-mono tabular-nums text-[var(--color-ink)] mt-1">{metrics.completed}</div>
           </div>
-          <div className="p-3.5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)]">
-            <div className="flex items-center justify-between">
+          <div className="p-4 rounded-2xl spatial-card">
+            <div className="flex items-center justify-between gap-1">
               <span className="text-[11px] font-medium text-[var(--color-accent)]">Ideas</span>
               {metrics.pendingAnalyses > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-[var(--color-accent-soft)] text-[var(--color-warn)] text-[10px] font-mono">
+                <span className="px-2 py-0.5 rounded-full bg-[var(--color-warn-soft)] text-[var(--color-warn)] text-[10px] font-mono">
                   {metrics.pendingAnalyses} pending
                 </span>
               )}
             </div>
-            <div className="text-xl font-bold text-[var(--color-accent)] mt-1">{metrics.ideasCount}</div>
+            <div className="text-2xl font-bold font-mono tabular-nums text-[var(--color-accent)] mt-1">{metrics.ideasCount}</div>
           </div>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex items-center gap-1 mt-6 border-b border-[var(--color-rule-subtle)]">
+        {/* Spatial Pill Tab Navigation */}
+        <div className="inline-flex items-center gap-1 p-1 rounded-2xl spatial-card max-w-full overflow-x-auto">
           <button
+            type="button"
             onClick={() => setActiveTab("projects")}
-            className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
               activeTab === "projects"
-                ? "border-[var(--color-accent)] text-[var(--color-accent)] font-semibold"
-                : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+                ? "bg-[var(--color-accent-soft)] text-[var(--color-accent)] font-semibold"
+                : "text-[var(--color-ink-2)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)]/60"
             }`}
           >
             <FolderGit2 className="w-3.5 h-3.5" />
             Projects ({projects.length})
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("ideas")}
-            className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
               activeTab === "ideas"
-                ? "border-[var(--color-accent)] text-[var(--color-accent)] font-semibold"
-                : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+                ? "bg-[var(--color-accent-soft)] text-[var(--color-accent)] font-semibold"
+                : "text-[var(--color-ink-2)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)]/60"
             }`}
           >
             <Lightbulb className="w-3.5 h-3.5" />
@@ -394,11 +404,12 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
             )}
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("repositories")}
-            className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
               activeTab === "repositories"
-                ? "border-[var(--color-accent)] text-[var(--color-accent)] font-semibold"
-                : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+                ? "bg-[var(--color-accent-soft)] text-[var(--color-accent)] font-semibold"
+                : "text-[var(--color-ink-2)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)]/60"
             }`}
           >
             <GitBranch className="w-3.5 h-3.5" />
@@ -410,7 +421,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
       {/* Main Workspace Body */}
       <div className="p-8 space-y-6">
         {errorMessage && (
-          <div className="p-4 rounded-none bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-3">
+          <div className="p-4 rounded-xl bg-[var(--color-danger-soft)] border border-[var(--color-danger)]/40 text-xs text-[var(--color-danger)] flex items-start gap-3">
             <AlertCircle className="w-5 h-5 shrink-0 text-[var(--color-danger)] mt-0.5" />
             <div>
               <p className="font-semibold text-red-100">Unable to load workspace data</p>
@@ -428,7 +439,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
               placeholder={`Search ${activeTab}...`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-xs rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
+              className="w-full pl-9 pr-4 py-2 text-xs rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
             />
           </div>
 
@@ -438,7 +449,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] focus:outline-none focus:border-[var(--color-accent)]"
+                className="px-3 py-1.5 text-xs rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="all">All Statuses</option>
                 <option value="current">Current</option>
@@ -452,7 +463,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] focus:outline-none focus:border-[var(--color-accent)]"
+                className="px-3 py-1.5 text-xs rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="all">All Categories</option>
                 <option value="software">Software</option>
@@ -466,7 +477,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as "updated" | "title" | "progress")}
-                className="px-3 py-1.5 text-xs rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] focus:outline-none focus:border-[var(--color-accent)]"
+                className="px-3 py-1.5 text-xs rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="updated">Recently Updated</option>
                 <option value="title">Title (A-Z)</option>
@@ -485,7 +496,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                 <p className="text-xs text-[var(--color-ink-2)]">Loading projects...</p>
               </div>
             ) : sortedProjects.length === 0 ? (
-              <div className="py-20 text-center rounded-none border border-dashed border-[var(--color-rule-subtle)] bg-[var(--color-surface)] p-8 space-y-3">
+              <div className="py-20 text-center rounded-2xl border border-dashed border-[var(--color-rule-subtle)] bg-[var(--color-surface)] p-8 space-y-3">
                 <FolderGit2 className="w-10 h-10 text-[var(--color-muted)] mx-auto" />
                 <h3 className="text-sm font-semibold text-[var(--color-ink)]">No projects found</h3>
                 <p className="text-xs text-[var(--color-muted)] max-w-sm mx-auto">
@@ -509,7 +520,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                   <div
                     key={project.id}
                     onClick={() => setSelectedProjectId(project.id)}
-                    className="p-5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] hover:border-[var(--color-accent)] hover:shadow-[4px_4px_0_var(--color-ink)] transition-colors cursor-pointer flex flex-col justify-between group space-y-4"
+                    className="p-5 rounded-2xl spatial-card hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between group space-y-4"
                   >
                     <div>
                       {/* Top Badges */}
@@ -523,7 +534,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                               project.status === "current"
                                 ? "bg-[var(--color-ok-soft)] text-[var(--color-ok)] border border-[var(--color-ok)]"
                                 : project.status === "future"
-                                ? "bg-amber-950/60 text-[var(--color-warn)] border border-amber-800/40"
+                                ? "bg-[var(--color-warn-soft)] text-[var(--color-warn)] border border-[var(--color-warn)]/40"
                                 : "bg-[var(--color-surface)] text-[var(--color-ink-2)] border border-[var(--color-rule-subtle)]"
                             }`}
                           >
@@ -579,7 +590,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                       </div>
                       <div className="flex items-center justify-between pt-1 text-[11px] text-[var(--color-muted)]">
                         <span>Updated {new Date(project.updated_at).toLocaleDateString()}</span>
-                        <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center gap-1.5 opacity-70 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -592,7 +603,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                           </button>
                           <button
                             onClick={(e) => handleDeleteProject(project.id, e)}
-                            className="p-1 rounded text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-red-950/40"
+                            className="p-1 rounded-xl text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] cursor-pointer"
                             title="Delete Project"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -611,7 +622,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
         {activeTab === "ideas" && (
           <div className="space-y-4">
             {filteredIdeas.length === 0 ? (
-              <div className="py-20 text-center rounded-none border border-dashed border-[var(--color-rule-subtle)] bg-[var(--color-surface)] p-8 space-y-3">
+              <div className="py-20 text-center rounded-2xl border border-dashed border-[var(--color-rule-subtle)] bg-[var(--color-surface)] p-8 space-y-3">
                 <Lightbulb className="w-10 h-10 text-[var(--color-muted)] mx-auto" />
                 <h3 className="text-sm font-semibold text-[var(--color-ink)]">No ideas captured yet</h3>
                 <p className="text-xs text-[var(--color-muted)] max-w-sm mx-auto">
@@ -637,7 +648,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                   return (
                     <div
                       key={idea.id}
-                      className="p-5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] hover:border-[var(--color-accent)] transition-colors flex flex-col justify-between space-y-3"
+                      className="p-5 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] hover:border-[var(--color-accent)] transition-colors flex flex-col justify-between space-y-3"
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -663,7 +674,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
 
                       {/* Overlap Intelligence Snapshot */}
                       {analysis && (
-                        <div className="p-3 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] space-y-2">
+                        <div className="p-3 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] space-y-2">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-1.5">
                               <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent)]" />
@@ -709,7 +720,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                           </Button>
                           <button
                             onClick={(e) => handleDeleteIdea(idea.id, e)}
-                            className="p-1 rounded text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-red-950/40"
+                            className="p-1 rounded-xl text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] cursor-pointer"
                             title="Delete Idea"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -743,7 +754,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
             </div>
 
             {repositories.length === 0 ? (
-              <div className="py-20 text-center rounded-none border border-dashed border-[var(--color-rule-subtle)] bg-[var(--color-surface)] p-8 space-y-3">
+              <div className="py-20 text-center rounded-2xl border border-dashed border-[var(--color-rule-subtle)] bg-[var(--color-surface)] p-8 space-y-3">
                 <GitBranch className="w-10 h-10 text-[var(--color-muted)] mx-auto" />
                 <h3 className="text-sm font-semibold text-[var(--color-ink)]">No scanned repositories</h3>
                 <p className="text-xs text-[var(--color-muted)] max-w-sm mx-auto">
@@ -764,7 +775,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                 {repositories.map((repo) => (
                   <div
                     key={repo.id}
-                    className="p-5 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] flex flex-col justify-between space-y-3"
+                    className="p-5 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] flex flex-col justify-between space-y-3"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
@@ -825,7 +836,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                         </Button>
                         <button
                           onClick={() => handleDeleteRepo(repo.id)}
-                          className="p-1 rounded text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-red-950/40"
+                          className="p-1 rounded-xl text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] cursor-pointer"
                           title="Remove Repository"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -842,8 +853,16 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
 
       {/* Register Repository Modal */}
       {registerRepoOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none shadow-[6px_6px_0_var(--color-ink)] overflow-hidden p-6 space-y-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setRegisterRepoOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-md"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-[var(--color-surface)] border border-[var(--color-rule)] rounded-2xl spatial-modal overflow-hidden p-6 space-y-4"
+          >
             <div className="flex items-center justify-between border-b border-[var(--color-rule-subtle)] pb-3">
               <div className="flex items-center gap-2">
                 <GitBranch className="w-4 h-4 text-[var(--color-accent)]" />
@@ -865,7 +884,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                   placeholder="e.g. personal-desktop-hub"
                   value={newRepoName}
                   onChange={(e) => setNewRepoName(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
+                  className="w-full px-3 py-1.5 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
                 />
               </div>
 
@@ -876,7 +895,7 @@ export function ProjectsPage({ isTauriEnv = true }: ProjectsPageProps) {
                   placeholder="/home/user/Projects/my-project"
                   value={newRepoPath}
                   onChange={(e) => setNewRepoPath(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)] font-mono"
+                  className="w-full px-3 py-1.5 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)] font-mono"
                 />
                 <p className="text-[10px] text-[var(--color-muted)]">
                   Inspection is read-only. Scripts and build commands are never executed.

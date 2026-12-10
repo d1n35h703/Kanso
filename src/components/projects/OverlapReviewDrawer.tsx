@@ -112,11 +112,11 @@ export function OverlapReviewDrawer({
 
   const recBadgeColor: Record<string, string> = {
     feature: "bg-[var(--color-ok-soft)] text-[var(--color-ok)] border-emerald-700/50",
-    merge: "bg-amber-950/60 text-[var(--color-warn)] border-amber-700/50",
+    merge: "bg-[var(--color-warn-soft)] text-[var(--color-warn)] border-amber-700/50",
     extend: "bg-[var(--color-info-soft)] text-blue-300 border-blue-700/50",
-    reuse: "bg-purple-950/60 text-purple-300 border-purple-700/50",
-    standalone: "bg-teal-950/60 text-teal-300 border-teal-700/50",
-    save_for_later: "bg-neutral-900 text-neutral-400 border-neutral-700",
+    reuse: "bg-[var(--color-accent-soft)] text-purple-300 border-purple-700/50",
+    standalone: "bg-[var(--color-info-soft)] text-teal-300 border-teal-700/50",
+    save_for_later: "bg-[var(--color-paper-2)] text-neutral-400 border-neutral-700",
     need_info: "bg-[var(--color-danger-soft)] text-[var(--color-danger)] border-rose-700/50",
   };
 
@@ -126,12 +126,12 @@ export function OverlapReviewDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="review-drawer-title"
-        className="w-full max-w-xl h-full bg-[var(--color-paper)] border-l border-[var(--color-rule)] shadow-[6px_6px_0_var(--color-ink)] flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
+        className="w-full max-w-xl h-full bg-[var(--color-paper)] border-l border-[var(--color-rule)] spatial-modal flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-rule)] bg-[var(--color-surface)]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[2px] bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
+            <div className="w-9 h-9 rounded-xl bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
@@ -145,7 +145,7 @@ export function OverlapReviewDrawer({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-[2px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
             title="Close Drawer (Esc)"
           >
             <X className="w-5 h-5" />
@@ -155,14 +155,14 @@ export function OverlapReviewDrawer({
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {actionError && (
-            <div className="p-3.5 rounded-[2px] bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
+            <div className="p-3.5 rounded-xl bg-[var(--color-danger-soft)] border border-[var(--color-danger)]/35 text-xs text-[var(--color-danger)] flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--color-danger)] mt-0.5" />
               <div>{actionError}</div>
             </div>
           )}
 
           {/* Recommendation Banner */}
-          <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
+          <div className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs text-[var(--color-ink-2)] font-medium">Recommended Action</span>
               <div
@@ -194,7 +194,7 @@ export function OverlapReviewDrawer({
           </div>
 
           {/* Current Review State */}
-          <div className="flex items-center justify-between p-3 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)]">
+          <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)]">
             <span className="text-xs text-[var(--color-ink-2)]">Review Decision Status:</span>
             <Badge
               variant={
@@ -217,7 +217,7 @@ export function OverlapReviewDrawer({
                 Matched Project
               </h3>
               {matchedProject ? (
-                <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
+                <div className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="flex items-center gap-2">
@@ -257,7 +257,7 @@ export function OverlapReviewDrawer({
                   </div>
                 </div>
               ) : (
-                <div className="p-3 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-xs text-[var(--color-muted)]">
+                <div className="p-3 rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-xs text-[var(--color-muted)]">
                   Project ID: {analysis.primary_matched_project_id}
                 </div>
               )}
@@ -288,7 +288,7 @@ export function OverlapReviewDrawer({
             <h3 className="text-xs font-semibold  text-[var(--color-accent)]">
               Idea Context
             </h3>
-            <div className="p-3.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-2 text-xs">
+            <div className="p-3.5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-2 text-xs">
               <div>
                 <span className="text-[var(--color-muted)]">Raw Input: </span>
                 <span className="text-[var(--color-ink)]">{idea.raw_input}</span>
@@ -308,7 +308,7 @@ export function OverlapReviewDrawer({
             </div>
           </div>
 
-          <div className="p-3.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] flex items-start gap-2 text-xs text-[var(--color-ink-2)]">
+          <div className="p-3.5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] flex items-start gap-2 text-xs text-[var(--color-ink-2)]">
             <Info className="w-4 h-4 shrink-0 text-[var(--color-accent)] mt-0.5" />
             <p className="leading-relaxed">
               Review decisions update the analysis status in the database. Decisions do not mutate existing project records or delete files.

@@ -148,15 +148,19 @@ pub async fn auto_sort_inbox(state: State<'_, AppState>) -> Result<AutoSortSumma
 }
 
 #[tauri::command]
-pub fn convert_capture_to_entity(
+pub async fn convert_capture_to_entity(
     source: String,
     external_id: String,
     entity_type: String,
-    entity_data: serde_json::Value,
+    mut entity_data: serde_json::Value,
     user_notes: Option<String>,
     user_tags: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<ConvertCaptureResult, AppError> {
+    let openrouter = crate::commands::ai::resolve_openrouter_client(&state)
+        .ok()
+        .flatten();
+    crate::metadata::enrich_entity_data(&entity_type, &mut entity_data, openrouter.as_ref()).await;
     let mut db_guard = state.db.lock().map_err(|_| AppError::LockPoisoned)?;
     SyncEngine::convert_capture(
         db_guard.connection_mut(),
@@ -227,4 +231,72 @@ pub fn resolve_sync_conflict(
             Err(e)
         }
     }
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct SyncBridgeConfig {
+    pub bridge_url: Option<String>,
+    pub has_bearer_token: bool,
+    pub is_configured: bool,
+}
+
+#[tauri::command]
+pub fn get_sync_bridge_config_cmd() -> Result<SyncBridgeConfig, AppError> {
+    let bridge_url = std::env::var("SYNC_BRIDGE_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            CredentialStore::get_secret(KEY_SYNC_BRIDGE_URL)
+                .ok()
+                .flatten()
+                .filter(|s| !s.trim().is_empty())
+        });
+
+    let has_bearer_token = std::env::var("SYNC_BEARER_TOKEN")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .is_some()
+        || CredentialStore::get_secret(KEY_SYNC_BEARER_TOKEN)
+            .ok()
+            .flatten()
+            .filter(|s| !s.trim().is_empty())
+            .is_some();
+
+    let is_configured = bridge_url.is_some() && has_bearer_token;
+
+    Ok(SyncBridgeConfig {
+        bridge_url,
+        has_bearer_token,
+        is_configured,
+    })
+}
+
+#[tauri::command]
+pub fn save_sync_bridge_config_cmd(
+    bridge_url: Option<String>,
+    bearer_token: Option<String>,
+) -> Result<SyncBridgeConfig, AppError> {
+    if let Some(url_raw) = bridge_url {
+        let trimmed = url_raw.trim();
+        if !trimmed.is_empty() {
+            let validated = validate_bridge_url(trimmed)?;
+            CredentialStore::set_secret(KEY_SYNC_BRIDGE_URL, &validated)?;
+        }
+    }
+
+    if let Some(token_raw) = bearer_token {
+        let trimmed = token_raw.trim();
+        if !trimmed.is_empty() {
+            CredentialStore::set_secret(KEY_SYNC_BEARER_TOKEN, trimmed)?;
+        }
+    }
+
+    get_sync_bridge_config_cmd()
+}
+
+#[tauri::command]
+pub fn delete_sync_bridge_config_cmd() -> Result<SyncBridgeConfig, AppError> {
+    let _ = CredentialStore::delete_secret(KEY_SYNC_BRIDGE_URL);
+    let _ = CredentialStore::delete_secret(KEY_SYNC_BEARER_TOKEN);
+    get_sync_bridge_config_cmd()
 }

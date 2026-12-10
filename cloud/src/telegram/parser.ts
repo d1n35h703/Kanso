@@ -37,6 +37,11 @@ export const CATEGORY_COMMAND_PROMPTS: Record<
     prompt: "Send the website link:",
     placeholder: "Paste https://...",
   },
+  "/web": {
+    label: "website",
+    prompt: "Send the website link:",
+    placeholder: "Paste https://...",
+  },
   "/idea": {
     label: "idea",
     prompt: "Send your idea:",

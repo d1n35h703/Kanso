@@ -27,6 +27,9 @@ export const ENTITY_CONFIG: Record<
 
 const COMMAND_TO_ENTITY: Record<string, EntityType> = {
   "/website": "website",
+  "/web": "website",
+  "/link": "website",
+  "/url": "website",
   "/project": "project",
   "/idea": "idea",
   "/game": "game",
@@ -70,9 +73,19 @@ export function buildDefaultEntityData(
   const fallbackYear = suggestion ? suggestion.year || null : new Date().getFullYear();
 
   switch (type) {
-    case "website":
+    case "website": {
+      const firstToken = cleanTitle.split(/\s+/)[0] || "";
+      const inferredUrl =
+        detectedUrl ||
+        (rawText.startsWith("http")
+          ? rawText.split(/\s+/)[0]
+          : /^https?:\/\//i.test(firstToken)
+          ? firstToken
+          : /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(firstToken)
+          ? `https://${firstToken}`
+          : "");
       return {
-        url: detectedUrl || (rawText.startsWith("http") ? rawText.split(/\s+/)[0] : ""),
+        url: inferredUrl,
         title: resolvedTitle || (suggestion ? "Untitled" : "New Website Bookmark"),
         description: suggestion
           ? rawText
@@ -82,6 +95,7 @@ export function buildDefaultEntityData(
         notes: "",
         tags: [],
       };
+    }
     case "project": {
       const title = resolvedTitle || (suggestion ? "Untitled" : "New Project");
       return {

@@ -1,5 +1,6 @@
 import React from "react";
 import { Button } from "./Button";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 interface ConfirmDeleteModalProps {
   open: boolean;
@@ -20,23 +21,25 @@ export function ConfirmDeleteModal({
   onCancel,
   onConfirm,
 }: ConfirmDeleteModalProps) {
+  useEscapeKey(open, onCancel);
+
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-md"
       onClick={onCancel}
       role="alertdialog"
       aria-modal="true"
       aria-label={title}
     >
       <div
-        className="w-full max-w-md rounded-none border border-[var(--color-danger)] bg-[var(--color-surface)] p-5 shadow-[6px_6px_0_var(--color-ink)]"
+        className="w-full max-w-md rounded-2xl spatial-modal p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-sm font-bold text-[var(--color-danger)]">{title}</h3>
-        <div className="mt-2 text-xs text-[var(--color-ink-2)]">{description}</div>
-        <div className="mt-4 flex justify-end gap-2">
+        <h3 className="text-sm font-semibold text-[var(--color-danger)]">{title}</h3>
+        <div className="mt-2 text-xs text-[var(--color-ink-2)] leading-relaxed">{description}</div>
+        <div className="mt-5 flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onCancel} disabled={isDeleting}>
             Cancel
           </Button>

@@ -5,6 +5,8 @@ import { Button } from "../components/ui/Button";
 import { Badge } from "../components/ui/Badge";
 import { ConfirmDeleteModal } from "../components/ui/ConfirmDeleteModal";
 import { parseCommaTags } from "../lib/utils";
+import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useInboxSyncRefresh } from "../hooks/useInboxSyncRefresh";
 import {
   Globe,
   Plus,
@@ -66,6 +68,17 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
   const [deleteCandidate, setDeleteCandidate] = useState<Website | null>(null);
   const [newCategoryModalOpen, setNewCategoryModalOpen] = useState<boolean>(false);
 
+  useEscapeKey(newCategoryModalOpen || addModalOpen || !!detailWebsite, () => {
+    if (newCategoryModalOpen) {
+      setNewCategoryModalOpen(false);
+    } else if (addModalOpen) {
+      setAddModalOpen(false);
+      setEditWebsite(null);
+    } else if (detailWebsite) {
+      setDetailWebsite(null);
+    }
+  });
+
   // Add form fields
   const [formUrl, setFormUrl] = useState("");
   const [formTitle, setFormTitle] = useState("");
@@ -99,6 +112,10 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
       active = false;
     };
   }, [isTauriEnv]);
+
+  useInboxSyncRefresh(() => {
+    void loadData();
+  });
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -283,7 +300,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[var(--color-rule-subtle)]">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] flex items-center justify-center text-[var(--color-accent)]">
+            <div className="w-9 h-9 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] flex items-center justify-center text-[var(--color-accent)]">
               <Globe className="w-5 h-5" />
             </div>
             <div>
@@ -318,8 +335,8 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] p-3 rounded-none">
-        <div className="flex items-center gap-2 flex-1 max-w-md bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 focus-within:border-[var(--color-accent)]">
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] p-3 rounded-2xl">
+        <div className="flex items-center gap-2 flex-1 max-w-md bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl px-3 py-1.5 focus-within:border-[var(--color-accent)]">
           <Search className="w-3.5 h-3.5 text-[var(--color-muted)]" />
           <input
             type="text"
@@ -332,7 +349,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Category Dropdown */}
-          <div className="flex items-center gap-1.5 bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-2.5 py-1 text-xs text-[var(--color-ink-2)]">
+          <div className="flex items-center gap-1.5 bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl px-2.5 py-1 text-xs text-[var(--color-ink-2)]">
             <Filter className="w-3.5 h-3.5 text-[var(--color-muted)]" />
             <select
               value={selectedCategory}
@@ -351,19 +368,19 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
           {/* Favorites Filter Toggle */}
           <button
             onClick={() => setFavoritesOnly(!favoritesOnly)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] border text-xs transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs transition-colors cursor-pointer ${
               favoritesOnly
                 ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-[var(--color-accent)] font-semibold"
                 : "bg-[var(--color-paper)] border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] hover:text-[var(--color-ink)]"
             }`}
           >
-            <Star className={`w-3.5 h-3.5 ${favoritesOnly ? "fill-[#d98b48]" : ""}`} />
+            <Star className={`w-3.5 h-3.5 ${favoritesOnly ? "fill-[var(--color-accent)]" : ""}`} />
             <span>Favorites</span>
           </button>
 
           {/* Tag Filter Indicator if active */}
           {selectedTag && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] bg-[var(--color-paper-2)] border border-[var(--color-rule-subtle)] text-xs text-[var(--color-accent)]">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--color-paper-2)] border border-[var(--color-rule-subtle)] text-xs text-[var(--color-accent)]">
               <TagIcon className="w-3 h-3 text-[var(--color-accent)]" />
               <span>#{selectedTag}</span>
               <button
@@ -378,7 +395,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
       </div>
 
       {errorMessage && (
-        <div className="p-3 bg-red-950/40 border border-red-800/60 rounded-none text-xs text-red-200 flex items-center gap-2">
+        <div className="p-3 bg-[var(--color-danger-soft)] border border-[var(--color-danger)]/40 rounded-xl text-xs text-[var(--color-danger)] flex items-center gap-2">
           <AlertCircle className="w-4 h-4 text-[var(--color-danger)] shrink-0" />
           <span>{errorMessage}</span>
         </div>
@@ -392,26 +409,39 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
           ))}
         </div>
       ) : websites.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-[var(--color-rule-subtle)] rounded-none bg-[var(--color-surface)] space-y-3">
+        <div className="py-16 text-center border border-dashed border-[var(--color-rule-subtle)] rounded-2xl bg-[var(--color-surface)] space-y-3">
           <Globe className="w-10 h-10 text-[var(--color-muted)] mx-auto stroke-1" />
           <h3 className="text-sm font-semibold text-[var(--color-ink)]">No websites found</h3>
           <p className="text-xs text-[var(--color-ink-2)] max-w-md mx-auto">
             {searchQuery || selectedCategory !== "all" || favoritesOnly || selectedTag
               ? "No bookmarks match your search or filter criteria. Try clearing filters."
-              : "Start by adding your first website bookmark to test the vertical slice persistence."}
+              : "Start by adding your first website bookmark to organize links, docs, and articles."}
           </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setSearchQuery("");
-              setSelectedCategory("all");
-              setFavoritesOnly(false);
-              setSelectedTag(null);
-            }}
-          >
-            Clear Filters
-          </Button>
+          {searchQuery || selectedCategory !== "all" || favoritesOnly || selectedTag ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery("");
+                setSelectedCategory("all");
+                setFavoritesOnly(false);
+                setSelectedTag(null);
+              }}
+            >
+              Clear Filters
+            </Button>
+          ) : (
+            <Button
+              variant="accent"
+              size="sm"
+              onClick={() => {
+                setEditWebsite(null);
+                setAddModalOpen(true);
+              }}
+            >
+              Add Website
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -419,21 +449,40 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
             <Card
               key={site.id}
               onClick={() => setDetailWebsite(site)}
-              className="group hover:border-[var(--color-rule-subtle)] transition-colors cursor-pointer flex flex-col justify-between"
+              className="group hover:border-[var(--color-ink)] transition-colors cursor-pointer flex flex-col justify-between"
             >
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 truncate">
-                    <div className="w-7 h-7 rounded-[2px] bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] flex items-center justify-center shrink-0 text-[var(--color-accent)]">
+                    <div className="w-7 h-7 rounded-xl bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] flex items-center justify-center shrink-0 text-[var(--color-accent)]">
                       <Globe className="w-3.5 h-3.5" />
                     </div>
                     <CardTitle className="truncate group-hover:text-[var(--color-accent)] transition-colors">
                       {site.title}
                     </CardTitle>
                   </div>
-                  {site.is_favorite && (
-                    <Star className="w-4 h-4 fill-[#d98b48] text-[var(--color-accent)] shrink-0" />
-                  )}
+                  <button
+                    type="button"
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      try {
+                        await invoke("update_website_cmd", {
+                          input: { id: site.id, is_favorite: !site.is_favorite },
+                        });
+                        loadData();
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    title={site.is_favorite ? "Remove favorite" : "Mark as favorite"}
+                    className="p-1 rounded-xl text-[var(--color-muted)] hover:text-[var(--color-accent)] transition-colors cursor-pointer shrink-0"
+                  >
+                    <Star
+                      className={`w-4 h-4 ${
+                        site.is_favorite ? "fill-[var(--color-accent)] text-[var(--color-accent)]" : ""
+                      }`}
+                    />
+                  </button>
                 </div>
                 <span className="text-[11px] font-mono text-[var(--color-muted)] truncate block mt-0.5">
                   {site.raw_url}
@@ -491,7 +540,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
                         setDeleteCandidate(site);
                       }}
                       title="Delete website"
-                      className="p-1.5 rounded hover:bg-red-950/60 text-[var(--color-muted)] hover:text-[var(--color-danger)] transition-colors cursor-pointer"
+                      className="p-1.5 rounded-xl hover:bg-[var(--color-danger-soft)] text-[var(--color-muted)] hover:text-[var(--color-danger)] transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -506,11 +555,11 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
       {/* Detail / Preview Modal */}
       {detailWebsite && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-md"
           onClick={() => setDetailWebsite(null)}
         >
           <div
-            className="w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-none shadow-[6px_6px_0_var(--color-ink)] overflow-hidden p-6 space-y-4"
+            className="w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-2xl spatial-modal overflow-hidden p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-[var(--color-rule-subtle)] pb-3">
@@ -543,7 +592,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
             )}
 
             {detailWebsite.notes && (
-              <div className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none p-3">
+              <div className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-2xl p-3">
                 <span className="text-[10px] font-semibold text-[var(--color-muted)]  flex items-center gap-1.5 mb-1.5">
                   <BookOpen className="w-3.5 h-3.5 text-[var(--color-accent)]" />
                   Personal Notes
@@ -605,11 +654,11 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
         };
         return (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-md"
             onClick={closeFormModal}
           >
             <div
-              className="w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-none shadow-[6px_6px_0_var(--color-ink)] p-6 space-y-4"
+              className="w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-2xl spatial-modal p-6 space-y-4"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-[var(--color-rule-subtle)] pb-3">
@@ -625,7 +674,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
               </div>
 
               {formError && (
-                <div className="p-2.5 bg-red-950/50 border border-red-800 text-red-200 text-xs rounded-[2px] flex items-center gap-2">
+                <div className="p-2.5 bg-[var(--color-danger-soft)] border border-[var(--color-danger)]/40 text-[var(--color-danger)] text-xs rounded-xl flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{formError}</span>
                 </div>
@@ -654,7 +703,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
                       }}
                       placeholder="https://example.com"
                       required
-                      className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-[2px] p-2.5 text-[var(--color-ink)]"
+                      className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-xl p-2.5 text-[var(--color-ink)]"
                     />
                   </div>
                 )}
@@ -669,7 +718,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
                     onChange={(e) => setFormTitle(e.target.value)}
                     placeholder={isEditing ? undefined : "Website Name / Article Title"}
                     required
-                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-[2px] p-2.5 text-[var(--color-ink)]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-xl p-2.5 text-[var(--color-ink)]"
                   />
                 </div>
 
@@ -690,7 +739,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
                     <select
                       value={formCategory}
                       onChange={(e) => setFormCategory(e.target.value)}
-                      className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-[2px] p-2.5 text-[var(--color-ink)] cursor-pointer"
+                      className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-xl p-2.5 text-[var(--color-ink)] cursor-pointer"
                     >
                       <option value="">No Category</option>
                       {categories.map((c) => (
@@ -710,7 +759,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
                       value={formTags}
                       onChange={(e) => setFormTags(e.target.value)}
                       placeholder={isEditing ? undefined : "rust, docs, tool"}
-                      className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-[2px] p-2.5 text-[var(--color-ink)]"
+                      className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-xl p-2.5 text-[var(--color-ink)]"
                     />
                   </div>
                 </div>
@@ -722,7 +771,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
                     onChange={(e) => setFormDescription(e.target.value)}
                     rows={2}
                     placeholder={isEditing ? undefined : "Optional brief description or summary..."}
-                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-[2px] p-2.5 text-[var(--color-ink)] resize-none"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-xl p-2.5 text-[var(--color-ink)] resize-none"
                   />
                 </div>
 
@@ -735,7 +784,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
                     onChange={(e) => setFormNotes(e.target.value)}
                     rows={2}
                     placeholder={isEditing ? undefined : "Personal thoughts, quotes, or why you saved this..."}
-                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-[2px] p-2.5 text-[var(--color-ink)] resize-none"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-xl p-2.5 text-[var(--color-ink)] resize-none"
                   />
                 </div>
 
@@ -745,7 +794,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
                     id={isEditing ? "edit-fav" : "add-fav"}
                     checked={formFavorite}
                     onChange={(e) => setFormFavorite(e.target.checked)}
-                    className="rounded border-[var(--color-rule-subtle)] accent-[#d98b48] cursor-pointer"
+                    className="rounded border-[var(--color-rule-subtle)] accent-[var(--color-accent)] cursor-pointer"
                   />
                   <label htmlFor={isEditing ? "edit-fav" : "add-fav"} className="text-xs text-[var(--color-ink)] cursor-pointer">
                     Mark as Favorite
@@ -787,11 +836,11 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
       {/* New Custom Category Modal */}
       {newCategoryModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-md"
           onClick={() => setNewCategoryModalOpen(false)}
         >
           <div
-            className="w-full max-w-xs bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-none shadow-[6px_6px_0_var(--color-ink)] p-5 space-y-3"
+            className="w-full max-w-xs bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-2xl spatial-modal p-5 space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-2">
@@ -806,7 +855,7 @@ export function WebsitesPage({ isTauriEnv = true }: WebsitesPageProps) {
                 placeholder="Category name (e.g., Cloud Arch)"
                 required
                 autoFocus
-                className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-[2px] p-2.5 text-[var(--color-ink)]"
+                className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none rounded-xl p-2.5 text-[var(--color-ink)]"
               />
               <div className="flex justify-end gap-2 pt-1">
                 <Button variant="outline" size="sm" type="button" onClick={() => setNewCategoryModalOpen(false)}>

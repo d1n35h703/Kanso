@@ -196,12 +196,12 @@ export function IdeaCaptureDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="drawer-title"
-        className="w-full max-w-xl h-full bg-[var(--color-paper)] border-l border-[var(--color-rule)] shadow-[6px_6px_0_var(--color-ink)] flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
+        className="w-full max-w-xl h-full bg-[var(--color-paper)] border-l border-[var(--color-rule)] spatial-modal flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-rule)] bg-[var(--color-surface)]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[2px] bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
+            <div className="w-9 h-9 rounded-xl bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
               <Lightbulb className="w-5 h-5" />
             </div>
             <div>
@@ -217,7 +217,7 @@ export function IdeaCaptureDrawer({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-[2px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
             title="Close Drawer (Esc)"
           >
             <X className="w-5 h-5" />
@@ -227,14 +227,14 @@ export function IdeaCaptureDrawer({
         {/* Form Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {errorMessage && (
-            <div className="p-3.5 rounded-[2px] bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
+            <div className="p-3.5 rounded-xl bg-[var(--color-danger-soft)] border border-[var(--color-danger)]/35 text-xs text-[var(--color-danger)] flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)] mt-0.5" />
               <div className="leading-relaxed">{errorMessage}</div>
             </div>
           )}
 
           {successMessage && (
-            <div className="p-3.5 rounded-[2px] bg-[var(--color-ok-soft)] border border-[var(--color-ok)] text-xs text-emerald-200 flex items-start gap-2.5">
+            <div className="p-3.5 rounded-xl bg-[var(--color-ok-soft)] border border-[var(--color-ok)] text-xs text-[var(--color-ok)] flex items-start gap-2.5">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--color-ok)] mt-0.5" />
               <div className="leading-relaxed">{successMessage}</div>
             </div>
@@ -251,7 +251,7 @@ export function IdeaCaptureDrawer({
               placeholder="e.g. Build an offline RSS feed reader for the desktop catalog using Rust and Tauri with full-text search."
               value={rawInput}
               onChange={(e) => setRawInput(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)] disabled:opacity-60 resize-none font-sans"
+              className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)] disabled:opacity-60 resize-none font-sans"
             />
             {ideaToEdit && (
               <p className="text-[11px] text-[var(--color-muted)]">
@@ -270,7 +270,7 @@ export function IdeaCaptureDrawer({
               placeholder="e.g. Desktop RSS Feed Reader"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
+              className="w-full px-3.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
             />
           </div>
 
@@ -294,7 +294,7 @@ export function IdeaCaptureDrawer({
                 placeholder="High-level 1-sentence value proposition"
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
-                className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
+                className="w-full px-3.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
               />
             </div>
 
@@ -305,7 +305,7 @@ export function IdeaCaptureDrawer({
                 placeholder="What specific friction or problem does this idea solve?"
                 value={problemStatement}
                 onChange={(e) => setProblemStatement(e.target.value)}
-                className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)] resize-none"
+                className="w-full px-3.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)] resize-none"
               />
             </div>
 
@@ -316,7 +316,7 @@ export function IdeaCaptureDrawer({
                 placeholder="e.g. Self, Desktop Power Users, Arch Linux Community"
                 value={targetAudience}
                 onChange={(e) => setTargetAudience(e.target.value)}
-                className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
+                className="w-full px-3.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
               />
             </div>
 
@@ -326,7 +326,7 @@ export function IdeaCaptureDrawer({
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
                 >
                   <option value="captured">Captured (Unrefined)</option>
                   <option value="refining">Refining (In Progress)</option>
@@ -341,7 +341,7 @@ export function IdeaCaptureDrawer({
 
           {/* Intelligence Overlap Section if Editing */}
           {ideaToEdit && (
-            <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
+            <div className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[var(--color-accent)]" />
@@ -362,7 +362,7 @@ export function IdeaCaptureDrawer({
               </div>
 
               {latestAnalysis ? (
-                <div className="p-3 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-2">
+                <div className="p-3 rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-[var(--color-ink-2)]">Recommendation:</span>
                     <Badge variant="accent" className="uppercase font-mono tracking-wider text-[10px]">

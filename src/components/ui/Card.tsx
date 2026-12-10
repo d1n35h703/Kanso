@@ -6,7 +6,7 @@ export const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDi
     <div
       ref={ref}
       className={cn(
-        "rounded-none border border-[var(--color-rule-subtle)] bg-[var(--color-surface)] text-[var(--color-ink)] transition-colors duration-75 hover:border-[var(--color-ink)]",
+        "rounded-2xl spatial-card text-[var(--color-ink)]",
         className,
       )}
       {...props}
@@ -37,7 +37,7 @@ export const CardDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => (
-  <p ref={ref} className={cn("text-xs text-[var(--color-muted)] leading-relaxed", className)} {...props} />
+  <p ref={ref} className={cn("text-xs text-[var(--color-ink-2)] leading-relaxed", className)} {...props} />
 ));
 CardDescription.displayName = "CardDescription";
 

@@ -126,7 +126,7 @@ export function FieldMergeModal({
       aria-labelledby="merge-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-card border border-border rounded-none shadow-[6px_6px_0_var(--color-ink)] overflow-hidden">
+      <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-card border border-border rounded-2xl spatial-modal overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-muted/40">
           <div>
@@ -143,7 +143,7 @@ export function FieldMergeModal({
           <button
             onClick={onClose}
             disabled={isResolving}
-            className="p-1 rounded-[2px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="p-1 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             aria-label="Close merge dialog"
           >
             <X className="w-5 h-5" />
@@ -153,14 +153,14 @@ export function FieldMergeModal({
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {validationError && (
-            <div className="flex items-center gap-2 p-3 text-sm rounded-[2px] bg-destructive/10 text-destructive border border-destructive/20">
+            <div className="flex items-center gap-2 p-3 text-sm rounded-xl bg-destructive/10 text-destructive border border-destructive/20">
               <ShieldAlert className="w-4 h-4 shrink-0" />
               <span>{validationError}</span>
             </div>
           )}
 
           {/* Merge Table */}
-          <div className="border border-border rounded-[2px] overflow-hidden">
+          <div className="border border-border rounded-xl overflow-hidden">
             <div className="grid grid-cols-12 bg-muted/60 px-4 py-2 text-xs font-semibold text-muted-foreground border-b border-border ">
               <div className="col-span-3">Field</div>
               <div className="col-span-4">Local Value (v{conflict.local_version})</div>
@@ -246,7 +246,7 @@ export function FieldMergeModal({
               <span>Resulting Merged Snapshot Preview</span>
               <span className="text-[10px] font-normal lowercase">(will be written to local database)</span>
             </h3>
-            <pre className="p-3 rounded-[2px] bg-muted font-mono text-xs text-foreground overflow-x-auto max-h-40 border border-border">
+            <pre className="p-3 rounded-xl bg-muted font-mono text-xs text-foreground overflow-x-auto max-h-40 border border-border">
               {JSON.stringify(mergedSnapshot, null, 2)}
             </pre>
           </div>
@@ -276,7 +276,7 @@ export function FieldMergeModal({
             aria-describedby="confirm-merge-desc"
             className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-background/90 backdrop-blur-md animate-in fade-in"
           >
-            <div className="max-w-md w-full bg-card border border-border rounded-none p-6 shadow-[6px_6px_0_var(--color-ink)] space-y-4">
+            <div className="max-w-md w-full bg-card border border-border rounded-2xl p-6 spatial-modal space-y-4">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-full bg-[var(--color-accent-soft)] text-amber-500">
                   <AlertTriangle className="w-6 h-6" />

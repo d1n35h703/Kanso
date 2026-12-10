@@ -27,9 +27,9 @@ export const RatingStars: React.FC<RatingStarsProps> = ({
   if (readOnly) {
     if (!value) return null;
     return (
-      <div className="inline-flex items-center gap-1 bg-[var(--color-paper)] border border-[var(--color-rule)] px-2 py-0.5 rounded-full text-xs">
-        <Star className={`${starSizes[size]} fill-[#d98b48] text-[var(--color-accent)]`} />
-        <span className="font-semibold text-[var(--color-ink)] text-[11px] font-mono">
+      <div className="inline-flex items-center gap-1 bg-[var(--color-paper-2)]/80 border border-[var(--color-rule-subtle)] px-2.5 py-0.5 rounded-full text-xs">
+        <Star className={`${starSizes[size]} fill-[var(--color-accent)] text-[var(--color-accent)]`} />
+        <span className="font-semibold text-[var(--color-ink)] text-[11px] font-mono tabular-nums">
           {value}
           <span className="text-[var(--color-muted)] font-normal">/{max}</span>
         </span>
@@ -58,7 +58,7 @@ export const RatingStars: React.FC<RatingStarsProps> = ({
               }`}
             >
               <Star
-                className={`${starSizes[size]} ${isFilled ? "fill-[#d98b48]" : ""}`}
+                className={`${starSizes[size]} ${isFilled ? "fill-[var(--color-accent)]" : ""}`}
               />
             </button>
           );

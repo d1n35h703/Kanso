@@ -123,7 +123,7 @@ export function ConflictsList({
               className="p-4 transition-colors hover:border-amber-500/40 bg-card border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="flex items-start gap-3.5 min-w-0">
-                <div className="p-2.5 rounded-[2px] bg-muted text-muted-foreground shrink-0 mt-0.5">
+                <div className="p-2.5 rounded-xl bg-muted text-muted-foreground shrink-0 mt-0.5">
                   <Icon className="w-5 h-5 text-amber-500" />
                 </div>
 

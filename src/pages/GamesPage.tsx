@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useTransition } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
+import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useInboxSyncRefresh } from "../hooks/useInboxSyncRefresh";
 import {
   Gamepad2,
   Star,
@@ -66,6 +68,15 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
   const [deleteCandidate, setDeleteCandidate] = useState<Game | null>(null);
   const [collectionCandidate, setCollectionCandidate] = useState<Game | null>(null);
 
+  useEscapeKey(addModalOpen || !!detailGame, () => {
+    if (addModalOpen) {
+      setAddModalOpen(false);
+      setEditGame(null);
+    } else if (detailGame) {
+      setDetailGame(null);
+    }
+  });
+
   // Form State
   const [formTitle, setFormTitle] = useState("");
   const [formArtwork, setFormArtwork] = useState("");
@@ -123,6 +134,10 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       active = false;
     };
   }, [selectedStatus, selectedPlatform, favoritesOnly, debouncedSearch]);
+
+  useInboxSyncRefresh(() => {
+    void loadData();
+  });
 
   async function loadData() {
     setIsLoading(true);
@@ -290,7 +305,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[var(--color-rule-subtle)]">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] flex items-center justify-center text-[var(--color-accent)]">
+          <div className="w-9 h-9 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] flex items-center justify-center text-[var(--color-accent)]">
             <Gamepad2 className="w-5 h-5" />
           </div>
           <div>
@@ -306,7 +321,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
           <select
             value={selectedPlatform}
             onChange={(e) => setSelectedPlatform(e.target.value)}
-            className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] text-xs text-[var(--color-ink)] px-3 py-1.5 rounded-[2px] outline-none focus:border-[var(--color-accent)]"
+            className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] text-xs text-[var(--color-ink)] px-3 py-1.5 rounded-xl outline-none focus:border-[var(--color-accent)]"
           >
             <option value="all">All Platforms</option>
             {platforms.map((p) => (
@@ -342,7 +357,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
           ))}
         </div>
       ) : games.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-[var(--color-rule-subtle)] rounded-none bg-[var(--color-surface)] space-y-3">
+        <div className="py-16 text-center border border-dashed border-[var(--color-rule-subtle)] rounded-2xl bg-[var(--color-surface)] space-y-3">
           <Gamepad2 className="w-10 h-10 text-[var(--color-muted)] mx-auto stroke-1" />
           <h3 className="text-sm font-semibold text-[var(--color-ink)]">No games found</h3>
           <p className="text-xs text-[var(--color-ink-2)] max-w-md mx-auto">
@@ -350,18 +365,31 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
               ? "No games match your current filter criteria."
               : "Start by adding your first game to track backlog, play hours, and completion."}
           </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setSearchQuery("");
-              setSelectedStatus("all");
-              setSelectedPlatform("all");
-              setFavoritesOnly(false);
-            }}
-          >
-            Clear Filters
-          </Button>
+          {searchQuery || selectedStatus !== "all" || favoritesOnly || selectedPlatform !== "all" ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery("");
+                setSelectedStatus("all");
+                setSelectedPlatform("all");
+                setFavoritesOnly(false);
+              }}
+            >
+              Clear Filters
+            </Button>
+          ) : (
+            <Button
+              variant="accent"
+              size="sm"
+              onClick={() => {
+                resetForm();
+                setAddModalOpen(true);
+              }}
+            >
+              Add Game
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -369,7 +397,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
             <Card
               key={game.id}
               onClick={() => setDetailGame(game)}
-              className="group hover:border-[var(--color-rule-subtle)] transition-colors cursor-pointer flex flex-col justify-between overflow-hidden"
+              className="group hover:border-[var(--color-ink)] transition-colors cursor-pointer flex flex-col justify-between overflow-hidden"
             >
               {/* Cover / Poster */}
               <div className="relative aspect-[3/4] w-full bg-[var(--color-paper)] overflow-hidden border-b border-[var(--color-rule-subtle)]">
@@ -402,11 +430,11 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 <button
                   onClick={(e) => handleToggleFavorite(game, e)}
                   title={game.is_favorite ? "Unstar" : "Star"}
-                  className="absolute top-2 right-2 p-1.5 rounded-[2px] bg-[var(--color-paper)] backdrop-blur-md border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] hover:text-[var(--color-accent)] transition-colors"
+                  className="absolute top-2 right-2 p-1.5 rounded-xl bg-[var(--color-paper)] backdrop-blur-md border border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] hover:text-[var(--color-accent)] transition-colors"
                 >
                   <Star
                     className={`w-3.5 h-3.5 ${
-                      game.is_favorite ? "fill-[#d98b48] text-[var(--color-accent)]" : ""
+                      game.is_favorite ? "fill-[var(--color-accent)] text-[var(--color-accent)]" : ""
                     }`}
                   />
                 </button>
@@ -468,7 +496,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                         setDeleteCandidate(game);
                       }}
                       title="Delete game"
-                      className="p-1 rounded hover:bg-red-950/60 text-[var(--color-muted)] hover:text-[var(--color-danger)]"
+                      className="p-1 rounded-xl hover:bg-[var(--color-danger-soft)] text-[var(--color-muted)] hover:text-[var(--color-danger)]"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -483,14 +511,14 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       {/* Add / Edit Game Modal */}
       {(addModalOpen || editGame) && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-md"
           onClick={() => {
             setAddModalOpen(false);
             setEditGame(null);
           }}
         >
           <div
-            className="w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-none shadow-[6px_6px_0_var(--color-ink)] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-2xl spatial-modal p-6 space-y-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-[var(--color-rule-subtle)] pb-3">
@@ -500,7 +528,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
             </div>
 
             {formError && (
-              <div className="p-2.5 rounded-[2px] bg-red-950/50 border border-red-800 text-red-200 text-xs">
+              <div className="p-2.5 rounded-xl bg-[var(--color-danger-soft)] border border-[var(--color-danger)]/40 text-[var(--color-danger)] text-xs">
                 {formError}
               </div>
             )}
@@ -518,7 +546,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
                   placeholder="e.g. Elden Ring"
-                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   required
                 />
               </div>
@@ -532,7 +560,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   value={formArtwork}
                   onChange={(e) => setFormArtwork(e.target.value)}
                   placeholder="https://example.com/cover.jpg"
-                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                 />
               </div>
 
@@ -546,7 +574,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     value={formDeveloper}
                     onChange={(e) => setFormDeveloper(e.target.value)}
                     placeholder="e.g. FromSoftware"
-                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
                 <div>
@@ -558,7 +586,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     value={formYear}
                     onChange={(e) => setFormYear(e.target.value === "" ? "" : Number(e.target.value))}
                     placeholder="e.g. 2022"
-                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
               </div>
@@ -571,7 +599,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   <select
                     value={formStatus}
                     onChange={(e) => setFormStatus(e.target.value)}
-                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-2.5 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   >
                     {GAME_STATUSES.map((st) => (
                       <option key={st} value={st}>
@@ -590,7 +618,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     step="0.5"
                     value={formHours}
                     onChange={(e) => setFormHours(Math.max(0, Number(e.target.value)))}
-                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                   />
                 </div>
               </div>
@@ -606,7 +634,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   step="1"
                   value={formCompletion}
                   onChange={(e) => setFormCompletion(Number(e.target.value))}
-                  className="w-full accent-[#d98b48]"
+                  className="w-full accent-[var(--color-accent)]"
                 />
               </div>
 
@@ -658,7 +686,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   value={formTags}
                   onChange={(e) => setFormTags(e.target.value)}
                   placeholder="rpg, open-world, souls"
-                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl px-3 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                 />
               </div>
 
@@ -671,7 +699,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   onChange={(e) => setFormNotes(e.target.value)}
                   rows={2}
                   placeholder="Build notes, bosses, or backlog reminders..."
-                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] p-2 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl p-2 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
                 />
               </div>
 
@@ -699,11 +727,11 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       {/* Detail Modal */}
       {detailGame && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-md"
           onClick={() => setDetailGame(null)}
         >
           <div
-            className="w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-none shadow-[6px_6px_0_var(--color-ink)] p-6 space-y-4"
+            className="w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-2xl spatial-modal p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between border-b border-[var(--color-rule-subtle)] pb-3">
@@ -752,7 +780,7 @@ export const GamesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
               )}
 
               {detailGame.notes && (
-                <div className="p-3 rounded-[2px] bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] text-xs text-[var(--color-ink-2)]">
+                <div className="p-3 rounded-xl bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] text-xs text-[var(--color-ink-2)]">
                   <span className="text-[10px] uppercase font-semibold text-[var(--color-muted)] block mb-1">
                     Personal Notes
                   </span>

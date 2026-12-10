@@ -15,6 +15,7 @@ import {
   SyncInboxItem,
 } from "../../types/inbox";
 import { Button } from "../ui/Button";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 import {
   buildDefaultEntityData,
   ENTITY_CONFIG,
@@ -56,6 +57,8 @@ export function CaptureReviewModal({
   const [conversionError, setConversionError] = useState<string | null>(null);
   const [copiedText, setCopiedText] = useState<boolean>(false);
   const [isActionPending, setIsActionPending] = useState<boolean>(false);
+
+  useEscapeKey(true, onClose);
 
   useEffect(() => {
     setReviewItem(item);
@@ -183,8 +186,16 @@ export function CaptureReviewModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] rounded-none max-w-2xl w-full max-h-[90vh] flex flex-col shadow-[6px_6px_0_var(--color-ink)] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-md flex items-center justify-center p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-[var(--color-surface)] border border-[var(--color-rule)] rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col spatial-modal overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+      >
         {/* Modal Header */}
         <div className="px-5 py-4 border-b border-[var(--color-rule-subtle)] flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -225,7 +236,7 @@ export function CaptureReviewModal({
                 {copiedText ? "Copied" : "Copy"}
               </button>
             </div>
-            <div className="bg-[var(--color-paper)] p-3 rounded-[2px] border border-[var(--color-rule-subtle)] font-mono whitespace-pre-wrap max-h-40 overflow-y-auto text-[var(--color-ink)]">
+            <div className="bg-[var(--color-paper)] p-3 rounded-xl border border-[var(--color-rule-subtle)] font-mono whitespace-pre-wrap max-h-40 overflow-y-auto text-[var(--color-ink)]">
               {String(reviewItem.payload?.raw_text || "<empty message>")}
             </div>
           </div>
@@ -275,7 +286,7 @@ export function CaptureReviewModal({
                 value={editingNotes}
                 onChange={(e) => setEditingNotes(e.target.value)}
                 placeholder="Add a note about this message..."
-                className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] p-2 text-xs text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl p-2 text-xs text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
               />
             </div>
 
@@ -289,7 +300,7 @@ export function CaptureReviewModal({
                   value={editingTags}
                   onChange={(e) => setEditingTags(e.target.value)}
                   placeholder="e.g. work, watch-later, ideas"
-                  className="flex-1 bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-2.5 py-1.5 text-xs text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                  className="flex-1 bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                 />
                 <Button
                   variant="outline"
@@ -327,7 +338,7 @@ export function CaptureReviewModal({
                           buildDefaultEntityData(type, rawText, detectedUrl)
                         );
                       }}
-                      className={`p-2.5 rounded-[2px] border text-left flex flex-col gap-1 transition-colors ${
+                      className={`p-2.5 rounded-xl border text-left flex flex-col gap-1 transition-colors ${
                         isSelected
                           ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-[var(--color-ink)]"
                           : "bg-[var(--color-paper-2)] border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] hover:bg-[var(--color-paper-2)]"
@@ -345,7 +356,7 @@ export function CaptureReviewModal({
               </div>
 
               {/* Dynamic Form per Entity Type */}
-              <div className="bg-[var(--color-paper-2)] p-3.5 rounded-[2px] border border-[var(--color-rule-subtle)] space-y-3">
+              <div className="bg-[var(--color-paper-2)] p-3.5 rounded-xl border border-[var(--color-rule-subtle)] space-y-3">
                 <div className="text-[11px] text-[var(--color-ink-2)] font-medium border-b border-[var(--color-rule-subtle)] pb-1.5">
                   {ENTITY_CONFIG[selectedEntityType].description}
                 </div>

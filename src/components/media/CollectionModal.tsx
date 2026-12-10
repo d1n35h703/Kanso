@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Folder, Plus, Trash2, X, Check, Tag } from "lucide-react";
 import { Button } from "../ui/Button";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 interface CollectionRecord {
   id: String;
@@ -44,6 +45,9 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
   const [newColName, setNewColName] = useState("");
   const [newColDesc, setNewColDesc] = useState("");
   const [isCreating, setIsCreating] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEscapeKey(isOpen, onClose);
 
   useEffect(() => {
     if (isOpen) {
@@ -86,12 +90,13 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
     if (!newColName.trim()) return;
 
     try {
+      setErrorMessage(null);
       await invoke("create_collection_cmd", {
         input: {
           name: newColName.trim(),
           description: newColDesc.trim() || null,
           icon: "folder",
-          color: "#d98b48",
+          color: "#2E64A8",
         },
       });
       setNewColName("");
@@ -99,7 +104,7 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
       setIsCreating(false);
       loadCollections();
     } catch (err) {
-      alert(`Failed to create collection: ${err}`);
+      setErrorMessage(`Failed to create collection: ${err}`);
     }
   }
 
@@ -108,6 +113,7 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
     const isCurrentlyIn = !!activeItems[collectionId];
 
     try {
+      setErrorMessage(null);
       if (isCurrentlyIn) {
         await invoke("remove_item_from_collection_cmd", {
           collectionId,
@@ -125,17 +131,18 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
       }
       loadCollections();
     } catch (err) {
-      alert(`Failed to update collection membership: ${err}`);
+      setErrorMessage(`Failed to update collection membership: ${err}`);
     }
   }
 
   async function handleDeleteCollection(id: string) {
     if (!confirm("Are you sure you want to permanently delete this collection?")) return;
     try {
+      setErrorMessage(null);
       await invoke("delete_collection_cmd", { id });
       loadCollections();
     } catch (err) {
-      alert(`Delete collection failed: ${err}`);
+      setErrorMessage(`Delete collection failed: ${err}`);
     }
   }
 
@@ -143,16 +150,18 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-[var(--color-surface)] border border-[var(--color-rule)] rounded-none shadow-[6px_6px_0_var(--color-ink)] p-6 space-y-5"
+        className="w-full max-w-md rounded-2xl spatial-modal p-6 space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[var(--color-rule)] pb-3">
+        <div className="flex items-center justify-between border-b border-[var(--color-rule-subtle)] pb-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-[2px] bg-[var(--color-paper)] border border-[var(--color-rule)] flex items-center justify-center text-[var(--color-accent)]">
+            <div className="w-9 h-9 rounded-xl bg-[var(--color-accent-soft)] flex items-center justify-center text-[var(--color-accent)]">
               <Folder className="w-4 h-4" />
             </div>
             <div>
@@ -162,21 +171,32 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
               <p className="text-[11px] text-[var(--color-ink-2)]">Cross-media curated lists and shelves</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 text-[var(--color-muted)] hover:text-[var(--color-ink)]">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-1 text-[var(--color-muted)] hover:text-[var(--color-ink)] cursor-pointer"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
 
+        {errorMessage && (
+          <div className="p-2.5 rounded-xl bg-[var(--color-danger-soft)] border border-[var(--color-danger)]/40 text-xs text-[var(--color-danger)]">
+            {errorMessage}
+          </div>
+        )}
+
         {/* Create Collection Form */}
         {isCreating ? (
-          <form onSubmit={handleCreateCollection} className="space-y-3 bg-[var(--color-paper)] border border-[var(--color-rule)] p-3 rounded-none">
+          <form onSubmit={handleCreateCollection} className="space-y-3 bg-[var(--color-paper)] border border-[var(--color-rule)] p-3 rounded-2xl">
             <h3 className="text-xs font-semibold text-[var(--color-ink)]">Create New Collection</h3>
             <input
               type="text"
               placeholder="Collection Name (e.g. Cyberpunk Favorites)"
               value={newColName}
               onChange={(e) => setNewColName(e.target.value)}
-              className="w-full bg-[var(--color-surface)] border border-[var(--color-rule)] rounded-[2px] px-2.5 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+              className="w-full bg-[var(--color-surface)] border border-[var(--color-rule)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
               autoFocus
             />
             <input
@@ -184,7 +204,7 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
               placeholder="Description (optional)"
               value={newColDesc}
               onChange={(e) => setNewColDesc(e.target.value)}
-              className="w-full bg-[var(--color-surface)] border border-[var(--color-rule)] rounded-[2px] px-2.5 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+              className="w-full bg-[var(--color-surface)] border border-[var(--color-rule)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
             />
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="ghost" size="sm" type="button" onClick={() => setIsCreating(false)}>
@@ -212,7 +232,7 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
           {isLoading ? (
             <p className="text-xs text-[var(--color-muted)] py-4 text-center">Loading collections...</p>
           ) : collections.length === 0 ? (
-            <p className="text-xs text-[var(--color-muted)] py-4 text-center border border-dashed border-[var(--color-rule)] rounded-none">
+            <p className="text-xs text-[var(--color-muted)] py-4 text-center border border-dashed border-[var(--color-rule)] rounded-2xl">
               No collections created yet.
             </p>
           ) : (
@@ -223,10 +243,10 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
               return (
                 <div
                   key={colId}
-                  className={`flex items-center justify-between p-2.5 rounded-none border transition-colors ${
+                  className={`flex items-center justify-between p-2.5 rounded-xl border transition-colors ${
                     isIn
                       ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)]"
-                      : "bg-[var(--color-paper)] border-[var(--color-rule)] hover:border-[var(--color-rule)]"
+                      : "bg-[var(--color-paper)] border-[var(--color-rule-subtle)] hover:border-[var(--color-ink)]"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 flex-1 min-w-0">
@@ -245,7 +265,7 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
                     {entityId && (
                       <button
                         onClick={() => handleToggleMembership(colId)}
-                        className={`p-1.5 rounded-[2px] border text-xs flex items-center gap-1 cursor-pointer transition-colors ${
+                        className={`p-1.5 rounded-xl border text-xs flex items-center gap-1 cursor-pointer transition-colors ${
                           isIn
                             ? "bg-[var(--color-accent)] text-[var(--color-accent-ink)] border-[var(--color-accent)]"
                             : "bg-[var(--color-surface)] border-[var(--color-rule)] text-[var(--color-ink-2)] hover:text-[var(--color-ink)]"
@@ -257,9 +277,10 @@ export const CollectionModal: React.FC<CollectionModalProps> = ({
                     )}
 
                     <button
+                      type="button"
                       onClick={() => handleDeleteCollection(colId)}
                       title="Delete collection"
-                      className="p-1.5 rounded hover:bg-red-950/60 text-[var(--color-muted)] hover:text-[var(--color-danger)] transition-colors cursor-pointer"
+                      className="p-1.5 rounded-xl hover:bg-[var(--color-danger-soft)] text-[var(--color-muted)] hover:text-[var(--color-danger)] transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>

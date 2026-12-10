@@ -10,24 +10,23 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "default", size = "md", isLoading = false, children, disabled, ...props }, ref) => {
     const baseStyles =
-      "inline-flex items-center justify-center font-medium rounded-[2px] border transition-transform duration-75 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-45 select-none cursor-pointer";
+      "inline-flex items-center justify-center font-medium rounded-xl border transition-all duration-150 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-45 select-none cursor-pointer active:scale-[0.98]";
 
-    /* Subtle neobrutalist essence: only primary/keycap buttons carry a crisp 2px hard press shadow */
     const variantStyles = {
       default:
-        "border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-ink)] shadow-[2px_2px_0_var(--color-shadow)] hover:bg-[var(--color-paper-2)] active:translate-x-[1.5px] active:translate-y-[1.5px] active:shadow-none",
+        "border-[var(--color-rule-subtle)] bg-[var(--color-surface-elevated)] text-[var(--color-ink)] shadow-[var(--shadow-spatial-card)] hover:bg-[var(--color-surface-hover)] hover:border-[var(--color-rule)]",
       accent:
-        "border-[var(--color-rule)] bg-[var(--color-accent)] text-[var(--color-accent-ink)] font-semibold shadow-[2px_2px_0_var(--color-shadow)] hover:bg-[var(--color-accent-hover)] active:translate-x-[1.5px] active:translate-y-[1.5px] active:shadow-none",
+        "border-transparent bg-[var(--color-accent)] text-[var(--color-accent-ink)] font-semibold shadow-[var(--shadow-spatial-accent)] hover:bg-[var(--color-accent-hover)]",
       outline:
-        "border-[var(--color-rule-subtle)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-ink)] hover:bg-[var(--color-paper)] active:translate-y-[1px]",
+        "border-[var(--color-rule-subtle)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-surface-elevated)] hover:border-[var(--color-rule)]",
       ghost:
-        "border-transparent bg-transparent text-[var(--color-ink-2)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)]",
+        "border-transparent bg-transparent text-[var(--color-ink-2)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)]/70",
       destructive:
-        "border-[var(--color-danger)] bg-[var(--color-danger)] text-[var(--color-accent-ink)] font-semibold shadow-[2px_2px_0_var(--color-shadow)] hover:opacity-90 active:translate-x-[1.5px] active:translate-y-[1.5px] active:shadow-none",
+        "border-transparent bg-[var(--color-danger)] text-white font-semibold shadow-sm hover:opacity-90",
     };
 
     const sizeStyles = {
-      sm: "h-8 px-3 text-xs gap-1.5",
+      sm: "h-8 px-3.5 text-xs gap-1.5",
       md: "h-9 px-4 text-xs gap-2",
       lg: "h-10 px-5 text-sm gap-2",
       icon: "h-8 w-8 p-0",

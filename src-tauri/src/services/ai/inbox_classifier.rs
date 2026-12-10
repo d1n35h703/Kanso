@@ -185,14 +185,16 @@ impl InboxClassifier {
                 "/series" => Some("series"),
                 "/anime" => Some("anime"),
                 "/game" => Some("game"),
-                "/website" => Some("website"),
+                "/website" | "/web" | "/link" | "/url" => Some("website"),
                 "/idea" => Some("idea"),
                 _ => None,
             };
             if let Some(entity_type) = mapped {
                 let clean = strip_slash_command(raw_text);
-                // Website still needs a valid URL to auto-save cleanly
-                if entity_type == "website" && detected_url.is_none() && !clean.starts_with("http")
+                // Website still needs a valid URL (or bare domain like example.com) to auto-save cleanly
+                let first_tok = clean.split_whitespace().next().unwrap_or("");
+                let looks_like_domain = first_tok.contains('.') && !first_tok.starts_with('/') && first_tok.len() >= 4;
+                if entity_type == "website" && detected_url.is_none() && !clean.starts_with("http") && !looks_like_domain
                 {
                     return Some(InboxClassification {
                         entity_type: "website".to_string(),
@@ -363,11 +365,20 @@ impl InboxClassifier {
                 let url = detected_url
                     .map(|u| u.to_string())
                     .unwrap_or_else(|| {
-                        raw_text
+                        let clean = strip_slash_command(raw_text);
+                        if let Some(tok) = clean
                             .split_whitespace()
                             .find(|tok| tok.starts_with("http://") || tok.starts_with("https://"))
-                            .unwrap_or("")
-                            .to_string()
+                        {
+                            tok.to_string()
+                        } else if let Some(tok) = clean
+                            .split_whitespace()
+                            .find(|tok| tok.contains('.') && !tok.starts_with('/') && tok.len() >= 4)
+                        {
+                            format!("https://{}", tok)
+                        } else {
+                            String::new()
+                        }
                     });
                 json!({
                     "url": url,
@@ -542,8 +553,147 @@ impl InboxClassifier {
                     || raw_text.contains("https://"));
 
             if can_auto_save {
-                let entity_data =
+                let batch_titles = if classification.provider == "rule" {
+                    extract_batch_media_titles(&classification.entity_type, &raw_text)
+                } else {
+                    None
+                };
+
+                if let Some(titles) = batch_titles {
+                    let mut enriched_batch: Vec<(String, serde_json::Value)> =
+                        Vec::with_capacity(titles.len());
+                    for title in titles {
+                        let mut sub_cls = classification.clone();
+                        sub_cls.title = title.clone();
+                        sub_cls.creator = None;
+                        sub_cls.year = None;
+                        let item_raw = format!("/{} {}", classification.entity_type, title);
+                        let mut entity_data =
+                            Self::build_entity_data(&sub_cls, &item_raw, detected_url.as_deref());
+                        if classification.entity_type == "movie"
+                            || classification.entity_type == "series"
+                        {
+                            crate::metadata::wait_for_rate_limit("tmdb").await;
+                        }
+                        crate::metadata::enrich_entity_data(
+                            &classification.entity_type,
+                            &mut entity_data,
+                            openrouter,
+                        )
+                        .await;
+                        enriched_batch.push((title, entity_data));
+                    }
+
+                    let total_in_batch = enriched_batch.len();
+                    let first_title = enriched_batch[0].0.clone();
+                    let auto_note = format!(
+                        "Auto-saved batch ({} {} items): {}",
+                        total_in_batch, classification.entity_type, classification.reason
+                    );
+
+                    let batch_res: Result<(String, usize), AppError> = {
+                        let mut guard = db_mutex.lock().map_err(|_| AppError::LockPoisoned)?;
+                        let mut iter = enriched_batch.into_iter();
+                        let (_, first_data) = iter.next().unwrap();
+
+                        SyncEngine::update_inbox_review(
+                            guard.connection(),
+                            &item.source,
+                            &item.external_id,
+                            "approved",
+                            Some(&auto_note),
+                            item.user_tags.as_deref(),
+                        )?;
+
+                        let first_conv = SyncEngine::convert_capture(
+                            guard.connection_mut(),
+                            &item.source,
+                            &item.external_id,
+                            &classification.entity_type,
+                            first_data,
+                            Some(&auto_note),
+                            item.user_tags.as_deref(),
+                        )?;
+
+                        let mut saved_count = 1usize;
+                        for (_, data) in iter {
+                            if create_extra_media_entity(
+                                guard.connection_mut(),
+                                &classification.entity_type,
+                                data,
+                            )
+                            .is_ok()
+                            {
+                                saved_count += 1;
+                            }
+                        }
+
+                        Ok((first_conv.entity_id, saved_count))
+                    };
+
+                    match batch_res {
+                        Ok((first_entity_id, saved_count)) => {
+                            summary.auto_saved_count += saved_count;
+                            summary.items.push(AutoSortItemOutcome {
+                                source: item.source,
+                                external_id: item.external_id,
+                                action: "auto_saved".to_string(),
+                                entity_type: Some(classification.entity_type),
+                                entity_id: Some(first_entity_id),
+                                title: Some(if saved_count > 1 {
+                                    format!("{} (+{} more)", first_title, saved_count - 1)
+                                } else {
+                                    first_title
+                                }),
+                                confidence: classification.confidence,
+                                reason: format!("Saved {} items from batch command.", saved_count),
+                                alternatives: classification.alternatives,
+                                provider: classification.provider,
+                            });
+                        }
+                        Err(e) => {
+                            if let Ok(guard) = db_mutex.lock() {
+                                let _ = SyncEngine::update_inbox_review(
+                                    guard.connection(),
+                                    &item.source,
+                                    &item.external_id,
+                                    "pending_review",
+                                    item.user_notes.as_deref(),
+                                    item.user_tags.as_deref(),
+                                );
+                                let _ = Self::persist_ai_suggestion(
+                                    guard.connection(),
+                                    &item.source,
+                                    &item.external_id,
+                                    &classification,
+                                );
+                            }
+                            summary.needs_review_count += 1;
+                            summary.items.push(AutoSortItemOutcome {
+                                source: item.source,
+                                external_id: item.external_id,
+                                action: "needs_review".to_string(),
+                                entity_type: Some(classification.entity_type),
+                                entity_id: None,
+                                title: Some(classification.title),
+                                confidence: classification.confidence,
+                                reason: format!("Could not auto-save batch ({})", e),
+                                alternatives: classification.alternatives,
+                                provider: classification.provider,
+                            });
+                        }
+                    }
+                    continue;
+                }
+
+                let mut entity_data =
                     Self::build_entity_data(&classification, &raw_text, detected_url.as_deref());
+                crate::metadata::enrich_entity_data(
+                    &classification.entity_type,
+                    &mut entity_data,
+                    openrouter,
+                )
+                .await;
                 let auto_note = format!(
                     "Auto-saved ({}, {}%): {}",
                     classification.entity_type,
@@ -675,5 +825,149 @@ fn truncate_title(text: &str, max_chars: usize) -> String {
         first_line.to_string()
     } else {
         first_line.chars().take(max_chars).collect()
+    }
+}
+
+const BATCH_MEDIA_TYPES: &[&str] = &["movie", "series", "book", "anime", "game"];
+const MAX_BATCH_ITEMS_PER_MESSAGE: usize = 25;
+
+fn clean_list_entry(raw: &str) -> String {
+    let mut s = raw.trim();
+    // Strip leading bullets like "-", "*", "•"
+    while let Some(rest) = s
+        .strip_prefix('-')
+        .or_else(|| s.strip_prefix('*'))
+        .or_else(|| s.strip_prefix('•'))
+    {
+        s = rest.trim_start();
+    }
+    // Strip leading numbering like "1. ", "10) ", "2 - "
+    let bytes = s.as_bytes();
+    let mut digits = 0;
+    while digits < bytes.len() && bytes[digits].is_ascii_digit() {
+        digits += 1;
+    }
+    if digits > 0 && digits < bytes.len() {
+        let after = &s[digits..];
+        if let Some(rest) = after
+            .strip_prefix('.')
+            .or_else(|| after.strip_prefix(')'))
+            .or_else(|| after.strip_prefix(':'))
+        {
+            s = rest.trim_start();
+        }
+    }
+    s.trim().trim_matches('"').trim().to_string()
+}
+
+/// Extracts multiple titles from a single slash-command media message such as:
+/// `/movie Inception, Interstellar, Tenet` or `/movie\n1. Inception\n2. Interstellar`.
+/// Returns `Some(titles)` only when 2 or more distinct titles are detected.
+pub fn extract_batch_media_titles(entity_type: &str, raw_text: &str) -> Option<Vec<String>> {
+    if !BATCH_MEDIA_TYPES.contains(&entity_type) {
+        return None;
+    }
+    let body = strip_slash_command(raw_text);
+    if body.is_empty() {
+        return None;
+    }
+
+    let raw_parts: Vec<&str> = if body.contains('\n') {
+        body.lines().collect()
+    } else if body.contains(',') || body.contains(';') {
+        body.split(|c| c == ',' || c == ';').collect()
+    } else {
+        return None;
+    };
+
+    let mut titles: Vec<String> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for part in raw_parts {
+        let cleaned = clean_list_entry(part);
+        let truncated = truncate_title(&cleaned, 100);
+        if truncated.is_empty() {
+            continue;
+        }
+        let lower = truncated.to_lowercase();
+        if seen.contains(&lower) {
+            continue;
+        }
+        seen.push(lower);
+        titles.push(truncated);
+        if titles.len() >= MAX_BATCH_ITEMS_PER_MESSAGE {
+            break;
+        }
+    }
+
+    if titles.len() >= 2 {
+        Some(titles)
+    } else {
+        None
+    }
+}
+
+fn create_extra_media_entity(
+    conn: &mut Connection,
+    entity_type: &str,
+    entity_data: serde_json::Value,
+) -> Result<String, AppError> {
+    match entity_type {
+        "movie" => {
+            let input: crate::db::movies::CreateMovieInput = serde_json::from_value(entity_data)
+                .map_err(|e| AppError::Validation(format!("Invalid movie data: {}", e)))?;
+            Ok(crate::db::movies::create_movie(conn, input)?.id)
+        }
+        "series" => {
+            let input: crate::db::series::CreateSeriesInput = serde_json::from_value(entity_data)
+                .map_err(|e| AppError::Validation(format!("Invalid series data: {}", e)))?;
+            Ok(crate::db::series::create_series(conn, input)?.id)
+        }
+        "book" => {
+            let input: crate::db::books::CreateBookInput = serde_json::from_value(entity_data)
+                .map_err(|e| AppError::Validation(format!("Invalid book data: {}", e)))?;
+            Ok(crate::db::books::create_book(conn, input)?.id)
+        }
+        "anime" => {
+            let input: crate::db::anime::CreateAnimeInput = serde_json::from_value(entity_data)
+                .map_err(|e| AppError::Validation(format!("Invalid anime data: {}", e)))?;
+            Ok(crate::db::anime::create_anime(conn, input)?.id)
+        }
+        "game" => {
+            let input: crate::db::games::CreateGameInput = serde_json::from_value(entity_data)
+                .map_err(|e| AppError::Validation(format!("Invalid game data: {}", e)))?;
+            Ok(crate::db::games::create_game(conn, input)?.id)
+        }
+        other => Err(AppError::Validation(format!(
+            "Unsupported batch entity type: {}",
+            other
+        ))),
+    }
+}
+
+#[cfg(test)]
+mod batch_tests {
+    use super::*;
+
+    #[test]
+    fn test_extract_batch_movies_multiline_numbered_and_bulleted() {
+        let msg = "/movie\n1. Inception\n2. Interstellar\n- Tenet\n• Arrival\n3) Dune";
+        let titles = extract_batch_media_titles("movie", msg).expect("should detect batch");
+        assert_eq!(
+            titles,
+            vec!["Inception", "Interstellar", "Tenet", "Arrival", "Dune"]
+        );
+    }
+
+    #[test]
+    fn test_extract_batch_movies_comma_separated() {
+        let msg = "/movie Inception, Interstellar, Arrival, Inception";
+        let titles = extract_batch_media_titles("movie", msg).expect("should detect batch");
+        assert_eq!(titles, vec!["Inception", "Interstellar", "Arrival"]);
+    }
+
+    #[test]
+    fn test_single_movie_returns_none() {
+        assert!(extract_batch_media_titles("movie", "/movie Sammathame").is_none());
+        assert!(extract_batch_media_titles("idea", "/idea a, b, c").is_none());
     }
 }

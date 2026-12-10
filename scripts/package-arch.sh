@@ -10,7 +10,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${REPO_ROOT}/target/arch-package"
 DIST_DIR="${REPO_ROOT}/dist-package"
-VERSION="0.1.0"
+VERSION="0.2.0"
 PKG_NAME="personal-desktop-hub"
 ARCH="x86_64"
 

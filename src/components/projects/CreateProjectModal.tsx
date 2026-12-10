@@ -107,17 +107,17 @@ export function CreateProjectModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs transition-opacity duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-md transition-opacity duration-200">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className="w-full max-w-lg bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-none shadow-[6px_6px_0_var(--color-ink)] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+        className="w-full max-w-lg bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-2xl spatial-modal flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-rule)] bg-[var(--color-surface)]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[2px] bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
+            <div className="w-9 h-9 rounded-xl bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
               <FolderGit2 className="w-5 h-5" />
             </div>
             <div>
@@ -129,7 +129,7 @@ export function CreateProjectModal({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-[2px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
             title="Close Modal (Esc)"
           >
             <X className="w-5 h-5" />
@@ -139,7 +139,7 @@ export function CreateProjectModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4 max-h-[75vh]">
           {errorMessage && (
-            <div className="p-3.5 rounded-[2px] bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
+            <div className="p-3.5 rounded-xl bg-[var(--color-danger-soft)] border border-[var(--color-danger)]/35 text-xs text-[var(--color-danger)] flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)] mt-0.5" />
               <div>{errorMessage}</div>
             </div>
@@ -154,7 +154,7 @@ export function CreateProjectModal({
               placeholder="e.g. Personal Desktop Hub"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
+              className="w-full px-3.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
             />
           </div>
 
@@ -164,7 +164,7 @@ export function CreateProjectModal({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
+                className="w-full px-2.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="software">Software</option>
                 <option value="tool">Tool</option>
@@ -179,7 +179,7 @@ export function CreateProjectModal({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
+                className="w-full px-2.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="current">Current (Active)</option>
                 <option value="future">Future (Backlog)</option>
@@ -194,7 +194,7 @@ export function CreateProjectModal({
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
+                className="w-full px-2.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -211,7 +211,7 @@ export function CreateProjectModal({
               placeholder="Short overview of the project scope and purpose"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)] resize-none"
+              className="w-full px-3.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)] resize-none"
             />
           </div>
 
@@ -222,7 +222,7 @@ export function CreateProjectModal({
               placeholder="e.g. Rust, Tauri, React, SQLite, TypeScript"
               value={techStack}
               onChange={(e) => setTechStack(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)] font-mono"
+              className="w-full px-3.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)] font-mono"
             />
           </div>
 
@@ -233,7 +233,7 @@ export function CreateProjectModal({
               placeholder="What core friction does this project solve?"
               value={problemStatement}
               onChange={(e) => setProblemStatement(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
+              className="w-full px-3.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
             />
           </div>
 
@@ -244,7 +244,7 @@ export function CreateProjectModal({
               placeholder="Primary milestone or success criteria"
               value={goals}
               onChange={(e) => setGoals(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
+              className="w-full px-3.5 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
             />
           </div>
         </div>

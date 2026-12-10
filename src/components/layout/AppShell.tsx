@@ -12,21 +12,21 @@ interface AppShellProps {
 
 export function AppShell({ children, dbConnected, sessionCount, onRefresh }: AppShellProps) {
   return (
-    <div className="flex h-screen w-full bg-[var(--color-paper)] text-[var(--color-ink)] overflow-hidden">
-      {/* Collapsible Left Navigation */}
+    <div className="flex h-dvh w-full text-[var(--color-ink)] overflow-hidden p-3 gap-3 bg-transparent">
+      {/* Detached Floating Glass Sidebar Rail */}
       <Sidebar />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
-        {/* Sticky Top Context Navigation */}
+      {/* Main Spatial Workspace Column */}
+      <div className="flex-1 flex flex-col h-full overflow-hidden min-w-0 gap-3">
+        {/* Detached Floating Glass Top Command Bar */}
         <TopBar
           dbConnected={dbConnected}
           sessionCount={sessionCount}
           onRefresh={onRefresh}
         />
 
-        {/* Scrollable Viewport */}
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-6">
+        {/* Scrollable Spatial Viewport */}
+        <main className="flex-1 overflow-y-auto px-2 sm:px-4 pb-6 pt-1 space-y-6">
           {children}
         </main>
       </div>

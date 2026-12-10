@@ -55,7 +55,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
   const [isResolvingConflict, setIsResolvingConflict] = useState<boolean>(false);
 
   const [viewMode, setViewMode] = useState<"inbox" | "history">("inbox");
-  const [historyFilter, setHistoryFilter] = useState<"all" | "approved" | "rejected">("all");
+  const [historyFilter, setHistoryFilter] = useState<"all" | "unsaved" | "approved" | "rejected">("all");
   const [confirmClearHistory, setConfirmClearHistory] = useState<boolean>(false);
   const [isClearingHistory, setIsClearingHistory] = useState<boolean>(false);
 
@@ -74,6 +74,8 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
       const requestedStatus =
         viewMode === "inbox"
           ? "pending_review"
+          : historyFilter === "unsaved"
+          ? "approved"
           : historyFilter === "all"
           ? null
           : historyFilter;
@@ -258,7 +260,11 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
       }
       await loadInboxData();
     } catch (err) {
-      setErrorMessage(`Could not sync: ${String(err)}`);
+      const msg =
+        err && typeof err === "object" && "message" in err && typeof (err as { message?: unknown }).message === "string"
+          ? (err as { message: string }).message
+          : String(err);
+      setErrorMessage(`Could not sync: ${msg}`);
     } finally {
       setIsSyncing(false);
     }
@@ -355,9 +361,63 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
       });
 
       setSuccessMessage(`Saved "${title}" to ${res.entity_type}s.`);
+      window.dispatchEvent(new CustomEvent("hub:library-updated"));
       await loadInboxData();
     } catch (err) {
       setErrorMessage(`Could not save: ${String(err)}`);
+    } finally {
+      setIsActionPending(false);
+    }
+  };
+
+  const handleQuickSaveToCategory = async (item: SyncInboxItem, entityType: EntityType) => {
+    const rawText = String(item.payload?.raw_text || "").trim();
+    const detectedUrl =
+      typeof item.payload?.detected_url === "string" ? item.payload.detected_url : undefined;
+    const suggestion =
+      item.payload?.ai_suggestion ? (item.payload.ai_suggestion as AiInboxSuggestion) : undefined;
+    const entityData = buildDefaultEntityData(entityType, rawText, detectedUrl, suggestion);
+
+    // If user chose Website but no URL/domain was detected, open the review modal so they can paste the URL
+    if (entityType === "website" && !entityData.url) {
+      setReviewModalState({ item, initialConverting: true });
+      return;
+    }
+
+    setIsActionPending(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      const title = String(entityData.title || rawText.slice(0, 80) || "Untitled");
+
+      if (item.review_status !== "approved") {
+        await invoke("update_sync_inbox_item", {
+          source: item.source,
+          externalId: item.external_id,
+          reviewStatus: "approved",
+          userNotes: item.user_notes,
+          userTags: item.user_tags,
+        });
+      }
+
+      const res = await invoke<ConvertCaptureResult>("convert_capture_to_entity", {
+        source: item.source,
+        externalId: item.external_id,
+        entityType,
+        entityData,
+        userNotes: item.user_notes,
+        userTags: item.user_tags,
+      });
+
+      setSuccessMessage(`Saved "${title}" to ${res.entity_type}s.`);
+      window.dispatchEvent(new CustomEvent("hub:library-updated"));
+      await loadInboxData();
+    } catch (err) {
+      const msg =
+        err && typeof err === "object" && "message" in err && typeof (err as { message?: unknown }).message === "string"
+          ? (err as { message: string }).message
+          : String(err);
+      setErrorMessage(`Could not save: ${msg}`);
     } finally {
       setIsActionPending(false);
     }
@@ -394,7 +454,11 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
         if (item.review_status !== "pending_review") return false;
       } else {
         if (item.review_status === "pending_review") return false;
-        if (historyFilter !== "all" && item.review_status !== historyFilter) return false;
+        if (historyFilter === "unsaved") {
+          if (item.review_status !== "approved" || item.converted_entity_id) return false;
+        } else if (historyFilter !== "all" && item.review_status !== historyFilter) {
+          return false;
+        }
       }
       if (sourceFilter !== "all" && item.source !== sourceFilter) return false;
       if (searchQuery.trim()) {
@@ -422,7 +486,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--color-rule-subtle)] pb-5">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-none bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
               {viewMode === "history" ? (
                 <History className="w-5 h-5" />
               ) : (
@@ -444,7 +508,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
 
         {/* Status, History Toggle & Sync Action */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-xs">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] text-xs">
             <span className="text-[var(--color-ink-2)]">Waiting:</span>
             <span
               className={`font-mono font-bold ${
@@ -474,7 +538,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
             <History className="w-3.5 h-3.5" />
             <span>History</span>
             {historyCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-[2px] text-[10px] bg-[var(--color-ink)] text-[var(--color-surface)] font-mono font-bold">
+              <span className="px-1.5 py-0.5 rounded-xl text-[10px] bg-[var(--color-ink)] text-[var(--color-surface)] font-mono font-bold">
                 {historyCount}
               </span>
             )}
@@ -524,14 +588,14 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
 
       {/* Feedback Alerts */}
       {successMessage && (
-        <div className="p-3.5 rounded-[2px] bg-[var(--color-ok-soft)] border border-[var(--color-ok)] text-[var(--color-ok)] text-xs flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-[var(--color-ok-soft)] border border-[var(--color-ok)] text-[var(--color-ok)] text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--color-ok)]" />
             <span>{successMessage}</span>
           </div>
           <button
             onClick={() => setSuccessMessage(null)}
-            className="text-[var(--color-ok)] hover:text-emerald-200"
+            className="text-[var(--color-ok)] hover:text-[var(--color-ok)]"
           >
             ✕
           </button>
@@ -539,7 +603,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
       )}
 
       {errorMessage && (
-        <div className="p-3.5 rounded-[2px] bg-[var(--color-danger-soft)] border border-[var(--color-danger)] text-[var(--color-danger)] text-xs flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-[var(--color-danger-soft)] border border-[var(--color-danger)] text-[var(--color-danger)] text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)]" />
             <span>{errorMessage}</span>
@@ -614,12 +678,13 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
         />
       ) : (
         <>
-          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[var(--color-surface)] p-3 rounded-none border border-[var(--color-rule-subtle)]">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[var(--color-surface)] p-3 rounded-2xl border border-[var(--color-rule-subtle)]">
             {viewMode === "history" ? (
-              <div className="inline-flex items-center gap-0.5 p-0.5 bg-[var(--color-paper-2)] border border-[var(--color-rule-subtle)] rounded-[2px] overflow-x-auto">
+              <div className="inline-flex items-center gap-0.5 p-0.5 bg-[var(--color-paper-2)] border border-[var(--color-rule-subtle)] rounded-xl overflow-x-auto">
                 {(
                   [
                     { id: "all", label: "All History" },
+                    { id: "unsaved", label: "Unsaved" },
                     { id: "approved", label: "Accepted" },
                     { id: "rejected", label: "Rejected" },
                   ] as const
@@ -627,9 +692,9 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                   <button
                     key={tab.id}
                     onClick={() => setHistoryFilter(tab.id)}
-                    className={`px-3 py-1 rounded-[1px] text-xs font-medium transition-colors shrink-0 border cursor-pointer ${
+                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors shrink-0 border cursor-pointer ${
                       historyFilter === tab.id
-                        ? "bg-[var(--color-surface)] text-[var(--color-ink)] font-semibold border-[var(--color-ink)] shadow-[1px_1px_0_var(--color-ink)]"
+                        ? "bg-[var(--color-surface)] text-[var(--color-ink)] font-semibold border-[var(--color-ink)] shadow-[var(--shadow-spatial-card)]"
                         : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"
                     }`}
                   >
@@ -652,14 +717,14 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                   placeholder="Search messages, notes, links..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] pl-8 pr-3 py-1.5 text-xs text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
+                  className="w-full bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl pl-8 pr-3 py-1.5 text-xs text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
                 />
               </div>
 
               <select
                 value={sourceFilter}
                 onChange={(e) => setSourceFilter(e.target.value)}
-                className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-[2px] px-2.5 py-1.5 text-xs text-[var(--color-ink-2)] focus:outline-none focus:border-[var(--color-accent)]"
+                className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--color-ink-2)] focus:outline-none focus:border-[var(--color-accent)]"
               >
                 <option value="all">All Sources</option>
                 <option value="telegram">Telegram</option>
@@ -686,7 +751,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
             <div
               role="alertdialog"
               aria-label="Confirm clear history"
-              className="p-3.5 rounded-none bg-[var(--color-danger-soft)] border border-[var(--color-danger)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+              className="p-3.5 rounded-2xl bg-[var(--color-danger-soft)] border border-[var(--color-danger)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
             >
               <div className="flex items-center gap-2 text-[var(--color-danger)]">
                 <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)]" />
@@ -721,7 +786,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
               <p className="text-xs">Loading messages...</p>
             </div>
           ) : filteredItems.length === 0 ? (
-            <div className="py-16 text-center border border-dashed border-[var(--color-rule-subtle)] rounded-none bg-[var(--color-paper-2)] flex flex-col items-center justify-center">
+            <div className="py-16 text-center border border-dashed border-[var(--color-rule-subtle)] rounded-2xl bg-[var(--color-paper-2)] flex flex-col items-center justify-center">
               <div className="w-12 h-12 rounded-full bg-[var(--color-paper-2)] flex items-center justify-center text-[var(--color-muted)] mb-3">
                 {viewMode === "history" ? (
                   <History className="w-6 h-6" />
@@ -763,6 +828,7 @@ export function InboxPage({ isTauriEnv = true }: InboxPageProps) {
                   isActionPending={isActionPending}
                   onQuickDecision={handleQuickDecision}
                   onQuickSaveSuggestion={handleQuickSaveSuggestion}
+                  onQuickSaveToCategory={handleQuickSaveToCategory}
                   onOpenConvertDirect={(it) =>
                     setReviewModalState({ item: it, initialConverting: true })
                   }

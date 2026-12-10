@@ -26,8 +26,9 @@ use crate::db::series::{
     SeriesRecord, SeriesSeasonRecord, UpdateSeriesInput,
 };
 use crate::metadata::{
-    search_anilist, search_openlibrary, AnimeMetadataItem, ArtworkDownloader, BookMetadataItem,
-    GameMetadataItem, MovieMetadataItem, SeriesMetadataItem, SteamService, TmdbService,
+    enrich_entity_data, enrich_movie_details, search_anilist, search_openlibrary,
+    AnimeMetadataItem, ArtworkDownloader, BookMetadataItem, GameMetadataItem, MovieDetails,
+    MovieMetadataItem, SeriesMetadataItem, SteamService, TmdbService,
 };
 use crate::state::AppState;
 use tauri::State;
@@ -279,15 +280,26 @@ pub fn get_movie_cmd(
 }
 
 #[tauri::command]
-pub fn create_movie_cmd(
+pub async fn create_movie_cmd(
     state: State<'_, AppState>,
     input: CreateMovieInput,
 ) -> Result<MovieRecord, String> {
+    let openrouter = crate::commands::ai::resolve_openrouter_client(&state)
+        .ok()
+        .flatten();
+    let mut enriched_input = input;
+    if let Ok(mut entity_data) = serde_json::to_value(&enriched_input) {
+        enrich_entity_data("movie", &mut entity_data, openrouter.as_ref()).await;
+        if let Ok(updated) = serde_json::from_value::<CreateMovieInput>(entity_data) {
+            enriched_input = updated;
+        }
+    }
+
     let mut db = state
         .db
         .lock()
         .map_err(|_| "Database lock poisoned".to_string())?;
-    create_movie(db.connection_mut(), input).map_err(|e| e.to_string())
+    create_movie(db.connection_mut(), enriched_input).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -553,6 +565,93 @@ pub async fn search_movie_metadata_cmd(query: String) -> Result<Vec<MovieMetadat
     TmdbService::search_movies(&query)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn get_movie_details_cmd(
+    state: State<'_, AppState>,
+    tmdb_id: i64,
+) -> Result<MovieDetails, String> {
+    crate::metadata::wait_for_rate_limit("tmdb").await;
+    let mut details = TmdbService::get_movie_details(tmdb_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    let openrouter = crate::commands::ai::resolve_openrouter_client(&state)
+        .ok()
+        .flatten();
+    enrich_movie_details(&mut details, openrouter.as_ref()).await;
+    Ok(details)
+}
+
+#[tauri::command]
+pub async fn enrich_existing_movie_cmd(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<MovieRecord, String> {
+    let existing = {
+        let db = state
+            .db
+            .lock()
+            .map_err(|_| "Database lock poisoned".to_string())?;
+        get_movie(db.connection(), &id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("Movie not found: {}", id))?
+    };
+
+    let openrouter = crate::commands::ai::resolve_openrouter_client(&state)
+        .ok()
+        .flatten();
+
+    let mut entity_data = serde_json::json!({
+        "title": existing.title,
+        "remote_artwork_url": existing.remote_artwork_url,
+        "remote_backdrop_url": existing.remote_backdrop_url,
+        "director": existing.director,
+        "release_year": existing.release_year,
+        "runtime_minutes": existing.runtime_minutes,
+        "genres": existing.genres,
+        "cast_summary": existing.cast_summary,
+        "notes": existing.notes,
+    });
+
+    enrich_entity_data("movie", &mut entity_data, openrouter.as_ref()).await;
+
+    let update_input = UpdateMovieInput {
+        id: existing.id,
+        remote_artwork_url: entity_data
+            .get("remote_artwork_url")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        remote_backdrop_url: entity_data
+            .get("remote_backdrop_url")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        director: entity_data
+            .get("director")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        release_year: entity_data.get("release_year").and_then(|v| v.as_i64()),
+        runtime_minutes: entity_data.get("runtime_minutes").and_then(|v| v.as_i64()),
+        genres: entity_data
+            .get("genres")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        cast_summary: entity_data
+            .get("cast_summary")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        notes: entity_data
+            .get("notes")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        ..Default::default()
+    };
+
+    let mut db = state
+        .db
+        .lock()
+        .map_err(|_| "Database lock poisoned".to_string())?;
+    update_movie(db.connection_mut(), update_input).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

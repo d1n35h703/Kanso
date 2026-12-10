@@ -1,6 +1,6 @@
 # Maintainer: d1n35h703
 pkgname=kanso
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Kanso — Local-first personal desktop library, project workspace, Telegram inbox, and zero-cost hybrid AI hub"
 arch=('x86_64')
@@ -28,7 +28,7 @@ build() {
   cd "${repo_root}"
   pnpm install --frozen-lockfile
   pnpm build
-  pnpm tauri build --no-bundle
+  cargo build --release --bin kanso --features custom-protocol --manifest-path src-tauri/Cargo.toml
 }
 
 package() {

@@ -89,7 +89,7 @@ export function ConflictReviewModal({
         aria-labelledby="conflict-modal-title"
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200"
       >
-        <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-card border border-border rounded-none shadow-[6px_6px_0_var(--color-ink)] overflow-hidden">
+        <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-card border border-border rounded-2xl spatial-modal overflow-hidden">
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-muted/40">
             <div className="space-y-1">
@@ -114,7 +114,7 @@ export function ConflictReviewModal({
             <button
               onClick={onClose}
               disabled={isResolving}
-              className="p-1 rounded-[2px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              className="p-1 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
               aria-label="Close dialog"
             >
               <X className="w-5 h-5" />
@@ -158,7 +158,7 @@ export function ConflictReviewModal({
                 </div>
 
                 {isLocalTombstone ? (
-                  <div className="p-6 rounded-[2px] bg-muted/40 border border-border text-center text-xs text-muted-foreground italic">
+                  <div className="p-6 rounded-xl bg-muted/40 border border-border text-center text-xs text-muted-foreground italic">
                     Entity is deleted in local library.
                   </div>
                 ) : (
@@ -203,7 +203,7 @@ export function ConflictReviewModal({
                 </div>
 
                 {isRemoteTombstone ? (
-                  <div className="p-6 rounded-[2px] bg-muted/40 border border-border text-center text-xs text-destructive italic font-medium">
+                  <div className="p-6 rounded-xl bg-muted/40 border border-border text-center text-xs text-destructive italic font-medium">
                     Entity was deleted on remote device. No attributes present.
                   </div>
                 ) : (
@@ -302,7 +302,7 @@ export function ConflictReviewModal({
               aria-describedby="confirm-action-desc"
               className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-background/90 backdrop-blur-md animate-in fade-in"
             >
-              <div className="max-w-md w-full bg-card border border-border rounded-none p-6 shadow-[6px_6px_0_var(--color-ink)] space-y-4">
+              <div className="max-w-md w-full bg-card border border-border rounded-2xl p-6 spatial-modal space-y-4">
                 <div className="flex items-center gap-3">
                   <div
                     className={`p-2.5 rounded-full ${

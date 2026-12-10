@@ -1,6 +1,6 @@
 [package]
 name = "personal-desktop-hub"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local-first personal desktop library, project workspace, Telegram inbox, and zero-cost hybrid AI hub for Arch Linux & KDE Plasma."
 authors = ["d1n35h703"]
 edition = "2021"
@@ -40,6 +40,7 @@ regex = "1.10"
 
 [features]
 default = []
+custom-protocol = ["tauri/custom-protocol"]
 live-d1-tests = []
 
 [[test]]

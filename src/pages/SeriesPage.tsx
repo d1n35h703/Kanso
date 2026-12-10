@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useTransition } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
+import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useInboxSyncRefresh } from "../hooks/useInboxSyncRefresh";
 import { Tv2, Plus, Star, Edit3, Trash2, Layers, ChevronDown, ChevronRight, CheckSquare, Square } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -74,6 +76,17 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
   const [collectionCandidate, setCollectionCandidate] = useState<Series | null>(null);
   const [addSeasonOpen, setAddSeasonOpen] = useState(false);
 
+  useEscapeKey(addSeasonOpen || addModalOpen || !!detailSeries, () => {
+    if (addSeasonOpen) {
+      setAddSeasonOpen(false);
+    } else if (addModalOpen) {
+      setAddModalOpen(false);
+      setEditSeries(null);
+    } else if (detailSeries) {
+      setDetailSeries(null);
+    }
+  });
+
   // Form State
   const [formTitle, setFormTitle] = useState("");
   const [formArtwork, setFormArtwork] = useState("");
@@ -127,6 +140,10 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
       active = false;
     };
   }, [selectedStatus, favoritesOnly, debouncedSearch]);
+
+  useInboxSyncRefresh(() => {
+    void loadData();
+  });
 
   const loadData = async () => {
     try {
@@ -325,23 +342,25 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
   };
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto bg-[var(--color-paper)] text-[var(--color-ink)] p-6 space-y-6">
+    <div className="space-y-6 max-w-7xl mx-auto">
       {/* Page Title & Stats */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[var(--color-rule-subtle)]">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Tv2 className="w-7 h-7 text-indigo-400" />
-            Series
-          </h1>
-          <p className="text-sm text-[var(--color-muted)] mt-1">
-            Track TV shows, seasons, and watched episodes.
-          </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[var(--color-rule-subtle)]">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[var(--color-accent-soft)] flex items-center justify-center text-[var(--color-accent)] shrink-0">
+            <Tv2 className="w-4 h-4" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-[var(--color-ink)] tracking-tight">Series</h1>
+            <p className="text-xs text-[var(--color-ink-2)]">
+              Track TV shows, seasons, and watched episodes.
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-xs bg-[var(--color-surface)] px-3 py-1">
+          <Badge variant="outline" className="text-xs bg-[var(--color-surface)] px-2.5 py-1 font-mono tabular-nums">
             {seriesList.length} Series
           </Badge>
-          <Badge variant="outline" className="text-xs bg-indigo-950/40 text-indigo-300 border-indigo-700/50 px-3 py-1">
+          <Badge variant="accent" className="text-xs px-2.5 py-1 font-mono tabular-nums">
             {seriesList.reduce((acc, s) => acc + s.watched_episodes, 0)} Episodes Watched
           </Badge>
         </div>
@@ -362,33 +381,49 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
       {/* Series Grid */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-20 text-[var(--color-muted)]">
-          Loading series...
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <Card key={n} className="animate-pulse h-72 bg-[var(--color-surface)]" />
+          ))}
         </div>
       ) : seriesList.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 border border-dashed border-[var(--color-rule-subtle)] rounded-none bg-[var(--color-paper)] text-center p-6">
-          <Tv2 className="w-12 h-12 text-slate-600 mb-3" />
-          <h3 className="text-lg font-medium text-[var(--color-ink-2)]">No series found</h3>
-          <p className="text-sm text-[var(--color-muted)] max-w-sm mt-1">
+        <div className="py-16 text-center border border-dashed border-[var(--color-rule-subtle)] rounded-2xl bg-[var(--color-surface)] space-y-3">
+          <Tv2 className="w-10 h-10 text-[var(--color-muted)] mx-auto stroke-1" />
+          <h3 className="text-sm font-semibold text-[var(--color-ink)]">No series found</h3>
+          <p className="text-xs text-[var(--color-ink-2)] max-w-md mx-auto">
             {searchQuery || selectedStatus !== "all" || favoritesOnly
               ? "Try adjusting your search filters or status selection."
               : "Get started by adding your favorite television shows and seasons."}
           </p>
-          <Button onClick={openAddModal} className="mt-4 gap-1.5" size="sm">
-            <Plus className="w-4 h-4" /> Add Series
-          </Button>
+          {searchQuery || selectedStatus !== "all" || favoritesOnly ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery("");
+                setSelectedStatus("all");
+                setFavoritesOnly(false);
+              }}
+            >
+              Clear Filters
+            </Button>
+          ) : (
+            <Button variant="accent" onClick={openAddModal} className="gap-1.5" size="sm">
+              <Plus className="w-4 h-4" /> Add Series
+            </Button>
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
           {seriesList.map((series) => (
             <Card
               key={series.id}
-              className="group overflow-hidden bg-[var(--color-surface)] border-[var(--color-rule-subtle)] hover:border-indigo-500/50 transition-colors flex flex-col justify-between cursor-pointer"
+              className="group overflow-hidden bg-[var(--color-surface)] border-[var(--color-rule-subtle)] hover:border-[var(--color-ink)] transition-colors flex flex-col justify-between cursor-pointer"
               onClick={() => setDetailSeries(series)}
             >
               <div>
                 {/* Poster Artwork Header */}
-                <div className="aspect-[16/9] sm:aspect-[2/3] w-full relative bg-[var(--color-paper-2)] overflow-hidden">
+                <div className="aspect-[16/9] sm:aspect-[2/3] w-full relative bg-[var(--color-paper-2)] overflow-hidden border-b border-[var(--color-rule-subtle)]">
                   {series.remote_artwork_url ? (
                     <img
                       src={series.remote_artwork_url}
@@ -396,9 +431,9 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center text-slate-700 bg-[var(--color-paper)]">
-                      <Tv2 className="w-12 h-12 mb-1" />
-                      <span className="text-xs text-[var(--color-muted)]">No Artwork</span>
+                    <div className="w-full h-full flex flex-col items-center justify-center text-[var(--color-muted)] bg-[var(--color-paper)]">
+                      <Tv2 className="w-10 h-10 mb-1 stroke-1" />
+                      <span className="text-[11px] text-[var(--color-muted)]">No Artwork</span>
                     </div>
                   )}
 
@@ -406,39 +441,40 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                   <div className="absolute top-2 left-2 flex flex-col gap-1">
                     <Badge
                       variant="outline"
-                      className={`text-xs px-2 py-0.5 backdrop-blur-md shadow-md ${
+                      className={`text-[11px] px-2 py-0.5 ${
                         series.status === "Completed"
-                          ? "bg-[var(--color-ok-soft)] text-[var(--color-ok)] border-emerald-600/60"
+                          ? "bg-[var(--color-ok-soft)] text-[var(--color-ok)] border-[var(--color-ok)]/40"
                           : series.status === "Watching"
-                          ? "bg-sky-950/80 text-sky-300 border-sky-600/60"
+                          ? "bg-[var(--color-info-soft)] text-[var(--color-info)] border-[var(--color-info)]/40"
                           : series.status === "On Hold"
-                          ? "bg-amber-950/80 text-[var(--color-warn)] border-amber-600/60"
+                          ? "bg-[var(--color-warn-soft)] text-[var(--color-warn)] border-[var(--color-warn)]/40"
                           : series.status === "Dropped"
-                          ? "bg-[var(--color-danger-soft)] text-[var(--color-danger)] border-rose-600/60"
-                          : "bg-[var(--color-paper)] text-[var(--color-ink-2)] border-[var(--color-rule-subtle)]"
+                          ? "bg-[var(--color-danger-soft)] text-[var(--color-danger)] border-[var(--color-danger)]/40"
+                          : "bg-[var(--color-surface)]/95 text-[var(--color-ink)] border-[var(--color-rule-subtle)]"
                       }`}
                     >
                       {series.status}
                     </Badge>
                   </div>
 
-                  {/* Favorite Heart Overlay */}
+                  {/* Favorite Overlay */}
                   <button
+                    type="button"
                     onClick={(e) => handleToggleFavorite(series, e)}
-                    className={`absolute top-2 right-2 p-1.5 rounded-full backdrop-blur-md transition-colors ${
+                    className={`absolute top-2 right-2 p-1.5 rounded-xl border transition-colors cursor-pointer ${
                       series.is_favorite
-                        ? "bg-[var(--color-danger-soft)] text-[var(--color-danger)] hover:bg-rose-900"
-                        : "bg-[var(--color-paper)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface)]"
+                        ? "bg-[var(--color-accent-soft)] text-[var(--color-accent)] border-[var(--color-accent)]/40"
+                        : "bg-[var(--color-surface)]/90 text-[var(--color-muted)] border-[var(--color-rule-subtle)] hover:text-[var(--color-ink)]"
                     }`}
                     title={series.is_favorite ? "Favorited" : "Favorite"}
                   >
-                    <Star className={`w-4 h-4 ${series.is_favorite ? "fill-rose-400 text-[var(--color-danger)]" : ""}`} />
+                    <Star className={`w-3.5 h-3.5 ${series.is_favorite ? "fill-[var(--color-accent)] text-[var(--color-accent)]" : ""}`} />
                   </button>
 
                   {/* Rating Stars Overlay at Bottom */}
                   {series.rating && (
-                    <div className="absolute bottom-2 left-2 bg-[var(--color-paper-2)] px-2 py-0.5 rounded backdrop-blur-md flex items-center gap-1 text-xs text-[var(--color-accent)]">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-[var(--color-accent)]" />
+                    <div className="absolute bottom-2 left-2 bg-[var(--color-surface)]/95 border border-[var(--color-rule-subtle)] px-2 py-0.5 rounded-xl flex items-center gap-1 text-xs text-[var(--color-ink)] font-mono tabular-nums">
+                      <Star className="w-3 h-3 fill-[var(--color-accent)] text-[var(--color-accent)]" />
                       <span className="font-semibold">{series.rating}</span>
                       <span className="text-[10px] text-[var(--color-muted)]">/10</span>
                     </div>
@@ -446,12 +482,12 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 </div>
 
                 {/* Content */}
-                <div className="p-4 space-y-3">
+                <div className="p-3.5 space-y-2.5">
                   <div>
-                    <h3 className="font-semibold text-[var(--color-ink)] text-base leading-snug line-clamp-1 group-hover:text-indigo-300 transition-colors">
+                    <h3 className="font-semibold text-[var(--color-ink)] text-sm leading-snug line-clamp-1 group-hover:text-[var(--color-accent)] transition-colors">
                       {series.title}
                     </h3>
-                    <div className="flex items-center gap-2 text-xs text-[var(--color-muted)] mt-1">
+                    <div className="flex items-center gap-2 text-xs text-[var(--color-muted)] mt-0.5">
                       {series.network && <span>{series.network}</span>}
                       {series.start_year && (
                         <span>
@@ -469,7 +505,7 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                       total={series.total_episodes || undefined}
                       unit="eps"
                     />
-                    <div className="flex justify-between items-center text-[11px] text-[var(--color-muted)]">
+                    <div className="flex justify-between items-center text-[11px] text-[var(--color-muted)] font-mono tabular-nums">
                       <span>{series.total_seasons || series.seasons.length} Seasons</span>
                       <span>
                         {series.watched_episodes}/{series.total_episodes} watched
@@ -479,7 +515,7 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
                   {/* Genres / Tags */}
                   {series.genres && (
-                    <p className="text-xs text-[var(--color-muted)] line-clamp-1">
+                    <p className="text-[11px] text-[var(--color-muted)] line-clamp-1">
                       {series.genres}
                     </p>
                   )}
@@ -487,39 +523,42 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
               </div>
 
               {/* Card Footer Actions */}
-              <div className="p-3 pt-0 border-t border-[var(--color-rule-subtle)] flex items-center justify-between text-xs text-[var(--color-muted)] mt-2">
+              <div className="px-3 py-2 border-t border-[var(--color-rule-subtle)] flex items-center justify-between text-xs text-[var(--color-muted)]">
                 <div className="flex items-center gap-1">
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       setCollectionCandidate(series);
                     }}
-                    className="p-1 hover:text-indigo-300 hover:bg-[var(--color-paper-2)] rounded"
+                    className="p-1 hover:text-[var(--color-accent)] hover:bg-[var(--color-paper-2)] rounded-xl cursor-pointer"
                     title="Add to Collection"
                   >
-                    <Layers className="w-4 h-4" />
+                    <Layers className="w-3.5 h-3.5" />
                   </button>
                 </div>
                 <div className="flex items-center gap-1">
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       openEditModal(series);
                     }}
-                    className="p-1 hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] rounded"
+                    className="p-1 hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] rounded-xl cursor-pointer"
                     title="Edit Series"
                   >
-                    <Edit3 className="w-4 h-4" />
+                    <Edit3 className="w-3.5 h-3.5" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       setDeleteCandidate(series);
                     }}
-                    className="p-1 hover:text-[var(--color-danger)] hover:bg-[var(--color-paper-2)] rounded"
+                    className="p-1 hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] rounded-xl cursor-pointer"
                     title="Delete Series"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -530,46 +569,55 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
       {/* Series Detail & Seasons Modal */}
       {detailSeries && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none w-full max-w-3xl overflow-hidden shadow-[6px_6px_0_var(--color-ink)] my-8">
-            <div className="relative h-44 bg-[var(--color-paper-2)] overflow-hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setDetailSeries(null)}
+          className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-2xl w-full max-w-3xl overflow-hidden spatial-modal my-8"
+          >
+            <div className="relative h-44 bg-[var(--color-paper-2)] overflow-hidden border-b border-[var(--color-rule-subtle)]">
               {detailSeries.remote_backdrop_url || detailSeries.remote_artwork_url ? (
                 <img
                   src={detailSeries.remote_backdrop_url || detailSeries.remote_artwork_url!}
                   alt={detailSeries.title}
-                  className="w-full h-full object-cover opacity-40 blur-xs"
+                  className="w-full h-full object-cover opacity-35 blur-xs"
                 />
               ) : (
-                <div className="w-full h-full bg-[var(--color-paper)]" />
+                <div className="w-full h-full bg-[var(--color-paper-2)]" />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/60 to-transparent" />
-              <div className="absolute bottom-4 left-6 right-6 flex items-end justify-between">
-                <div>
-                  <h2 className="text-2xl font-bold text-[var(--color-ink)]">{detailSeries.title}</h2>
-                  <p className="text-sm text-[var(--color-ink-2)]">
+              <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-paper)] via-[var(--color-paper)]/70 to-transparent" />
+              <div className="absolute bottom-4 left-6 right-6 flex items-end justify-between gap-4">
+                <div className="min-w-0">
+                  <h2 className="text-2xl font-bold text-[var(--color-ink)] truncate">{detailSeries.title}</h2>
+                  <p className="text-xs text-[var(--color-ink-2)] mt-0.5 truncate">
                     {detailSeries.network} • {detailSeries.start_year}
-                    {detailSeries.end_year ? `–${detailSeries.end_year}` : "–Present"} • {detailSeries.genres}
+                    {detailSeries.end_year ? `–${detailSeries.end_year}` : "–Present"}
+                    {detailSeries.genres ? ` • ${detailSeries.genres}` : ""}
                   </p>
                 </div>
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="accent"
                   onClick={() => {
                     setSeasonNumber(detailSeries.seasons.length + 1);
                     setSeasonTitle(`Season ${detailSeries.seasons.length + 1}`);
                     setSeasonEpisodesCount(10);
                     setAddSeasonOpen(true);
                   }}
-                  className="gap-1.5"
+                  className="gap-1.5 shrink-0"
                 >
-                  <Plus className="w-4 h-4" /> Add Season
+                  <Plus className="w-3.5 h-3.5" /> Add Season
                 </Button>
               </div>
             </div>
 
             <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
               {/* Overview & Stats */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[var(--color-surface)] p-4 rounded-[2px] border border-[var(--color-rule-subtle)]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[var(--color-surface)] p-4 rounded-xl border border-[var(--color-rule-subtle)]">
                 <div>
                   <span className="text-xs text-[var(--color-muted)] block">Status</span>
                   <Badge variant="outline" className="mt-1">
@@ -584,7 +632,7 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 </div>
                 <div>
                   <span className="text-xs text-[var(--color-muted)] block">Progress</span>
-                  <div className="mt-1 font-semibold text-sm text-indigo-300">
+                  <div className="mt-1 font-semibold font-mono tabular-nums text-sm text-[var(--color-accent)]">
                     {detailSeries.watched_episodes} / {detailSeries.total_episodes} Episodes
                   </div>
                 </div>
@@ -606,7 +654,7 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                 </div>
 
                 {detailSeries.seasons.length === 0 ? (
-                  <div className="p-6 text-center border border-dashed border-[var(--color-rule-subtle)] rounded-[2px] text-[var(--color-muted)]">
+                  <div className="p-6 text-center border border-dashed border-[var(--color-rule-subtle)] rounded-xl text-[var(--color-muted)]">
                     No seasons recorded yet. Click "Add Season" above to generate episodes.
                   </div>
                 ) : (
@@ -617,7 +665,7 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
                     return (
                       <div
                         key={season.id}
-                        className="border border-[var(--color-rule-subtle)] rounded-[2px] overflow-hidden bg-[var(--color-surface)]"
+                        className="border border-[var(--color-rule-subtle)] rounded-xl overflow-hidden bg-[var(--color-surface)]"
                       >
                         <button
                           onClick={() => toggleSeasonAccordion(season.id)}
@@ -716,10 +764,10 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
       {/* Add Season Modal */}
       {addSeasonOpen && detailSeries && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-md flex items-center justify-center p-4">
           <form
             onSubmit={handleAddSeason}
-            className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none w-full max-w-md p-6 space-y-4 shadow-[6px_6px_0_var(--color-ink)]"
+            className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-2xl w-full max-w-md p-6 space-y-4 spatial-modal"
           >
             <h3 className="text-lg font-bold text-[var(--color-ink)]">
               Add Season to {detailSeries.title}
@@ -783,10 +831,10 @@ export const SeriesPage: React.FC<{ isTauriEnv?: boolean }> = () => {
 
       {/* Add / Edit Series Modal */}
       {addModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleSaveSeries}
-            className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-none w-full max-w-lg p-6 space-y-4 shadow-[6px_6px_0_var(--color-ink)] my-8"
+            className="bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] rounded-2xl w-full max-w-lg p-6 space-y-4 spatial-modal my-8"
           >
             <h3 className="text-lg font-bold text-[var(--color-ink)]">
               {editSeries ? "Edit Series" : "Add New Series"}

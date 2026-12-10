@@ -72,6 +72,17 @@ impl RateLimiter {
         }
     }
 
+    fn remaining_wait(&self) -> Option<Duration> {
+        let now = Instant::now();
+        if let Some(last) = self.last_request {
+            let next_allowed = last + self.min_interval;
+            if now < next_allowed {
+                return Some(next_allowed - now);
+            }
+        }
+        None
+    }
+
     fn check_and_record(&mut self) -> Result<(), AppError> {
         let now = Instant::now();
         if let Some(last) = self.last_request {
@@ -115,5 +126,24 @@ pub fn check_rate_limit(provider: &str) -> Result<(), AppError> {
         "openlibrary" => limiters.openlibrary.check_and_record(),
         "steam" => limiters.steam.check_and_record(),
         _ => Ok(()),
+    }
+}
+
+/// Sleeps only for the remaining rate-limit cooldown (if any) before a chained provider request.
+pub async fn wait_for_rate_limit(provider: &str) {
+    let wait = {
+        let Ok(limiters) = RATE_LIMITERS.lock() else {
+            return;
+        };
+        match provider {
+            "tmdb" => limiters.tmdb.remaining_wait(),
+            "anilist" => limiters.anilist.remaining_wait(),
+            "openlibrary" => limiters.openlibrary.remaining_wait(),
+            "steam" => limiters.steam.remaining_wait(),
+            _ => None,
+        }
+    };
+    if let Some(dur) = wait {
+        tokio::time::sleep(dur + Duration::from_millis(15)).await;
     }
 }

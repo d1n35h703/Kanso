@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   ArrowRight,
   Check,
   Clock,
   ExternalLink,
+  FolderInput,
   Sparkles,
   Tag,
   XCircle,
@@ -11,7 +13,22 @@ import {
 import { AiInboxSuggestion, EntityType, SyncInboxItem } from "../../types/inbox";
 import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
-import { ENTITY_CONFIG, extractSuggestionCandidates } from "../../lib/inboxConversion";
+import {
+  ENTITY_CONFIG,
+  extractSuggestionCandidates,
+  inferDefaultEntityType,
+} from "../../lib/inboxConversion";
+
+const ALL_CATEGORIES: EntityType[] = [
+  "movie",
+  "series",
+  "anime",
+  "book",
+  "game",
+  "website",
+  "idea",
+  "project",
+];
 
 interface InboxItemCardProps {
   item: SyncInboxItem;
@@ -22,6 +39,7 @@ interface InboxItemCardProps {
     entityType: EntityType,
     suggestion: AiInboxSuggestion
   ) => void;
+  onQuickSaveToCategory?: (item: SyncInboxItem, entityType: EntityType) => void;
   onOpenConvertDirect: (item: SyncInboxItem) => void;
   onOpenReview: (item: SyncInboxItem) => void;
   onError: (msg: string) => void;
@@ -32,6 +50,7 @@ export function InboxItemCard({
   isActionPending,
   onQuickDecision,
   onQuickSaveSuggestion,
+  onQuickSaveToCategory,
   onOpenConvertDirect,
   onOpenReview,
   onError,
@@ -47,11 +66,21 @@ export function InboxItemCard({
       : null;
   const suggestionCandidates = suggestion ? extractSuggestionCandidates(suggestion) : [];
 
+  const defaultCategory: EntityType =
+    suggestion && suggestion.entity_type in ENTITY_CONFIG
+      ? (suggestion.entity_type as EntityType)
+      : inferDefaultEntityType(command, detectedUrl);
+
+  const [selectedCategory, setSelectedCategory] = useState<EntityType>(defaultCategory);
+
   return (
-    <Card className="bg-[var(--color-surface)] border-[var(--color-rule-subtle)] hover:border-[var(--color-accent)] transition-colors">
+    <Card className="bg-[var(--color-surface)] border-[var(--color-rule-subtle)] hover:border-[var(--color-ink)] transition-colors">
       <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        {/* Left Column: Content preview & metadata */}
-        <div className="space-y-2 flex-1 min-w-0">
+        {/* Left Column: Content preview & metadata (clickable to open details) */}
+        <div
+          onClick={() => onOpenReview(item)}
+          className="space-y-2 flex-1 min-w-0 cursor-pointer"
+        >
           {/* Header line: badges */}
           <div className="flex items-center gap-2 flex-wrap text-xs">
             <span className="px-2 py-0.5 rounded bg-[var(--color-paper-2)] font-mono text-[11px] text-[var(--color-ink-2)] uppercase font-semibold">
@@ -106,7 +135,8 @@ export function InboxItemCard({
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   invoke("open_website_url", { url: detectedUrl }).catch((err) =>
                     onError(`Could not open URL: ${String(err)}`)
                   );
@@ -120,7 +150,7 @@ export function InboxItemCard({
 
           {/* AI Suggestion Strip for unsure waiting messages */}
           {suggestion && (
-            <div className="p-2.5 rounded-[2px] bg-[var(--color-accent-soft)] border border-[var(--color-accent)] space-y-2 text-[11px]">
+            <div className="p-2.5 rounded-xl bg-[var(--color-accent-soft)] border border-[var(--color-accent)] space-y-2 text-[11px]">
               <div className="flex items-start gap-2 text-[var(--color-ink)]">
                 <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--color-accent)]" />
                 <div>
@@ -148,6 +178,45 @@ export function InboxItemCard({
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Direct Category Assignment Bar (for any unsaved waiting or accepted message) */}
+          {onQuickSaveToCategory && !item.converted_entity_id && item.review_status !== "rejected" && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center gap-2 flex-wrap pt-1"
+            >
+              <span className="text-[11px] font-medium text-[var(--color-muted)] flex items-center gap-1">
+                <FolderInput className="w-3.5 h-3.5 text-[var(--color-accent)]" />
+                Send to:
+              </span>
+              <select
+                aria-label="Target category"
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value as EntityType)}
+                disabled={isActionPending}
+                className="h-7 rounded-xl bg-[var(--color-paper-2)] border border-[var(--color-rule-subtle)] focus:border-[var(--color-accent)] outline-none px-2.5 text-xs text-[var(--color-ink)] font-medium cursor-pointer"
+              >
+                {ALL_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {ENTITY_CONFIG[cat].label}
+                  </option>
+                ))}
+              </select>
+              <Button
+                type="button"
+                size="sm"
+                variant="accent"
+                disabled={isActionPending}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onQuickSaveToCategory(item, selectedCategory);
+                }}
+                className="h-7 px-3 text-[11px]"
+              >
+                Add to {ENTITY_CONFIG[selectedCategory].label}
+              </Button>
             </div>
           )}
 

@@ -30,10 +30,10 @@ export const MediaToolbar: React.FC<MediaToolbarProps> = ({
   children,
 }) => {
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[var(--color-surface)] border border-[var(--color-rule-subtle)] p-2.5 rounded-none">
-        {/* Search */}
-        <div className="flex items-center gap-2 flex-1 max-w-md bg-[var(--color-paper)] border border-[var(--color-rule-subtle)] focus-within:border-[var(--color-ink)] rounded-[2px] px-3 py-1.5">
+    <div className="rounded-2xl spatial-card p-3.5 space-y-3">
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        {/* Recessed Spatial Search Well */}
+        <div className="flex items-center gap-2.5 flex-1 max-w-md bg-[var(--color-paper-2)]/80 border border-[var(--color-rule-subtle)] focus-within:border-[var(--color-accent)] focus-within:bg-[var(--color-surface-solid)] rounded-xl px-3.5 py-2 transition-all">
           <Search className="w-3.5 h-3.5 text-[var(--color-muted)] shrink-0" />
           <input
             type="text"
@@ -44,6 +44,7 @@ export const MediaToolbar: React.FC<MediaToolbarProps> = ({
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => onSearchChange("")}
               className="text-[var(--color-muted)] hover:text-[var(--color-ink)] cursor-pointer"
             >
@@ -57,11 +58,12 @@ export const MediaToolbar: React.FC<MediaToolbarProps> = ({
           {children}
 
           <button
+            type="button"
             onClick={onToggleFavorites}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] border text-xs font-medium transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3.5 h-8 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
               favoritesOnly
-                ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-[var(--color-ink)]"
-                : "bg-[var(--color-surface)] border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] hover:border-[var(--color-ink)] hover:text-[var(--color-ink)]"
+                ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)]/35 text-[var(--color-accent)]"
+                : "bg-[var(--color-surface-elevated)] border-[var(--color-rule-subtle)] text-[var(--color-ink-2)] hover:border-[var(--color-rule)] hover:text-[var(--color-ink)]"
             }`}
           >
             <Star
@@ -90,32 +92,34 @@ export const MediaToolbar: React.FC<MediaToolbarProps> = ({
             onClick={onAddNew}
             className="gap-1.5"
           >
-            <Plus className="w-4 h-4 mr-0.5" />
+            <Plus className="w-3.5 h-3.5" />
             <span>{addNewLabel}</span>
           </Button>
         </div>
       </div>
 
-      {/* Recessed Modular Segmented Control (Uiverse hardware rail) */}
-      <div className="inline-flex items-center gap-0.5 p-0.5 bg-[var(--color-paper-2)] border border-[var(--color-rule-subtle)] rounded-[2px] max-w-full overflow-x-auto scrollbar-none">
+      {/* Spatial Pill Segmented Status Rail */}
+      <div className="flex items-center gap-1.5 max-w-full overflow-x-auto pb-0.5">
         <button
+          type="button"
           onClick={() => onStatusChange("all")}
-          className={`px-3 py-1 rounded-[1px] text-xs font-medium transition-colors shrink-0 cursor-pointer border ${
+          className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 cursor-pointer ${
             selectedStatus === "all"
-              ? "bg-[var(--color-surface)] text-[var(--color-ink)] font-semibold border-[var(--color-ink)] shadow-[1px_1px_0_var(--color-ink)]"
-              : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+              ? "bg-[var(--color-accent)] text-[var(--color-accent-ink)] shadow-[var(--shadow-spatial-accent)]"
+              : "bg-[var(--color-paper-2)]/70 text-[var(--color-ink-2)] hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]"
           }`}
         >
           All
         </button>
         {statusList.map((status) => (
           <button
+            type="button"
             key={status}
             onClick={() => onStatusChange(status)}
-            className={`px-3 py-1 rounded-[1px] text-xs font-medium transition-colors shrink-0 cursor-pointer border ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all shrink-0 cursor-pointer ${
               selectedStatus === status
-                ? "bg-[var(--color-surface)] text-[var(--color-ink)] font-semibold border-[var(--color-ink)] shadow-[1px_1px_0_var(--color-ink)]"
-                : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+                ? "bg-[var(--color-accent)] text-[var(--color-accent-ink)] shadow-[var(--shadow-spatial-accent)]"
+                : "bg-[var(--color-paper-2)]/70 text-[var(--color-ink-2)] hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]"
             }`}
           >
             {status}

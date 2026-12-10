@@ -77,7 +77,7 @@ export default function App() {
       setIsTauriEnv(false);
       setAppInfo({
         name: "Personal Desktop Hub",
-        version: "0.1.0",
+        version: "0.2.0",
         target_os: "linux",
         environment: "Arch Linux / KDE Plasma / Wayland (Preview)",
         timestamp: new Date().toISOString(),

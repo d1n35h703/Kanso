@@ -112,24 +112,24 @@ export function ProjectComparisonModal({
   if (!isOpen) return null;
 
   const recBadgeColor: Record<string, string> = {
-    merge: "bg-amber-950/60 text-[var(--color-warn)] border-amber-700/50",
+    merge: "bg-[var(--color-warn-soft)] text-[var(--color-warn)] border-amber-700/50",
     modularize: "bg-[var(--color-info-soft)] text-blue-300 border-blue-700/50",
-    shared_library: "bg-purple-950/60 text-purple-300 border-purple-700/50",
-    independent: "bg-teal-950/60 text-teal-300 border-teal-700/50",
+    shared_library: "bg-[var(--color-accent-soft)] text-purple-300 border-purple-700/50",
+    independent: "bg-[var(--color-info-soft)] text-teal-300 border-teal-700/50",
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs transition-opacity duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-md transition-opacity duration-200">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="comparison-title"
-        className="w-full max-w-4xl max-h-[90vh] bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-none shadow-[6px_6px_0_var(--color-ink)] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+        className="w-full max-w-4xl max-h-[90vh] bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-2xl spatial-modal flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-rule)] bg-[var(--color-surface)]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[2px] bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
+            <div className="w-9 h-9 rounded-xl bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
               <Scale className="w-5 h-5" />
             </div>
             <div>
@@ -143,7 +143,7 @@ export function ProjectComparisonModal({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-[2px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
             title="Close Modal (Esc)"
           >
             <X className="w-5 h-5" />
@@ -157,7 +157,7 @@ export function ProjectComparisonModal({
             <select
               value={projectAId}
               onChange={(e) => setProjectAId(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
+              className="w-full px-3 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id} disabled={p.id === projectBId}>
@@ -172,7 +172,7 @@ export function ProjectComparisonModal({
             <select
               value={projectBId}
               onChange={(e) => setProjectBId(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
+              className="w-full px-3 py-2 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-accent)]"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id} disabled={p.id === projectAId}>
@@ -186,7 +186,7 @@ export function ProjectComparisonModal({
         {/* Comparison Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {errorMessage && (
-            <div className="p-3.5 rounded-[2px] bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
+            <div className="p-3.5 rounded-xl bg-[var(--color-danger-soft)] border border-[var(--color-danger)]/35 text-xs text-[var(--color-danger)] flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)] mt-0.5" />
               <div>{errorMessage}</div>
             </div>
@@ -208,7 +208,7 @@ export function ProjectComparisonModal({
           ) : (
             <>
               {/* Architectural Alignment & Recommendation */}
-              <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
+              <div className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[var(--color-accent)]" />
@@ -247,7 +247,7 @@ export function ProjectComparisonModal({
               {/* Side-by-Side Comparison Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Project A Card */}
-                <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
+                <div className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
                   <div className="flex items-start justify-between">
                     <div>
                       <span className="text-[10px] uppercase font-mono tracking-wider text-[var(--color-accent)]">
@@ -282,7 +282,7 @@ export function ProjectComparisonModal({
                 </div>
 
                 {/* Project B Card */}
-                <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
+                <div className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
                   <div className="flex items-start justify-between">
                     <div>
                       <span className="text-[10px] uppercase font-mono tracking-wider text-[var(--color-accent)]">
@@ -318,7 +318,7 @@ export function ProjectComparisonModal({
               </div>
 
               {/* Shared Elements & Detailed Evidence */}
-              <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-4">
+              <div className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-4">
                 <h4 className="text-xs font-semibold  text-[var(--color-accent)]">
                   Detailed Comparison Evidence
                 </h4>

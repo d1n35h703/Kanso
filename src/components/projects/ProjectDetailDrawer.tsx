@@ -164,12 +164,12 @@ export function ProjectDetailDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="detail-title"
-        className="w-full max-w-2xl h-full bg-[var(--color-paper)] border-l border-[var(--color-rule)] shadow-[6px_6px_0_var(--color-ink)] flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
+        className="w-full max-w-2xl h-full bg-[var(--color-paper)] border-l border-[var(--color-rule)] spatial-modal flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-rule)] bg-[var(--color-surface)]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[2px] bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
+            <div className="w-9 h-9 rounded-xl bg-[var(--color-accent-soft)] border border-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent)]">
               <FolderGit2 className="w-5 h-5" />
             </div>
             <div>
@@ -201,7 +201,7 @@ export function ProjectDetailDrawer({
             </Button>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-[2px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
+              className="p-1.5 rounded-xl text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] transition-colors cursor-pointer"
               title="Close Drawer (Esc)"
             >
               <X className="w-5 h-5" />
@@ -212,7 +212,7 @@ export function ProjectDetailDrawer({
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {errorMessage && (
-            <div className="p-3.5 rounded-[2px] bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-start gap-2.5">
+            <div className="p-3.5 rounded-xl bg-[var(--color-danger-soft)] border border-[var(--color-danger)]/35 text-xs text-[var(--color-danger)] flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)] mt-0.5" />
               <div>{errorMessage}</div>
             </div>
@@ -226,7 +226,7 @@ export function ProjectDetailDrawer({
           ) : (
             <>
               {/* Progress & Overview */}
-              <div className="p-4 rounded-none bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
+              <div className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[var(--color-ink-2)] font-medium">Task Completion Progress</span>
                   <span className="font-semibold text-[var(--color-accent)]">
@@ -248,7 +248,7 @@ export function ProjectDetailDrawer({
               {(detail.project.problem_statement || detail.project.goals) && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {detail.project.problem_statement && (
-                    <div className="p-3.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-1">
+                    <div className="p-3.5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-1">
                       <span className="text-[11px] font-medium text-[var(--color-muted)]">Problem Statement</span>
                       <p className="text-xs text-[var(--color-ink)] leading-relaxed">
                         {detail.project.problem_statement}
@@ -256,7 +256,7 @@ export function ProjectDetailDrawer({
                     </div>
                   )}
                   {detail.project.goals && (
-                    <div className="p-3.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-1">
+                    <div className="p-3.5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] space-y-1">
                       <span className="text-[11px] font-medium text-[var(--color-muted)]">Key Goals</span>
                       <p className="text-xs text-[var(--color-ink)] leading-relaxed">
                         {detail.project.goals}
@@ -301,7 +301,7 @@ export function ProjectDetailDrawer({
                     placeholder="Add a new project task..."
                     value={newTaskTitle}
                     onChange={(e) => setNewTaskTitle(e.target.value)}
-                    className="flex-1 px-3 py-1.5 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
+                    className="flex-1 px-3 py-1.5 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
                   />
                   <Button
                     type="submit"
@@ -323,7 +323,7 @@ export function ProjectDetailDrawer({
                     {detail.tasks.map((task) => (
                       <div
                         key={task.id}
-                        className="flex items-center justify-between p-2.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] hover:border-[var(--color-accent)] transition-colors"
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] hover:border-[var(--color-accent)] transition-colors"
                       >
                         <button
                           onClick={() => handleToggleTask(task.id, task.status)}
@@ -346,7 +346,7 @@ export function ProjectDetailDrawer({
                         </button>
                         <button
                           onClick={() => handleDeleteTask(task.id)}
-                          className="p-1 rounded text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-red-950/40 transition-colors"
+                          className="p-1 rounded text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] transition-colors"
                           title="Delete Task"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -369,7 +369,7 @@ export function ProjectDetailDrawer({
                     placeholder="Add a milestone (e.g. Phase 1 Release)..."
                     value={newMilestoneTitle}
                     onChange={(e) => setNewMilestoneTitle(e.target.value)}
-                    className="flex-1 px-3 py-1.5 text-xs rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
+                    className="flex-1 px-3 py-1.5 text-xs rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)] text-[var(--color-ink)] placeholder-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
                   />
                   <Button
                     type="submit"
@@ -390,7 +390,7 @@ export function ProjectDetailDrawer({
                     {detail.milestones.map((ms) => (
                       <div
                         key={ms.id}
-                        className="flex items-center justify-between p-2.5 rounded-[2px] bg-[var(--color-surface)] border border-[var(--color-rule)]"
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-rule)]"
                       >
                         <div className="flex items-center gap-2">
                           <Layers className="w-3.5 h-3.5 text-[var(--color-accent)]" />
