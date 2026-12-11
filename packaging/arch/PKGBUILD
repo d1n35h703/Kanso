@@ -1,11 +1,11 @@
 # Maintainer: d1n35h703
 pkgname=kanso
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc="Kanso — Local-first personal desktop library, project workspace, Telegram inbox, and zero-cost hybrid AI hub"
 arch=('x86_64')
-url="https://github.com/d1n35h703/personal-desktop-hub"
-license=('custom:Personal')
+url="https://github.com/d1n35h703/Kanso"
+license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'libgit2' 'hicolor-icon-theme')
 makedepends=('cargo' 'rust' 'nodejs' 'pnpm')
 optdepends=(
@@ -16,7 +16,7 @@ optdepends=(
 replaces=('personal-desktop-hub')
 conflicts=('personal-desktop-hub')
 install=kanso.install
-options=('!lto')
+options=('!lto' '!debug')
 
 build() {
   local repo_root
@@ -56,4 +56,7 @@ package() {
     "${pkgdir}/usr/share/icons/hicolor/256x256/apps/kanso.png"
   install -Dm644 "${repo_root}/src-tauri/icons/icon.png" \
     "${pkgdir}/usr/share/icons/hicolor/512x512/apps/kanso.png"
+
+  install -Dm644 "${repo_root}/LICENSE" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

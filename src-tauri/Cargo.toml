@@ -1,6 +1,6 @@
 [package]
 name = "personal-desktop-hub"
-version = "0.2.0"
+version = "0.2.1"
 description = "Local-first personal desktop library, project workspace, Telegram inbox, and zero-cost hybrid AI hub for Arch Linux & KDE Plasma."
 authors = ["d1n35h703"]
 edition = "2021"

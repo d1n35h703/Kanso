@@ -79,7 +79,7 @@ impl SteamService {
             .header("Accept", "application/json")
             .header(
                 "User-Agent",
-                "PersonalDesktopHub/1.0 (Personal Library Hub)",
+                "Kanso/0.2 (https://github.com/d1n35h703/Kanso)",
             )
             .send()
             .await

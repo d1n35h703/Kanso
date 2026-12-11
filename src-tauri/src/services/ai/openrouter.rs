@@ -183,8 +183,8 @@ impl OpenRouterClient {
                 .http
                 .post(&self.endpoint)
                 .header("Authorization", format!("Bearer {}", self.api_key))
-                .header("HTTP-Referer", "https://personal-desktop-hub.local")
-                .header("X-Title", "Personal Desktop Hub")
+                .header("HTTP-Referer", "https://github.com/d1n35h703/Kanso")
+                .header("X-Title", "Kanso")
                 .json(&payload)
                 .send()
                 .await;

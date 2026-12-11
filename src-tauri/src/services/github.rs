@@ -67,7 +67,7 @@ impl GitHubService {
         let mut headers = HeaderMap::new();
         headers.insert(
             USER_AGENT,
-            HeaderValue::from_static("PersonalDesktopHub-Scanner/1.0"),
+            HeaderValue::from_static("Kanso-Scanner/0.2"),
         );
         headers.insert(
             ACCEPT,
