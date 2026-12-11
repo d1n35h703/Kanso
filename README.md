@@ -1,125 +1,135 @@
 # Kanso
 
-\<p align="center">
-&#x20; \<strong>Your personal space. Everything in its place.\</strong>
-\</p>
+\<p align="center">   \<strong>Your digital life. One little corner of the universe.\</strong> \</p>
 
-\<p align="center">   A local-first desktop workspace for your digital life — bringing together your media library, projects, ideas, saved websites, Telegram captures, and privacy-conscious AI in one place. \</p>
+\<p align="center">   A local-first desktop workspace for your media, books, games, projects, ideas, saved websites, and everything else you don't want to lose track of. \</p>
 
-\<p align="center">   \<img src="[https://img.shields.io/badge/Platform-Linux-f5a623?style=flat-square](https://img.shields.io/badge/Platform-Linux-f5a623?style=flat-square)" alt="Platform: Linux" />   \<img src="[https://img.shields.io/badge/Desktop-Tauri%202-24C8DB?style=flat-square](https://img.shields.io/badge/Desktop-Tauri%202-24C8DB?style=flat-square)" alt="Tauri 2" />   \<img src="[https://img.shields.io/badge/Frontend-React%2019-61DAFB?style=flat-square](https://img.shields.io/badge/Frontend-React%2019-61DAFB?style=flat-square)" alt="React 19" />   \<img src="[https://img.shields.io/badge/Language-TypeScript%20%7C%20Rust-blue?style=flat-square](https://img.shields.io/badge/Language-TypeScript%20%7C%20Rust-blue?style=flat-square)" alt="TypeScript and Rust" />   \<img src="[https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square](https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square)" alt="SQLite" /> \</p>
+\<p align="center">   \<a href="[https://github.com/d1n35h703/Kanso/releases](https://github.com/d1n35h703/Kanso/releases)">\<img src="[https://img.shields.io/github/v/release/d1n35h703/Kanso?style=flat-square&color=f5a623](https://img.shields.io/github/v/release/d1n35h703/Kanso?style=flat-square\&color=f5a623)" alt="Latest Release" />\</a>   \<img src="[https://img.shields.io/badge/Platform-Arch%20Linux-f5a623?style=flat-square](https://img.shields.io/badge/Platform-Arch%20Linux-f5a623?style=flat-square)" alt="Arch Linux" />   \<img src="[https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square)" alt="Tauri 2" />   \<img src="[https://img.shields.io/badge/React-19-61DAFB?style=flat-square](https://img.shields.io/badge/React-19-61DAFB?style=flat-square)" alt="React 19" />   \<img src="[https://img.shields.io/badge/TypeScript-%7C%20Rust-blue?style=flat-square](https://img.shields.io/badge/TypeScript-%7C%20Rust-blue?style=flat-square)" alt="TypeScript and Rust" />   \<img src="[https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square](https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square)" alt="SQLite" /> \</p>
 
 ---
 
-## What is Kanso?
+## So... what is Kanso?
 
-Kanso is a personal desktop workspace designed to bring the scattered pieces of your digital life into one organized environment.
+Let's be honest. Our digital lives are a mess.
 
-Your watchlist lives in one application. Your reading list lives somewhere else. Projects are scattered across folders, interesting links disappear into browser bookmarks, and ideas get lost in messaging apps.
+Your games are in one place. Your movies are somewhere else. Your reading list is probably a forgotten browser tab. That interesting GitHub repository you found last week? Gone. And that brilliant project idea you had at 2 AM? Well... good luck finding it.
 
-Kanso brings these things together.
+**Kanso brings the scattered pieces together.**
 
-It combines a personal media and content library, project workspace, idea manager, website collection, Telegram-powered capture inbox, and AI assistance into a single desktop application.
+Kanso is a personal desktop workspace that combines your media collections, reading lists, websites, ideas, software projects, Telegram captures, and AI assistance into one organized environment.
 
-Rather than depending on a collection of cloud services, Kanso follows a **local-first approach**: your primary data lives on your own machine, remains accessible offline, and stays under your control.
+Think of it as your personal command center — not another cloud service trying to own your data, and definitely not another app that needs twelve subscriptions to be useful.
 
-Kanso is built primarily for Linux, with Arch Linux and KDE Plasma (Wayland) as its target environment.
+It's built around a simple idea:
 
-## Core Features
+**Your digital life should be organized, private, and yours.**
 
-### 1. Your Personal Library
+Kanso follows a local-first approach, keeping your primary data on your own machine and making your workspace useful even when the internet decides to take a day off.
 
-One organized place for the things you watch, play, read, and collect.
+Built with Linux in mind, with Arch Linux and KDE Plasma (Wayland) as its primary home.
 
-- **Movies & TV Series** — Maintain your personal catalog, track watched and planned-to-watch titles, and organize your collection.
-- **Anime** — Discover and organize anime with dedicated tracking and metadata.
-- **Books** — Maintain a reading collection and track books you want to read or have completed.
-- **Games** — Organize your gaming library, track your gaming progress, and maintain personal records.
-- **Websites** — Save useful websites, articles, tools, and resources for later.
-- **Ideas** — Capture interesting concepts and keep potential projects from getting lost.
+## What's inside?
 
-The goal is not to replace dedicated media platforms. It is to give you one personal place to organize and track your collections.
+### 🎬 Your personal library
 
-### 2. Project Workspace
+One home for everything you watch, play, read, and collect.
 
-Your projects deserve more than a folder on your computer.
+- **Movies & Series** — Keep track of what you've watched, what you're watching, and what you swear you'll watch someday.
+- **Anime** — Organize your anime collection and keep your watchlist in order.
+- **Books** — Build your reading collection and track what you've finished or want to read.
+- **Games** — Keep a personal gaming catalog, including your gaming progress and records.
+- **Websites** — Save useful websites, articles, tools, and resources before they disappear into the bookmark black hole.
+- **Ideas** — Capture interesting concepts before your brain decides to uninstall them.
 
-Kanso provides a dedicated workspace for keeping track of your software projects, ideas, and development activities.
+Kanso isn't trying to replace IMDb, Steam, AniList, or your favorite media platforms. It's your personal collection manager — one place to keep track of what matters to you.
 
-- Maintain a collection of active, completed, and future projects.
-- Keep project information organized.
-- Scan local Git repositories for project intelligence.
+### 💻 Your project workspace
+
+Because your projects deserve more than a collection of folders named `final`, `final-2`, and `final-actually-final`.
+
+Kanso gives your software projects a dedicated space.
+
+- Organize active, completed, and future projects.
+- Keep project information together.
+- Inspect local Git repositories in read-only mode.
 - Identify technologies and frameworks used across your projects.
-- Compare technologies between your existing projects and captured ideas.
+- Compare technologies across existing projects and captured ideas.
 
-Repository intelligence is designed around read-only inspection rather than allowing the application to modify your source code.
+Repository inspection is designed to understand your projects, not modify your source code.
 
-### 3. Telegram Capture Inbox
+### 📥 Telegram capture inbox
 
-Interesting things often appear when you are away from your computer.
+Good ideas don't wait until you're sitting at your desktop.
 
-Kanso uses a Telegram bot as a lightweight capture channel. Send something to your bot and retrieve it later through the desktop application.
+Find an interesting movie while commuting? Discover a useful website? Spot a project idea while scrolling Telegram?
 
-Supported capture categories include:
+Send it to your Kanso Telegram bot.
 
-| Command    | Purpose           |
-| ---------- | ----------------- |
-| `/movie`   | Save a movie      |
-| `/series`  | Save a TV series  |
-| `/anime`   | Save anime        |
-| `/book`    | Save a book       |
-| `/game`    | Save a game       |
-| `/web`     | Save a website    |
-| `/idea`    | Capture an idea   |
-| `/project` | Capture a project |
+Your captures travel through a Cloudflare Worker and D1 integration and appear in your desktop Inbox, ready for review.
 
-You can also send links and titles for processing.
+Available capture commands:
 
-Captured items are synchronized through a Cloudflare Worker and D1 bridge and appear in your desktop Inbox for review.
+| Command    | What it captures |
+| ---------- | ---------------- |
+| `/movie`   | Movies           |
+| `/series`  | TV series        |
+| `/anime`   | Anime            |
+| `/book`    | Books            |
+| `/game`    | Games            |
+| `/web`     | Websites         |
+| `/idea`    | Ideas            |
+| `/project` | Projects         |
 
-The Inbox acts as a staging area where you can review incoming information, assign categories, and enrich metadata before organizing it into your library.
+The Inbox is your staging area. Review incoming items, organize them, and enrich their metadata before adding them to your personal collections.
 
-### 4. Privacy-First Hybrid AI
+**Capture now. Organize later. Forget nothing.**
 
-Kanso is designed to make AI useful without sending everything to external services.
+### 🧠 Hybrid AI assistance
 
-It uses a hybrid approach:
+AI is useful. Sending your entire digital life to an external service? Not necessarily.
 
-- **Local AI — Ollama:** Intended for private project information, source-code context, repositories, and project notes.
-- **Cloud AI — OpenRouter:** Uses available free models for suitable non-project tasks, such as organizing incoming captures.
+Kanso uses a hybrid AI approach:
 
-The underlying principle is simple:
+- **Local AI — Ollama:** Intended for private project information, repository context, source code, and project notes.
+- **Cloud AI — OpenRouter:** Uses available free models for suitable non-project tasks, such as helping organize incoming captures.
 
-**Private information should stay local unless you explicitly decide otherwise.**
+The idea is to use the right AI environment for the right task.
 
-AI is intended to assist with organizing and understanding information, while keeping important decisions and modifications under user control.
+Private project information is intended to stay local unless you explicitly choose otherwise.
 
-### 5. Local-First Architecture
+AI should help you understand and organize your information — not take control of it.
 
-Kanso is built around local ownership and offline availability.
+### 🔒 Local-first by design
 
-- SQLite stores the primary application data.
+Your personal workspace shouldn't stop working because a server is having a bad day.
+
+Kanso is built around local ownership:
+
+- SQLite stores your primary application data.
 - SQLite WAL mode supports database concurrency.
-- Application data remains available without an internet connection.
-- Cloud services support specific integrations rather than acting as the primary data store.
-- Credentials are stored using the operating system's keyring.
+- Your local library remains available offline.
+- Cloud services handle specific integrations rather than replacing your local database.
+- Credentials are stored through the operating system's keyring.
 
-Internet connectivity is required for services such as Telegram synchronization, metadata enrichment, and cloud AI, but not for the core local library.
+Some features — such as Telegram synchronization, online metadata providers, and cloud AI — need an internet connection. Your core local workspace doesn't.
 
-### 6. Focused Desktop Experience
+### ✨ A desktop experience that feels at home
 
-Kanso aims to make managing your digital life feel like using one cohesive application rather than switching between disconnected tools.
+Kanso is designed to feel like one cohesive desktop application, not a website trapped inside a window.
 
-- Minimalist frosted-glass interface.
+- Spatial, frosted-glass interface.
 - Light and dark themes.
 - Global `Ctrl + K` command palette.
-- Dedicated sections for different types of information.
-- Desktop-native integration through Tauri.
+- Dedicated sections for different parts of your digital life.
+- Native desktop integration through Tauri.
+
+Less tab-hopping. Less app-switching. More getting things where they belong.
 
 ---
 
-## Architecture
+## How it fits together
 
-Kanso uses a local-first desktop architecture with a separate cloud integration layer.
+Kanso combines a local desktop application with a small cloud integration layer for remote capture and synchronization.
 
 ```mermaid
 flowchart TB
@@ -133,10 +143,10 @@ flowchart TB
 
     TG <--> CW
 
-    subgraph Desktop["Kanso Desktop Application"]
-        UI[React + TypeScript UI]
+    subgraph Desktop["Kanso Desktop"]
+        UI[React + TypeScript]
         CORE[Tauri 2 + Rust]
-        DB[(Local SQLite Database)]
+        DB[(Local SQLite)]
         KEY[OS Keyring]
 
         UI <--> CORE
@@ -147,8 +157,8 @@ flowchart TB
     CW <-->|Capture Sync| CORE
 
     subgraph AI["Hybrid AI"]
-        LOCAL[Ollama - Local AI]
-        REMOTE[OpenRouter - Free Models]
+        LOCAL[Ollama - Local]
+        REMOTE[OpenRouter - Cloud]
     end
 
     CORE <--> LOCAL
@@ -164,30 +174,32 @@ flowchart TB
     CORE <--> Metadata
 ```
 
-### Technology Stack
+## Built with
 
-| Layer                | Technologies                              |
-| -------------------- | ----------------------------------------- |
-| Desktop Framework    | Tauri 2                                   |
-| Frontend             | React 19, TypeScript                      |
-| Backend              | Rust                                      |
-| Database             | SQLite, rusqlite                          |
-| Database Migrations  | Refinery                                  |
-| State Management     | Zustand                                   |
-| Routing              | React Router                              |
-| Styling              | Tailwind CSS v4                           |
-| UI Primitives        | Base UI                                   |
-| Icons                | Lucide React                              |
-| Cloud Infrastructure | Cloudflare Workers, D1                    |
-| Local AI             | Ollama                                    |
-| Cloud AI             | OpenRouter                                |
-| Testing              | Vitest, React Testing Library, Playwright |
+Kanso is powered by a combination of modern web technologies and native desktop tooling.
 
-### External Integrations
+| Layer               | Technology                                |
+| ------------------- | ----------------------------------------- |
+| Desktop framework   | Tauri 2                                   |
+| Frontend            | React 19, TypeScript                      |
+| Backend             | Rust                                      |
+| Database            | SQLite, rusqlite                          |
+| Database migrations | Refinery                                  |
+| State management    | Zustand                                   |
+| Routing             | React Router                              |
+| Styling             | Tailwind CSS v4                           |
+| UI primitives       | Base UI                                   |
+| Icons               | Lucide React                              |
+| Cloud integration   | Cloudflare Workers, D1                    |
+| Local AI            | Ollama                                    |
+| Cloud AI            | OpenRouter                                |
+| Testing             | Vitest, React Testing Library, Playwright |
+
+### External integrations
 
 | Service            | Purpose                               |
 | ------------------ | ------------------------------------- |
-| Telegram Bot API   | Remote information capture            |
+| Telegram Bot API   | Remote capture                        |
 | Cloudflare Workers | Cloud integration and synchronization |
 | Cloudflare D1      | Cloud-side capture storage            |
 | TMDB               | Movie and TV metadata                 |
@@ -195,19 +207,25 @@ flowchart TB
 | Open Library       | Book metadata                         |
 | Steam              | Gaming metadata                       |
 | Ollama             | Local AI inference                    |
-| OpenRouter         | Free cloud AI models                  |
+| OpenRouter         | Cloud AI models                       |
 
 ---
 
-## Installation
+## Get Kanso
 
-Kanso currently targets Arch Linux and KDE Plasma.
+\<blockquote>   \*\*Latest release: v0.2.0\*\*
 
-### Option 1: Install a Pre-built Package
+Check the Releases page for the latest build and release notes.
 
-Download the latest available package from [GitHub Releases](https://github.com/d1n35h703/Kanso/releases).
+\</blockquote>
 
-Alternatively, using GitHub CLI:
+### Option 1 — Install the Arch Linux package
+
+The easiest way to get started.
+
+Download the latest package from [GitHub Releases](https://github.com/d1n35h703/Kanso/releases).
+
+Or use GitHub CLI:
 
 ```bash
 gh release download v0.2.0 \
@@ -215,7 +233,7 @@ gh release download v0.2.0 \
   -p "kanso-*.pkg.tar.zst"
 ```
 
-Install the downloaded package:
+Install it:
 
 ```bash
 sudo pacman -U kanso-0.2.0-1-x86_64.pkg.tar.zst
@@ -227,75 +245,82 @@ Launch Kanso from your application launcher or run:
 kanso
 ```
 
-### Option 2: Build from Source
+### Option 2 — Build from source
 
-Clone the repository:
+Want to build it yourself? Let's go.
+
+**1. Clone the repository**
 
 ```bash
 git clone https://github.com/d1n35h703/Kanso.git
 cd Kanso
 ```
 
-Install the required system dependencies for Tauri development on Linux. Refer to the [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/#linux).
+**2. Install prerequisites**
 
-Install Node.js dependencies:
+Make sure you have Node.js, pnpm, Rust, Cargo, and the required Tauri Linux dependencies.
+
+See the [Tauri 2 Linux prerequisites](https://v2.tauri.app/start/prerequisites/#linux) for system dependencies.
+
+**3. Install dependencies**
 
 ```bash
 pnpm install
 ```
 
-Build and install the Arch Linux package:
+**4. Build and install the Arch package**
 
 ```bash
 cd packaging/arch
 makepkg -si
 ```
 
+**5. Launch Kanso**
+
+```bash
+kanso
+```
+
+Welcome to your new little corner of the universe.
+
 ---
 
 ## Development
 
-### Prerequisites
+For anyone interested in exploring the code or contributing:
 
-- Arch Linux (primary target)
-- Node.js
-- pnpm
-- Rust toolchain (`rustc` and `cargo`)
-- Tauri 2 Linux development dependencies
-- Git
-
-### Start the Development Server
+### Start the frontend development server
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-### Run the Full Desktop Application
+### Run the desktop application
 
 ```bash
 pnpm tauri dev
 ```
 
-### Build the Frontend
+### Build
 
 ```bash
 pnpm build
 ```
 
-### Run Type Checking
+### Type checking
 
 ```bash
 pnpm typecheck
 ```
 
-### Run Unit Tests
+### Unit tests
 
 ```bash
 pnpm test
 ```
 
-### Run End-to-End Tests
+### End-to-end tests
 
 ```bash
 pnpm exec playwright test
@@ -303,62 +328,43 @@ pnpm exec playwright test
 
 ---
 
-## Project Structure
+## Project structure
+
+A quick look around the house:
 
 ```text
 Kanso/
-├── cloud/                 # Cloudflare Worker and D1 integration
+├── cloud/                 # Cloud integration
 ├── e2e/                   # End-to-end tests
 ├── packaging/
 │   └── arch/              # Arch Linux packaging
 ├── public/                # Static assets
-├── scripts/               # Development and utility scripts
-├── src/
-│   ├── components/        # React UI components
-│   ├── ...                # Application frontend
-├── src-tauri/
-│   ├── src/               # Rust application backend
-│   ├── migrations/        # Database migrations
-│   └── ...                # Tauri configuration
-├── README.md
+├── scripts/               # Utility scripts
+├── src/                   # Frontend application
+├── src-tauri/             # Tauri and Rust backend
 ├── package.json
 ├── pnpm-lock.yaml
-└── vite.config.ts
+├── vite.config.ts
+└── README.md
 ```
 
 ---
 
-## Design Principles
+## What Kanso believes in
 
-Kanso is guided by a few fundamental principles:
+A few principles guide the project:
 
-**Local ownership over cloud dependency**
-
-Your personal information should primarily belong to you and remain accessible on your own machine.
-
-**Privacy over convenience**
-
-Private project information and source-code context should not automatically be sent to external AI services.
-
-**One workspace, not another ecosystem**
-
-Kanso brings existing personal workflows together instead of trying to replace every dedicated application.
-
-**Automation with user control**
-
-Automation should reduce repetitive work without taking away your ability to review and control your information.
-
-**Useful even without AI**
-
-AI should enhance the experience, not become a requirement for the application to function.
+- **Your data belongs to you.** Local ownership comes before cloud dependency.
+- **Privacy isn't an optional feature.** Private information shouldn't automatically leave your machine.
+- **One workspace, not another ecosystem.** Bring your workflows together without replacing every dedicated application.
+- **Automation should assist, not take over.** You stay in control of important changes.
+- **AI is an assistant, not a dependency.** Kanso should remain useful even when AI is unavailable.
 
 ---
 
-## Project Status
+## Project status
 
-Kanso is an actively developed personal desktop application.
-
-The project is evolving around its core areas:
+Kanso is actively being developed. Its current direction focuses on:
 
 - Personal library and collection management.
 - Project and repository intelligence.
@@ -366,28 +372,24 @@ The project is evolving around its core areas:
 - Hybrid local and cloud AI.
 - Linux desktop integration and packaging.
 
-Some capabilities depend on external service configuration and may require additional setup.
-
----
+Some features require external services or additional configuration. Check the repository and release notes for the latest implementation details.
 
 ## Contributing
 
-Kanso is currently developed as a personal project. Contributions, suggestions, bug reports, and discussions are welcome.
+Found a bug? Have an idea? Think something could work better?
 
-If you encounter a problem or have an idea for improvement, open an issue in the repository.
+Contributions, suggestions, and discussions are welcome.
 
-[Report a bug](https://github.com/d1n35h703/Kanso/issues) · [Explore the source code](https://github.com/d1n35h703/Kanso)
-
----
-
-## License
-
-Check the repository for licensing information before redistributing or modifying Kanso.
+- [Report a bug](https://github.com/d1n35h703/Kanso/issues)
+- [Explore the source code](https://github.com/d1n35h703/Kanso)
+- [Check out the releases](https://github.com/d1n35h703/Kanso/releases)
 
 ---
 
 \<p align="center">
 &#x20; \<strong>Kanso\</strong>
 &#x20; \<br />
-&#x20; Less clutter. More clarity. Your digital life, in one place.
+&#x20; Less clutter. More clarity.
+&#x20; \<br />
+&#x20; Your digital life, in one place.
 \</p>
