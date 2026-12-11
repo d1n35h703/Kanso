@@ -1,13 +1,3 @@
-# Kanso
-
-\<p align="center">   \<strong>Your digital life. One little corner of the universe.\</strong> \</p>
-
-\<p align="center">   A local-first desktop workspace for your media, books, games, projects, ideas, saved websites, and everything else you don't want to lose track of. \</p>
-
-\<p align="center">   \<a href="[https://github.com/d1n35h703/Kanso/releases](https://github.com/d1n35h703/Kanso/releases)">\<img src="[https://img.shields.io/github/v/release/d1n35h703/Kanso?style=flat-square&color=f5a623](https://img.shields.io/github/v/release/d1n35h703/Kanso?style=flat-square\&color=f5a623)" alt="Latest Release" />\</a>   \<img src="[https://img.shields.io/badge/Platform-Arch%20Linux-f5a623?style=flat-square](https://img.shields.io/badge/Platform-Arch%20Linux-f5a623?style=flat-square)" alt="Arch Linux" />   \<img src="[https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square)" alt="Tauri 2" />   \<img src="[https://img.shields.io/badge/React-19-61DAFB?style=flat-square](https://img.shields.io/badge/React-19-61DAFB?style=flat-square)" alt="React 19" />   \<img src="[https://img.shields.io/badge/TypeScript-%7C%20Rust-blue?style=flat-square](https://img.shields.io/badge/TypeScript-%7C%20Rust-blue?style=flat-square)" alt="TypeScript and Rust" />   \<img src="[https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square](https://img.shields.io/badge/Database-SQLite-003B57?style=flat-square)" alt="SQLite" /> \</p>
-
----
-
 ## So... what is Kanso?
 
 Let's be honest. Our digital lives are a mess.
