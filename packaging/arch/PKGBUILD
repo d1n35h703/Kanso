@@ -6,11 +6,12 @@ pkgdesc="Kanso — Local-first personal desktop library, project workspace, Tele
 arch=('x86_64')
 url="https://github.com/d1n35h703/personal-desktop-hub"
 license=('custom:Personal')
-depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'openssl' 'hicolor-icon-theme')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'libgit2' 'hicolor-icon-theme')
 makedepends=('cargo' 'rust' 'nodejs' 'pnpm')
 optdepends=(
   'ollama: local privacy-first LLM inference for projects and offline AI'
   'kwallet: KDE Plasma Secret Service keyring for secure credential storage'
+  'gnome-keyring: GNOME Secret Service keyring for secure credential storage'
 )
 replaces=('personal-desktop-hub')
 conflicts=('personal-desktop-hub')
@@ -26,6 +27,8 @@ build() {
   fi
 
   cd "${repo_root}"
+  # Keep builder-specific paths (home dir, cargo registry) out of the binary
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${repo_root}=/build/kanso --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=${HOME}=/home/builder"
   pnpm install --frozen-lockfile
   pnpm build
   cargo build --release --bin kanso --features custom-protocol --manifest-path src-tauri/Cargo.toml
@@ -42,7 +45,7 @@ package() {
   install -Dm644 "${startdir}/kanso.desktop" \
     "${pkgdir}/usr/share/applications/kanso.desktop"
 
-  # Freedesktop hicolor icon set + pixmaps fallback
+  # Freedesktop hicolor icon set
   install -Dm644 "${repo_root}/src-tauri/icons/32x32.png" \
     "${pkgdir}/usr/share/icons/hicolor/32x32/apps/kanso.png"
   install -Dm644 "${repo_root}/src-tauri/icons/64x64.png" \
@@ -53,6 +56,4 @@ package() {
     "${pkgdir}/usr/share/icons/hicolor/256x256/apps/kanso.png"
   install -Dm644 "${repo_root}/src-tauri/icons/icon.png" \
     "${pkgdir}/usr/share/icons/hicolor/512x512/apps/kanso.png"
-  install -Dm644 "${repo_root}/src-tauri/icons/icon.png" \
-    "${pkgdir}/usr/share/pixmaps/kanso.png"
 }
