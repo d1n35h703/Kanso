@@ -1,6 +1,6 @@
 # Maintainer: d1n35h703
 pkgname=kanso
-pkgver=0.2.1
+pkgver=0.2.2
 pkgrel=1
 pkgdesc="Kanso — Local-first personal desktop library, project workspace, Telegram inbox, and zero-cost hybrid AI hub"
 arch=('x86_64')
@@ -31,14 +31,14 @@ build() {
   export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${repo_root}=/build/kanso --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=${HOME}=/home/builder"
   pnpm install --frozen-lockfile
   pnpm build
-  cargo build --release --bin kanso --features custom-protocol --manifest-path src-tauri/Cargo.toml
+  cargo build --release --bin kanso --features custom-protocol --manifest-path backend/Cargo.toml
 }
 
 package() {
   local repo_root
   repo_root="$(cd "${startdir}/../.." && pwd)"
 
-  local bin_path="${KANSO_PREBUILT_BIN:-${repo_root}/src-tauri/target/release/kanso}"
+  local bin_path="${KANSO_PREBUILT_BIN:-${repo_root}/backend/target/release/kanso}"
   install -Dm755 "${bin_path}" "${pkgdir}/usr/bin/kanso"
 
   # Desktop entry (matches Wayland app_id & StartupWMClass for KDE Plasma taskbar icon)
@@ -46,15 +46,15 @@ package() {
     "${pkgdir}/usr/share/applications/kanso.desktop"
 
   # Freedesktop hicolor icon set
-  install -Dm644 "${repo_root}/src-tauri/icons/32x32.png" \
+  install -Dm644 "${repo_root}/backend/icons/32x32.png" \
     "${pkgdir}/usr/share/icons/hicolor/32x32/apps/kanso.png"
-  install -Dm644 "${repo_root}/src-tauri/icons/64x64.png" \
+  install -Dm644 "${repo_root}/backend/icons/64x64.png" \
     "${pkgdir}/usr/share/icons/hicolor/64x64/apps/kanso.png"
-  install -Dm644 "${repo_root}/src-tauri/icons/128x128.png" \
+  install -Dm644 "${repo_root}/backend/icons/128x128.png" \
     "${pkgdir}/usr/share/icons/hicolor/128x128/apps/kanso.png"
-  install -Dm644 "${repo_root}/src-tauri/icons/128x128@2x.png" \
+  install -Dm644 "${repo_root}/backend/icons/128x128@2x.png" \
     "${pkgdir}/usr/share/icons/hicolor/256x256/apps/kanso.png"
-  install -Dm644 "${repo_root}/src-tauri/icons/icon.png" \
+  install -Dm644 "${repo_root}/backend/icons/icon.png" \
     "${pkgdir}/usr/share/icons/hicolor/512x512/apps/kanso.png"
 
   install -Dm644 "${repo_root}/LICENSE" \

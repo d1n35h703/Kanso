@@ -10,7 +10,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${REPO_ROOT}/target/arch-package"
 DIST_DIR="${REPO_ROOT}/dist-package"
-VERSION="0.2.1"
+VERSION="0.2.2"
 PKG_NAME="personal-desktop-hub"
 ARCH="x86_64"
 
@@ -31,11 +31,11 @@ pnpm run build
 
 # 3. Build Backend Release Binary
 echo "Building Rust release binary..."
-cargo build --release --manifest-path "${REPO_ROOT}/src-tauri/Cargo.toml"
+cargo build --release --manifest-path "${REPO_ROOT}/backend/Cargo.toml"
 
 # 4. Assemble package filesystem
 echo "Assembling XDG compliant filesystem tree..."
-cp "${REPO_ROOT}/src-tauri/target/release/personal-desktop-hub" "${BUILD_DIR}/bin/${PKG_NAME}"
+cp "${REPO_ROOT}/backend/target/release/personal-desktop-hub" "${BUILD_DIR}/bin/${PKG_NAME}"
 chmod 755 "${BUILD_DIR}/bin/${PKG_NAME}"
 
 # XDG Desktop entry
@@ -52,8 +52,8 @@ StartupWMClass=personal-desktop-hub
 EOF
 
 # Application icon
-if [ -f "${REPO_ROOT}/src-tauri/icons/128x128.png" ]; then
-    cp "${REPO_ROOT}/src-tauri/icons/128x128.png" "${BUILD_DIR}/share/icons/hicolor/128x128/apps/${PKG_NAME}.png"
+if [ -f "${REPO_ROOT}/backend/icons/128x128.png" ]; then
+    cp "${REPO_ROOT}/backend/icons/128x128.png" "${BUILD_DIR}/share/icons/hicolor/128x128/apps/${PKG_NAME}.png"
 fi
 
 # 5. Create Standalone Portable Archive (.tar.gz) & Compute SHA-256

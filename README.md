@@ -183,7 +183,6 @@ Kanso is powered by a combination of modern web technologies and native desktop 
 | Cloud integration   | Cloudflare Workers, D1                    |
 | Local AI            | Ollama                                    |
 | Cloud AI            | OpenRouter                                |
-| Testing             | Vitest, React Testing Library, Playwright |
 
 ### External integrations
 
@@ -203,7 +202,7 @@ Kanso is powered by a combination of modern web technologies and native desktop 
 
 ## Get Kanso
 
-\<blockquote>   \*\*Latest release: v0.2.0\*\*
+\<blockquote>   \*\*Latest release: v0.2.2\*\*
 
 Check the Releases page for the latest build and release notes.
 
@@ -218,7 +217,7 @@ Download the latest package from [GitHub Releases](https://github.com/d1n35h703/
 Or use GitHub CLI:
 
 ```bash
-gh release download v0.2.0 \
+gh release download v0.2.2 \
   -R d1n35h703/Kanso \
   -p "kanso-*.pkg.tar.zst"
 ```
@@ -226,7 +225,7 @@ gh release download v0.2.0 \
 Install it:
 
 ```bash
-sudo pacman -U kanso-0.2.0-1-x86_64.pkg.tar.zst
+sudo pacman -U kanso-0.2.2-1-x86_64.pkg.tar.zst
 ```
 
 Launch Kanso from your application launcher or run:
@@ -304,18 +303,6 @@ pnpm build
 pnpm typecheck
 ```
 
-### Unit tests
-
-```bash
-pnpm test
-```
-
-### End-to-end tests
-
-```bash
-pnpm exec playwright test
-```
-
 ---
 
 ## Project structure
@@ -324,14 +311,14 @@ A quick look around the house:
 
 ```text
 Kanso/
-├── cloud/                 # Cloud integration
-├── e2e/                   # End-to-end tests
+├── frontend/              # React + TypeScript UI
+│   ├── public/            # Static assets
+│   └── src/               # Pages, components, hooks
+├── backend/               # Tauri + Rust core (SQLite, sync, AI, scanner)
+├── cloud/                 # Cloudflare Worker + D1 (Telegram capture, sync bridge)
 ├── packaging/
 │   └── arch/              # Arch Linux packaging
-├── public/                # Static assets
 ├── scripts/               # Utility scripts
-├── src/                   # Frontend application
-├── src-tauri/             # Tauri and Rust backend
 ├── package.json
 ├── pnpm-lock.yaml
 ├── vite.config.ts
